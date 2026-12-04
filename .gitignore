@@ -1,5 +1,9 @@
 __pycache__/
 .ipynb_checkpoints/
+.pytest_cache/
 models/
-ornek_kan_tahlili.pdf
+reports/
 *.joblib
+*.db
+.anahtar
+ornek_kan_tahlili.pdf

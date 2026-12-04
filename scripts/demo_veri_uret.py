@@ -27,7 +27,9 @@ def sahte_kullanici(rng):
         "yas": int(np.clip(rng.normal(29, 8), 16, 65)), "cinsiyet": "Erkek" if erkek else "Kadın",
         "kilo": round(kilo, 1), "boy": round(boy, 2), "yag_orani": round(yag, 1),
         "dinlenik_nabiz": round(float(np.clip(rng.normal(72 - 4 * deneyim, 7), 45, 100))),
-        "haftalik_gun": gun, "seans_suresi": round(float(np.clip(rng.normal(0.9 + 0.15 * deneyim, 0.25), 0.3, 2.5)), 2),
+        "haftalik_gun": gun,
+        # deneyimli sporcular ağır setler arasında daha uzun dinlenir
+        "dinlenme_sn": int(np.clip(rng.normal(55 + 25 * deneyim, 25), 20, 300) // 15 * 15),
         "su": round(float(np.clip(rng.normal(2.2 + 0.2 * deneyim, 0.5), 0.8, 5)), 1), "spor_yili": yil,
         "bench_kg": round(oran(0.55, 0.30) * kilo / 2.5) * 2.5, "bench_tekrar": int(rng.integers(1, 9)),
         "squat_kg": round(oran(0.75, 0.40) * kilo / 2.5) * 2.5, "squat_tekrar": int(rng.integers(1, 9)),

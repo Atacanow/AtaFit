@@ -14,18 +14,19 @@ SUTUN_ADLARI = {
 HEDEF = "seviye"
 KATEGORIK = ["cinsiyet"]
 
-# Kaggle modeli: kullanıcının cihazsız bilebileceği bilgiler
+# Kaggle modeli: kullanıcının cihazsız bilebileceği bilgiler.
+# Seans süresi kullanıcıya sorulmuyor (bkz. notebook: sızıntı testi), bu yüzden modelde de yok.
 OZ_TEMEL = ["yas", "cinsiyet", "kilo", "boy", "bmi", "yag_orani", "dinlenik_nabiz",
-            "haftalik_gun", "seans_suresi", "su"]
-# Canlı model: + kaç yıldır spor yaptığı. Kaldırış ağırlıkları etiketi ürettiği için
-# özellik olarak KULLANILMAZ (yoksa hedef sızıntısı olur).
-OZ_CANLI = OZ_TEMEL + ["spor_yili"]
+            "haftalik_gun", "su"]
+# Canlı model: + kaç yıldır spor yaptığı ve setler arası dinlenme süresi (Kaggle verisinde yok).
+# Kaldırış ağırlıkları etiketi ürettiği için özellik olarak KULLANILMAZ (yoksa hedef sızıntısı olur).
+OZ_CANLI = OZ_TEMEL + ["spor_yili", "dinlenme_sn"]
 
 # Fizyolojik olarak makul aralıklar (dışındaki satırlar hatalı giriş kabul edilir)
 GECERLI_ARALIK = {
     "yas": (14, 90), "kilo": (30, 250), "boy": (1.30, 2.30), "yag_orani": (3, 60),
     "dinlenik_nabiz": (30, 120), "haftalik_gun": (0, 7), "seans_suresi": (0.1, 5),
-    "su": (0.3, 8), "spor_yili": (0, 60),
+    "su": (0.3, 8), "spor_yili": (0, 60), "dinlenme_sn": (15, 600),
 }
 
 

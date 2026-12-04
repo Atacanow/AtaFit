@@ -9,6 +9,29 @@ from .yag import yag_kategorisi, yag_orani_navy
 
 UYARI = "Bu rapor bilgilendirme amaçlıdır, tıbbi tavsiye değildir."
 
+# Hedefe göre önerilen setler arası dinlenme (saniye)
+DINLENME_ARALIK = {"yag_yakma": (45, 60), "kas_kazanimi": (60, 90), "kuvvet": (120, 180), "genel_saglik": (45, 90)}
+
+
+def sure_yazi(sn):
+    return f"{sn:g} sn" if sn < 120 else f"{sn / 60:g} dk"
+
+
+def dinlenme_yorumu(dinlenme_sn, hedef):
+    alt, ust = DINLENME_ARALIK[hedef]
+    oneri = f"{sure_yazi(alt)} – {sure_yazi(ust)}"
+    if dinlenme_sn is None:
+        return {"senin": None, "onerilen": oneri, "yorum": f"Hedefin için setler arasında {oneri} dinlen."}
+    if dinlenme_sn < alt:
+        yorum = (f"Setler arasında {sure_yazi(dinlenme_sn)} dinleniyorsun; hedefin için bu kısa. "
+                 f"{oneri} dinlenirsen sonraki sette daha fazla tekrar ve ağırlıkla çalışırsın.")
+    elif dinlenme_sn > ust:
+        yorum = (f"Setler arasında {sure_yazi(dinlenme_sn)} dinleniyorsun; hedefin için bu uzun. "
+                 f"{oneri} yeterli, antrenmanın da kısalır.")
+    else:
+        yorum = f"Setler arası {sure_yazi(dinlenme_sn)} dinlenmen hedefine uygun ({oneri})."
+    return {"senin": dinlenme_sn, "onerilen": oneri, "yorum": yorum}
+
 
 class Asistan:
     def __init__(self, surum=None):
@@ -23,8 +46,8 @@ class Asistan:
         satir = {"yas": p["yas"], "cinsiyet": "Male" if p["cinsiyet"].lower().startswith(("e", "m")) else "Female",
                  "kilo": p["kilo"], "boy": p["boy_cm"] / 100, "bmi": p["kilo"] / (p["boy_cm"] / 100) ** 2,
                  "yag_orani": p["yag_orani"], "dinlenik_nabiz": p["dinlenik_nabiz"],
-                 "haftalik_gun": p["haftalik_gun"], "seans_suresi": p["seans_suresi"], "su": p["su"],
-                 "spor_yili": p["spor_yili"]}
+                 "haftalik_gun": p["haftalik_gun"], "su": p["su"],
+                 "spor_yili": p["spor_yili"], "dinlenme_sn": p.get("dinlenme_sn")}
         olas = self.model.predict_proba(pd.DataFrame([satir])[self.ozellikler])[0]
         model_seviye = int(self.model.classes_[olas.argmax()])
         yil = p["spor_yili"]
@@ -70,7 +93,8 @@ class Asistan:
         # 4-5) Program
         zayif = p.get("zayif_bolgeler", [])
         program, ayar = program_olustur(s["seviye"], p["hedef"], p["haftalik_gun"], zayif)
-        notlar = ["Bütün tekrarları temiz formla tamamladığında ağırlığı %2.5-5 artır."]
+        dinlenme = dinlenme_yorumu(p.get("dinlenme_sn"), p["hedef"])
+        notlar = [dinlenme["yorum"], "Bütün tekrarları temiz formla tamamladığında ağırlığı %2.5-5 artır."]
         if s["seviye"] >= 2:
             notlar.append("Her 6-8 haftada bir hafif hafta (deload) yap: setleri yarıya indir.")
         if kan and any(r["Test"] in ("Hemoglobin", "Ferritin") and "Düşük" in r["Durum"]
@@ -78,5 +102,5 @@ class Asistan:
             notlar.append("Demir/hemoglobin değerin düşük görünüyor. Doktor kontrolüne kadar yorgunluk hissedersen yoğunluğu azalt.")
         rapor["program"] = {"hedef": ayar["ad"], "gun_sayisi": len(program), "zayif_bolgeler": zayif,
                             "gunler": [{"gun": g, "hareketler": t.to_dict("records")} for g, t in program],
-                            "kardiyo": ayar["kardiyo"], "notlar": notlar}
+                            "kardiyo": ayar["kardiyo"], "dinlenme": dinlenme, "notlar": notlar}
         return rapor

@@ -1,5 +1,7 @@
 import importlib
 import json
+import shutil
+import subprocess
 import sys
 from pathlib import Path
 
@@ -146,3 +148,38 @@ def test_api_uctan_uca(ortam):
     assert c.get(f"/kullanicilar/{kid}/verilerim").json()["olcumler"]
     assert c.delete(f"/kullanicilar/{kid}").json()["silindi"]
     assert c.get(f"/kullanicilar/{kid}/verilerim").status_code == 404
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node yok")
+def test_tarayici_motoru_python_ile_ayni(ortam):
+    """docs/yerel.js, Python asistanıyla aynı raporu üretmeli (GitHub Pages'te sunucusuz çalışma)."""
+    from atafit import egitim
+    from atafit.asistan import Asistan
+    egitim.calistir(zorla_kaggle=True)
+    paket = ortam / "docs" / "veri" / "atafit.json"
+    assert paket.exists()
+    profiller = [
+        dict(yas=24, cinsiyet="Erkek", kilo=82, boy_cm=178, boyun_cm=39, bel_cm=88, dinlenik_nabiz=64, haftalik_gun=4,
+             dinlenme_sn=180, su=2.8, spor_yili=2, hedef="kas_kazanimi", zayif_bolgeler=["omuz", "sırt"],
+             kan={"vitamin_d": 14, "ferritin": 22, "ldl": 142}),
+        dict(yas=41, cinsiyet="Kadın", kilo=63, boy_cm=164, yag_orani=27.5, dinlenik_nabiz=70, haftalik_gun=6,
+             dinlenme_sn=45, su=2.0, spor_yili=6, hedef="kuvvet", zayif_bolgeler=["kalça"]),
+    ]
+    a = Asistan()
+    beklenen = []
+    for p in profiller:
+        pp = dict(p)
+        if "boyun_cm" in pp:
+            pp["olculer"] = {"boyun_cm": pp["boyun_cm"], "bel_cm": pp["bel_cm"]}
+        beklenen.append(a.yardim_et(pp, kan=p.get("kan")))
+    betik = ("const {motor}=require(process.argv[1]);const fs=require('fs');"
+             "const m=motor(JSON.parse(fs.readFileSync(process.argv[2])));"
+             "console.log(JSON.stringify(JSON.parse(process.argv[3]).map(p=>m.yardimEt(p))))")
+    cikti = subprocess.run(["node", "-e", betik, str(KOK / "docs" / "yerel.js"), str(paket), json.dumps(profiller)],
+                           capture_output=True, text=True, check=True).stdout
+    for py, js in zip(beklenen, json.loads(cikti)):
+        for k, v in py["seviye"]["olasiliklar"].items():
+            assert abs(v - js["seviye"]["olasiliklar"][k]) < 1e-4
+        assert py["seviye"]["seviye"] == js["seviye"]["seviye"]
+        assert py["yag"] == js["yag"] and py["program"] == js["program"]
+        assert py["kan"].get("gidilecek_branslar") == js["kan"].get("gidilecek_branslar")

@@ -87,31 +87,36 @@
       return s.find(([sinir]) => yag <= sinir)[1];
     }
 
-    /* ---------- program ---------- */
+    /* ---------- program (atafit/program.py ile aynı kurallar) ---------- */
+    function satir(anahtar, seviye, hedef, zayif) {
+      let [ad, bolge, rol, kolay] = K.hareketler[anahtar];
+      if (rol === "kardiyo") return { "Bölge": "kardiyo", Hareket: ad, Set: 1, Tekrar: "30 dk", Dinlenme: "–" };
+      if (seviye === 1 && kolay) ad = kolay;
+      const setler = (K.uc_setlik.includes(anahtar) ? 3 : 2) + (zayif.includes(bolge) ? 1 : 0);
+      const tekrar = K.tukenise_kadar.includes(anahtar) && seviye >= 2 ? "tükenişe kadar" : K.tekrar[hedef][rol];
+      return { "Bölge": bolge + (zayif.includes(bolge) ? " ⭐" : ""), Hareket: ad, Set: setler,
+               Tekrar: tekrar, Dinlenme: K.dinlenme[hedef][rol] };
+    }
+    const toplamSet = hareketler => hareketler.filter(h => h["Bölge"] !== "kardiyo").reduce((t, h) => t + h.Set, 0);
+
     function programOlustur(seviye, hedef, haftalikGun, zayifBolgeler) {
-      let gun = Math.trunc(Math.min(Math.max(haftalikGun, 2), 6));
-      if (seviye === 1) gun = Math.min(gun, 3);
-      const ayar = K.hedef_ayar[hedef], setler = K.set_sayisi[seviye], kademe = seviye === 1 ? "1" : "2";
+      const bolunme = K.splitler[seviye === 1 ? "1" : "2"];
+      const enFazla = Math.max(...Object.keys(bolunme).map(Number));
+      const gun = Math.min(Math.trunc(Math.min(Math.max(haftalikGun, 2), 6)), enFazla);
       const zayif = (zayifBolgeler || []).filter(b => K.bolgeler.includes(b));
-      const kullanim = Object.fromEntries(K.bolgeler.map(b => [b, 0]));
-      const taban = gun >= 5 ? 2 : 1;
-      const program = K.splitler[gun].map(([gunAdi, bolgeler0]) => {
-        const bolgeler = [...bolgeler0].sort((a, b) => zayif.includes(a) === zayif.includes(b) ? 0 : zayif.includes(a) ? -1 : 1);
-        const hareketler = [];
-        for (const b of bolgeler) {
-          const liste = K.hareketler[b][kademe], adet = taban + (zayif.includes(b) ? 1 : 0);
-          for (let j = 0; j < adet; j++) {
-            if (hareketler.length >= 7) break;
-            const h = liste[(kullanim[b] + j) % liste.length];
-            if (hareketler.some(x => x.Hareket === h)) continue;
-            hareketler.push({ "Bölge": b + (zayif.includes(b) ? " ⭐" : ""), Hareket: h,
-                              Set: setler + (zayif.includes(b) ? 1 : 0), Tekrar: ayar.tekrar, Dinlenme: ayar.dinlenme });
-          }
-          kullanim[b] += adet;
+      const gunler = bolunme[gun].map(ad => [ad, [...K.gunler[ad]]]);
+      for (const b of zayif) {
+        if (!gunler.some(([, liste]) => liste.some(k => K.hareketler[k][1] === b))) {
+          const adaylar = gunler.filter(g => g[0] !== "Kardiyo, karın, boyun");
+          const hedefGun = adaylar.reduce((en, g) => g[1].length < en[1].length ? g : en);
+          hedefGun[1].push(K.zayif_ek[b]);
         }
-        return { gun: gunAdi, hareketler };
+      }
+      const program = gunler.map(([ad, liste]) => {
+        const hareketler = liste.map(k => satir(k, seviye, hedef, zayif));
+        return { gun: ad, toplam_set: toplamSet(hareketler), hareketler };
       });
-      return { program, ayar };
+      return { program, ayar: K.hedef_ayar[hedef] };
     }
 
     const sureYazi = sn => sn < 120 ? `${sn} sn` : `${sn / 60} dk`;
@@ -158,8 +163,11 @@
       const zayif = p.zayif_bolgeler || [];
       const { program, ayar } = programOlustur(s.seviye, p.hedef, p.haftalik_gun, zayif);
       const dinlenme = dinlenmeYorumu(p.dinlenme_sn, p.hedef);
-      const notlar = [dinlenme.yorum, "Bütün tekrarları temiz formla tamamladığında ağırlığı %2.5-5 artır."];
-      if (s.seviye >= 2) notlar.push("Her 6-8 haftada bir hafif hafta (deload) yap: setleri yarıya indir.");
+      const notlar = [dinlenme.yorum,
+        "Set sayıları çalışma setleridir; her harekete 1-2 hafif ısınma setiyle başla.",
+        "Tekrar aralığının üst sınırına iki sette de ulaştığında ağırlığı artır (ör. 4-6'da iki set 6 tekrar olunca)."];
+      if (s.seviye >= 2) notlar.push("Çalışma setlerini tükenişe 0-1 tekrar kala bitir; her 6-8 haftada bir hafif hafta (deload) yap.");
+      else notlar.push("Tükenişe gitme, 2 tekrar kala bitir: önce formu oturt.");
       if (kan && rapor.kan.sonuclar.some(r => ["Hemoglobin", "Ferritin"].includes(r.Test) && r.Durum.includes("Düşük")))
         notlar.push("Demir/hemoglobin değerin düşük görünüyor. Doktor kontrolüne kadar yorgunluk hissedersen yoğunluğu azalt.");
       rapor.program = { hedef: ayar.ad, gun_sayisi: program.length, zayif_bolgeler: zayif, gunler: program,

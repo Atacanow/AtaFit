@@ -306,7 +306,7 @@ function raporCiz(r, p) {
         <p class="kucuk">${kacis(r.program.hedef)}, haftada ${r.program.gun_sayisi} gün.${r.program.zayif_bolgeler.length ? ` Sarı noktalı hareketler öncelikli bölgelerin için: ${r.program.zayif_bolgeler.join(", ")}.` : ""}</p>
         <div class="dinlenme-kutu"><b>${kacis(d.onerilen)}</b><span>${kacis(d.yorum)}</span></div>
         <div class="gun-sekmeleri" role="tablist">${gunler.map((g, i) =>
-          `<button type="button" class="gun-sekme" role="tab" aria-selected="${i === 0}" data-gun="${i}">${kacis(g.gun)}</button>`).join("")}</div>
+          `<button type="button" class="gun-sekme" role="tab" aria-selected="${i === 0}" data-gun="${i}">${kacis(g.gun)}${g.toplam_set ? ` <small>${g.toplam_set} set</small>` : ""}</button>`).join("")}</div>
         <div id="gun-icerik"></div>
         <ul class="notlar"><li>${kacis(r.program.kardiyo)}</li>${r.program.notlar.slice(1).map(n => `<li>${kacis(n)}</li>`).join("")}</ul>
       </section>
@@ -334,7 +334,9 @@ function raporCiz(r, p) {
     $("#gun-icerik").innerHTML = `<table class="hareketler"><tbody>${gunler[i].hareketler.map((h, k) => `
       <tr class="${h["Bölge"].includes("⭐") ? "oncelik" : ""}" style="animation-delay:${k * 0.04}s"><td>${kacis(h.Hareket)}</td>
       <td class="not">${kacis(h["Bölge"].replace(" ⭐", ""))}</td>
-      <td class="set">${h.Set} × ${kacis(h.Tekrar)}</td><td class="not">${kacis(h.Dinlenme)} dinlen</td></tr>`).join("")}</tbody></table>`;
+      <td class="set">${h["Bölge"] === "kardiyo" ? kacis(h.Tekrar) : `${h.Set} × ${kacis(h.Tekrar)}`}</td>
+      <td class="not">${h.Dinlenme === "–" ? "" : `${kacis(h.Dinlenme)} dinlen`}</td></tr>`).join("")}</tbody></table>
+      <p class="ipucu">Toplam ${gunler[i].toplam_set} çalışma seti. Setler ısınma hariçtir.</p>`;
   };
   $(".gun-sekmeleri").addEventListener("click", e => { const b = e.target.closest(".gun-sekme"); if (b) gunGoster(b.dataset.gun); });
   gunGoster(0);

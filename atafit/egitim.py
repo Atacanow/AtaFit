@@ -1,4 +1,4 @@
-"""Eğitim hattı: veri → ön işleme → EDA → eğitim → değerlendirme → kayıt → (koşullu) yayın.
+"""Eğitim hattı: veri → ön işleme → EDA → eğitim → değerlendirme → kayıt → (koşullu) yayın → tarayıcı paketi.
 
 Kullanım:
     python -m atafit.egitim            # canlı veri yeterliyse canlı, değilse Kaggle verisiyle eğitir
@@ -67,6 +67,9 @@ def calistir(zorla_kaggle=False, con=None):
         else:
             karar["sonuc"] = "yeni model daha kötü, eski model yayında kaldı"
     print(f"[5] Terfi: {karar}")
+    if M.kayit_oku()["yayinda"] == surum:   # tarayıcıdaki motor da yeni modeli kullansın
+        from .web_paketi import yaz
+        print(f"[6] Tarayıcı paketi: {yaz()}")
 
     (klasor / "metrikler.json").write_text(json.dumps({"metrikler": metrik, "terfi": karar}, ensure_ascii=False, indent=2))
     (klasor / "yorum.md").write_text(f"# {surum} ({tur})\n\n" + "\n".join(f"- {y}" for y in yorum)

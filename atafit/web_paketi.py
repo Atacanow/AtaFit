@@ -1,0 +1,63 @@
+"""Yayındaki modeli ve kural tablolarını tarayıcının okuyabileceği tek bir JSON dosyasına aktarır.
+
+GitHub Pages'te sunucu olmadan da rapor üretilebilsin diye: lojistik regresyonun katsayıları,
+ölçekleyicinin ortalama/standart sapması ve kan, program, dinlenme kuralları docs/veri/atafit.json'a yazılır.
+Eğitim hattı yeni bir modeli yayına aldığında bu dosya otomatik yenilenir. Elle çalıştırmak için:
+
+    python -m atafit.web_paketi
+"""
+import json
+
+from . import asistan, ayarlar, kan, program
+from . import model as M
+
+
+def hedef_dosya():
+    return ayarlar.KOK / "docs" / "veri" / "atafit.json"
+
+
+def model_paketi():
+    model, ozellikler, surum = M.yukle()
+    if model is None:
+        raise SystemExit("Yayında model yok. Önce: python -m atafit.egitim")
+    on, clf = model.named_steps["on_isleme"], model.named_steps["clf"]
+    olcek = on.named_transformers_["sayisal"]
+    kod = on.named_transformers_["kategorik"]
+    sayisal = list(on.transformers_[0][2])
+    kategorik = []
+    dusenler = kod.drop_idx_ if kod.drop_idx_ is not None else [None] * len(kod.categories_)
+    for ad, kategoriler, dusen in zip(on.transformers_[1][2], kod.categories_, dusenler):
+        kalan = [str(k) for i, k in enumerate(kategoriler) if dusen is None or i != dusen]
+        kategorik.append({"ad": ad, "kategoriler": kalan})
+    kayit = M.kayit_oku()
+    bilgi = next(s for s in kayit["surumler"] if s["surum"] == surum)
+    return {
+        "surum": surum, "ozellikler": ozellikler,
+        "sayisal": sayisal, "ortalama": olcek.mean_.tolist(), "olcek": olcek.scale_.tolist(),
+        "kategorik": kategorik,
+        "siniflar": [int(c) for c in clf.classes_], "katsayi": clf.coef_.tolist(), "sabit": clf.intercept_.tolist(),
+        "bilgi": bilgi,
+        "surum_gecmisi": [{k: s[k] for k in ("surum", "tarih", "tur", "yayinlandi")} | {"macro_f1": s["metrikler"]["macro_f1"]}
+                          for s in kayit["surumler"]],
+    }
+
+
+def kurallar():
+    return {
+        "kan_referans": kan.KAN_REFERANS, "onerilen_panel": kan.ONERILEN_PANEL,
+        "bolgeler": program.BOLGELER, "hareketler": program.HAREKETLER,
+        "splitler": {str(k): v for k, v in program.SPLITLER.items()},
+        "hedef_ayar": program.HEDEF_AYAR, "set_sayisi": {str(k): v for k, v in program.SET_SAYISI.items()},
+        "dinlenme_aralik": asistan.DINLENME_ARALIK, "uyari": asistan.UYARI,
+    }
+
+
+def yaz():
+    dosya = hedef_dosya()
+    dosya.parent.mkdir(parents=True, exist_ok=True)
+    dosya.write_text(json.dumps({"model": model_paketi(), "kurallar": kurallar()}, ensure_ascii=False))
+    return dosya
+
+
+if __name__ == "__main__":
+    print("Yazıldı:", yaz())

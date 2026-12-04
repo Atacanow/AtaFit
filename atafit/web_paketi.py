@@ -45,9 +45,11 @@ def model_paketi():
 def kurallar():
     return {
         "kan_referans": kan.KAN_REFERANS, "onerilen_panel": kan.ONERILEN_PANEL,
-        "bolgeler": program.BOLGELER, "hareketler": program.HAREKETLER,
-        "splitler": {str(k): v for k, v in program.SPLITLER.items()},
-        "hedef_ayar": program.HEDEF_AYAR, "set_sayisi": {str(k): v for k, v in program.SET_SAYISI.items()},
+        "bolgeler": program.BOLGELER, "hareketler": program.HAREKETLER, "gunler": program.GUNLER,
+        "splitler": {str(s): {str(g): v for g, v in d.items()} for s, d in program.SPLITLER.items()},
+        "tekrar": program.TEKRAR, "dinlenme": program.DINLENME, "zayif_ek": program.ZAYIF_EK,
+        "uc_setlik": sorted(program.UC_SETLIK), "tukenise_kadar": sorted(program.TUKENISE_KADAR),
+        "hedef_ayar": program.HEDEF_AYAR,
         "dinlenme_aralik": asistan.DINLENME_ARALIK, "uyari": asistan.UYARI,
     }
 

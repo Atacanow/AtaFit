@@ -6,7 +6,7 @@
   <title>AtaFit — Kişisel sporcu asistanın</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800;900&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -17,114 +17,158 @@
       <button class="sekme" data-sayfa="model">Model</button>
     </nav>
   </header>
-
   <p id="sunucu-durum" class="sunucu-durum" role="status" hidden>Sunucu uyanıyor. Ücretsiz sunucu boşta uyuduğu için ilk açılış bir dakika kadar sürebilir.</p>
+
   <main>
     <!-- ======================= ASİSTAN ======================= -->
     <section id="asistan" class="sayfa">
-      <div class="giris">
-        <h1>Bilgilerini gir, sana özel planı al.</h1>
-        <p>Kan değerlerin, yağ oranın, deneyimin ve hedefin tek raporda birleşir: hangi doktora gitmen gerektiği, seviyen ve haftalık antrenman programın.</p>
+
+      <!-- Karşılama -->
+      <div id="karsilama" class="karsilama">
+        <h1>Barı yükle,<br>planını kaldır.</h1>
+        <p>Altı kısa adımda seni tanıyalım. Her adım bara bir plaka takar; sonunda kan değerlerin, seviyen ve haftalık programın tek raporda.</p>
+        <button class="ana-buton" id="basla" type="button">Bana yardım et</button>
+        <p class="kucuk">Yaklaşık 2 dakika sürer. Fotoğrafların cihazından çıkmaz.</p>
       </div>
 
-      <div class="duzen">
+      <!-- Sihirbaz -->
+      <div id="sihirbaz" class="sihirbaz gizli">
+        <div class="ilerleme">
+          <svg id="ilerleme-bar" viewBox="0 0 600 120" role="img" aria-label="İlerleme">
+            <rect class="bar" x="0" y="55" width="600" height="10" rx="4"/>
+            <rect class="kol" x="150" y="48" width="300" height="24" rx="5"/>
+            <rect class="yaka" x="440" y="40" width="12" height="40" rx="3"/>
+            <rect class="yaka" x="148" y="40" width="12" height="40" rx="3"/>
+            <g id="plakalar"></g>
+          </svg>
+          <p class="adim-sayac" aria-live="polite"><span id="adim-no">1</span> / 6</p>
+        </div>
+
         <form id="form" novalidate>
           <!-- 1 -->
-          <fieldset class="adim">
-            <legend><span class="no">1</span>Seni tanıyalım</legend>
-            <div class="izgara">
-              <label>Yaş<input name="yas" type="number" min="14" max="90" value="24" required></label>
-              <label>Cinsiyet
-                <select name="cinsiyet"><option>Erkek</option><option>Kadın</option></select>
-              </label>
-              <label>Boy (cm)<input name="boy_cm" type="number" min="130" max="230" value="178" required></label>
-              <label>Kilo (kg)<input name="kilo" type="number" min="30" max="250" step="0.1" value="82" required></label>
-              <label>Kaç yıldır spor yapıyorsun?<input name="spor_yili" type="number" min="0" max="60" step="0.5" value="2" required></label>
-              <label>Haftada kaç gün?<input name="haftalik_gun" type="number" min="0" max="7" value="4" required></label>
-              <label>Bir antrenman kaç saat?<input name="seans_suresi" type="number" min="0.1" max="5" step="0.05" value="1.25" required></label>
-              <label>Dinlenik nabız<input name="dinlenik_nabiz" type="number" min="30" max="120" value="64" required></label>
-              <label>Günlük su (litre)<input name="su" type="number" min="0.3" max="8" step="0.1" value="2.8" required></label>
+          <fieldset class="adim" data-adim="1">
+            <legend>Seni tanıyalım</legend>
+            <p class="aciklama">Seviye tahmini bu bilgilerle başlıyor.</p>
+            <div class="secenekler iki" role="radiogroup" aria-label="Cinsiyet">
+              <label class="kart-secim"><input type="radio" name="cinsiyet" value="Erkek" checked><span>Erkek</span></label>
+              <label class="kart-secim"><input type="radio" name="cinsiyet" value="Kadın"><span>Kadın</span></label>
+            </div>
+            <div class="alanlar">
+              <label class="buyuk-alan">Yaş<input name="yas" type="number" inputmode="numeric" min="14" max="90" value="24" required></label>
+              <label class="buyuk-alan">Boy<span class="birim-kutu"><input name="boy_cm" type="number" inputmode="numeric" min="130" max="230" value="178" required><i>cm</i></span></label>
+              <label class="buyuk-alan">Kilo<span class="birim-kutu"><input name="kilo" type="number" inputmode="decimal" min="30" max="250" step="0.1" value="82" required><i>kg</i></span></label>
             </div>
           </fieldset>
 
           <!-- 2 -->
-          <fieldset class="adim">
-            <legend><span class="no">2</span>Yağ oranı</legend>
-            <div class="secim" role="radiogroup">
-              <label><input type="radio" name="yag_mod" value="biliyorum"> Biliyorum</label>
-              <label><input type="radio" name="yag_mod" value="olcu" checked> Bilmiyorum, mezurayla ölçeceğim</label>
-            </div>
-            <div class="yag-biliyorum gizli">
-              <label>Yağ oranı (%)<input name="yag_orani" type="number" min="3" max="60" step="0.1"></label>
-            </div>
-            <div class="yag-olcu">
-              <div class="izgara">
-                <label>Boyun (cm)<input name="boyun_cm" type="number" value="39"></label>
-                <label>Bel (cm)<input name="bel_cm" type="number" value="88"></label>
-                <label class="kalca gizli">Kalça (cm)<input name="kalca_cm" type="number"></label>
+          <fieldset class="adim gizli" data-adim="2">
+            <legend>Nasıl antrenman yapıyorsun?</legend>
+            <p class="aciklama">Şu anki düzenini yaz, olmasını istediğini değil.</p>
+            <div class="soru">
+              <span class="soru-baslik" id="gun-baslik">Haftada kaç gün?</span>
+              <div class="cipler" role="radiogroup" aria-labelledby="gun-baslik">
+                <label><input type="radio" name="haftalik_gun" value="1"><span>1</span></label>
+                <label><input type="radio" name="haftalik_gun" value="2"><span>2</span></label>
+                <label><input type="radio" name="haftalik_gun" value="3"><span>3</span></label>
+                <label><input type="radio" name="haftalik_gun" value="4" checked><span>4</span></label>
+                <label><input type="radio" name="haftalik_gun" value="5"><span>5</span></label>
+                <label><input type="radio" name="haftalik_gun" value="6"><span>6</span></label>
+                <label><input type="radio" name="haftalik_gun" value="7"><span>7</span></label>
               </div>
-              <p class="ipucu">Boynu gırtlağın altından, beli erkeklerde göbek hizasından, kadınlarda en ince yerinden ölç. Kalçayı en geniş yerinden ölç (sadece kadınlar).</p>
             </div>
+            <div class="soru">
+              <span class="soru-baslik" id="dinlenme-baslik">Setler arasında ne kadar dinleniyorsun?</span>
+              <div class="cipler" role="radiogroup" aria-labelledby="dinlenme-baslik">
+                <label><input type="radio" name="dinlenme_sn" value="30"><span>30 sn</span></label>
+                <label><input type="radio" name="dinlenme_sn" value="45"><span>45 sn</span></label>
+                <label><input type="radio" name="dinlenme_sn" value="60"><span>1 dk</span></label>
+                <label><input type="radio" name="dinlenme_sn" value="90" checked><span>1,5 dk</span></label>
+                <label><input type="radio" name="dinlenme_sn" value="120"><span>2 dk</span></label>
+                <label><input type="radio" name="dinlenme_sn" value="180"><span>3 dk</span></label>
+                <label><input type="radio" name="dinlenme_sn" value="240"><span>4 dk +</span></label>
+              </div>
+            </div>
+            <div class="alanlar">
+              <label class="buyuk-alan">Kaç yıldır?<span class="birim-kutu"><input name="spor_yili" type="number" inputmode="decimal" min="0" max="60" step="0.5" value="2" required><i>yıl</i></span></label>
+              <label class="buyuk-alan">Dinlenik nabız<span class="birim-kutu"><input name="dinlenik_nabiz" type="number" inputmode="numeric" min="30" max="120" value="64" required><i>atım</i></span></label>
+              <label class="buyuk-alan">Günlük su<span class="birim-kutu"><input name="su" type="number" inputmode="decimal" min="0.3" max="8" step="0.1" value="2.8" required><i>litre</i></span></label>
+            </div>
+            <p class="ipucu">Dinlenik nabzını sabah yataktan kalkmadan 1 dakika say.</p>
           </fieldset>
 
           <!-- 3 -->
-          <fieldset class="adim">
-            <legend><span class="no">3</span>Kan değerleri <small>isteğe bağlı</small></legend>
-            <label class="dosya">
-              <input id="pdf" type="file" accept="application/pdf">
-              <span>Tahlil PDF'ini yükle</span>
-            </label>
-            <p class="ipucu" id="pdf-durum">PDF sadece okunur, kaydedilmez. Okunan değerler aşağıya yazılır; kontrol edip düzeltebilirsin.</p>
-            <details id="kan-detay">
-              <summary>Değerleri elle gir</summary>
-              <div class="izgara kan-izgara" id="kan-alanlar"></div>
-            </details>
+          <fieldset class="adim gizli" data-adim="3">
+            <legend>Yağ oranını biliyor musun?</legend>
+            <div class="secenekler iki" role="radiogroup" aria-label="Yağ oranı">
+              <label class="kart-secim"><input type="radio" name="yag_mod" value="olcu" checked><span>Bilmiyorum<small>Mezurayla hesaplayalım</small></span></label>
+              <label class="kart-secim"><input type="radio" name="yag_mod" value="biliyorum"><span>Biliyorum<small>Tartı veya DEXA'dan</small></span></label>
+            </div>
+            <div class="yag-biliyorum gizli alanlar">
+              <label class="buyuk-alan">Yağ oranı<span class="birim-kutu"><input name="yag_orani" type="number" inputmode="decimal" min="3" max="60" step="0.1"><i>%</i></span></label>
+            </div>
+            <div class="yag-olcu">
+              <div class="alanlar">
+                <label class="buyuk-alan">Boyun<span class="birim-kutu"><input name="boyun_cm" type="number" inputmode="decimal" value="39"><i>cm</i></span></label>
+                <label class="buyuk-alan">Bel<span class="birim-kutu"><input name="bel_cm" type="number" inputmode="decimal" value="88"><i>cm</i></span></label>
+                <label class="buyuk-alan kalca gizli">Kalça<span class="birim-kutu"><input name="kalca_cm" type="number" inputmode="decimal"><i>cm</i></span></label>
+              </div>
+              <p class="ipucu">Boynu gırtlağın altından, beli erkeklerde göbek hizasından, kadınlarda en ince yerinden, kalçayı en geniş yerinden ölç.</p>
+            </div>
           </fieldset>
 
           <!-- 4 -->
-          <fieldset class="adim">
-            <legend><span class="no">4</span>Zayıf gördüğün bölgeler</legend>
+          <fieldset class="adim gizli" data-adim="4">
+            <legend>Kan tahlilin var mı?</legend>
+            <p class="aciklama">İsteğe bağlı. Yoksa bu adımı atlayabilirsin; sana hangi testleri yaptırman gerektiğini söyleriz.</p>
+            <label class="dosya">
+              <input id="pdf" type="file" accept="application/pdf">
+              <span><b>Tahlil PDF'ini yükle</b><small id="pdf-durum">PDF sadece okunur, izin vermezsen kaydedilmez.</small></span>
+            </label>
+            <details id="kan-detay">
+              <summary>Değerleri elle gir</summary>
+              <div class="kan-izgara" id="kan-alanlar"></div>
+            </details>
+          </fieldset>
+
+          <!-- 5 -->
+          <fieldset class="adim gizli" data-adim="5">
+            <legend>Hangi bölgelerin geride?</legend>
+            <p class="aciklama">Seçtiğin bölgeler programda öne alınır ve fazladan set alır.</p>
             <label class="dosya">
               <input id="foto" type="file" accept="image/*" multiple>
-              <span>Önden, yandan ve arkadan fotoğraf ekle</span>
+              <span><b>Önden, yandan, arkadan fotoğraf ekle</b><small>Sadece sen görürsün, hiçbir yere gönderilmez.</small></span>
             </label>
-            <p class="ipucu">Fotoğraflar cihazından çıkmaz, sadece bölgeleri seçerken bakman için burada gösterilir.</p>
             <div id="foto-onizleme" class="fotolar"></div>
             <div class="bolgeler" id="bolgeler"></div>
           </fieldset>
 
-          <!-- 5 -->
-          <fieldset class="adim">
-            <legend><span class="no">5</span>Hedefin</legend>
-            <div class="hedefler" role="radiogroup">
-              <label><input type="radio" name="hedef" value="yag_yakma"><span>Yağ yakmak</span></label>
-              <label><input type="radio" name="hedef" value="kas_kazanimi" checked><span>Kas kazanmak</span></label>
-              <label><input type="radio" name="hedef" value="kuvvet"><span>Güçlenmek</span></label>
-              <label><input type="radio" name="hedef" value="genel_saglik"><span>Sağlıklı kalmak</span></label>
+          <!-- 6 -->
+          <fieldset class="adim gizli" data-adim="6">
+            <legend>Hedefin ne?</legend>
+            <div class="secenekler hedefler" role="radiogroup" aria-label="Hedef">
+              <label class="kart-secim"><input type="radio" name="hedef" value="yag_yakma"><span>Yağ yakmak<small>Daha yüksek tekrar, daha fazla kardiyo</small></span></label>
+              <label class="kart-secim"><input type="radio" name="hedef" value="kas_kazanimi" checked><span>Kas kazanmak<small>8–12 tekrar, orta dinlenme</small></span></label>
+              <label class="kart-secim"><input type="radio" name="hedef" value="kuvvet"><span>Güçlenmek<small>Ağır ve az tekrar, uzun dinlenme</small></span></label>
+              <label class="kart-secim"><input type="radio" name="hedef" value="genel_saglik"><span>Sağlıklı kalmak<small>Dengeli program</small></span></label>
             </div>
           </fieldset>
 
-          <button class="ana-buton" type="submit">Bana yardım et</button>
           <p class="hata" id="form-hata" role="alert"></p>
-        </form>
-
-        <!-- ======================= RAPOR ======================= -->
-        <div id="rapor" class="rapor bos" aria-live="polite">
-          <div class="bos-durum">
-            <svg viewBox="0 0 320 120" aria-hidden="true" class="bar-bos">
-              <rect x="10" y="56" width="300" height="8" rx="2"/>
-              <rect x="60" y="30" width="14" height="60" rx="3"/>
-              <rect x="246" y="30" width="14" height="60" rx="3"/>
-            </svg>
-            <p>Raporun burada görünecek. Soldaki adımları doldurup <b>Bana yardım et</b>'e bas.</p>
+          <div class="gezinme">
+            <button type="button" class="geri-buton" id="geri">Geri</button>
+            <button type="button" class="atla-buton gizli" id="atla">Atla</button>
+            <button type="submit" class="ana-buton" id="ileri">Devam</button>
           </div>
-        </div>
+        </form>
       </div>
+
+      <!-- Rapor -->
+      <div id="rapor" class="rapor gizli" aria-live="polite"></div>
     </section>
 
     <!-- ======================= MODEL ======================= -->
     <section id="model" class="sayfa gizli">
-      <div class="giris">
+      <div class="karsilama sol">
         <h1>Seviyeni tahmin eden model</h1>
         <p>3 sınıflı lojistik regresyon. Her yeni eğitimden sonra metrikler burada güncellenir; yeni model yalnızca eskisinden kötü değilse yayına alınır.</p>
       </div>

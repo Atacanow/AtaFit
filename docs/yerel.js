@@ -1,0 +1,207 @@
+/* AtaFit tarayıcı motoru: sunucuya ulaşılamadığında raporu tarayıcıda üretir.
+   Model katsayıları ve kurallar Python tarafında üretilen veri/atafit.json dosyasından gelir
+   (python -m atafit.web_paketi). Hesaplar atafit/ paketindeki Python koduyla birebir aynıdır. */
+(function (kok) {
+  "use strict";
+
+  function motor(paket) {
+    const M = paket.model, K = paket.kurallar;
+    const SEVIYE_ADLARI = { 1: "1-Başlangıç", 2: "2-Orta", 3: "3-İleri" };
+    const erkekMi = c => /^[em]/i.test(String(c).trim());
+
+    /* ---------- lojistik regresyon (StandardScaler + OneHot + softmax) ---------- */
+    function seviyeTahmin(p) {
+      const ham = {
+        yas: p.yas, cinsiyet: erkekMi(p.cinsiyet) ? "Male" : "Female", kilo: p.kilo, boy: p.boy_cm / 100,
+        bmi: p.kilo / (p.boy_cm / 100) ** 2, yag_orani: p.yag_orani, dinlenik_nabiz: p.dinlenik_nabiz,
+        haftalik_gun: p.haftalik_gun, su: p.su, spor_yili: p.spor_yili, dinlenme_sn: p.dinlenme_sn,
+      };
+      const x = M.sayisal.map((ad, i) => (ham[ad] - M.ortalama[i]) / M.olcek[i]);
+      M.kategorik.forEach(k => k.kategoriler.forEach(deger => x.push(ham[k.ad] === deger ? 1 : 0)));
+      const z = M.katsayi.map((w, i) => w.reduce((t, wi, j) => t + wi * x[j], M.sabit[i]));
+      const enBuyuk = Math.max(...z), us = z.map(v => Math.exp(v - enBuyuk)), top = us.reduce((a, b) => a + b, 0);
+      const olas = us.map(v => v / top);
+      const modelSeviye = M.siniflar[olas.indexOf(Math.max(...olas))];
+      const yil = p.spor_yili, tavan = yil < 1 ? 1 : yil < 3 ? 2 : 3;
+      const olasiliklar = {};
+      M.siniflar.forEach((s, i) => { olasiliklar[SEVIYE_ADLARI[s]] = Math.round(olas[i] * 1e4) / 1e4; });
+      return { olasiliklar, model_seviye: modelSeviye, deneyim_tavani: tavan, seviye: Math.min(modelSeviye, tavan),
+               model_surumu: M.surum + " (tarayıcı)" };
+    }
+
+    /* ---------- kan ---------- */
+    const SAYI = "(\\d+(?:[.,]\\d+)?)";
+    const sayi = s => parseFloat(s.replace(",", "."));
+    const kacisRe = s => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+    function kanMetnindenOku(metin) {
+      const bulunan = {};
+      for (const satir of metin.toLowerCase().split(/\r?\n/)) {
+        const temiz = satir.replace(/\(.*?\)/g, " ");
+        for (const [anahtar, ref] of Object.entries(K.kan_referans)) {
+          if (anahtar in bulunan) continue;
+          const desen = new RegExp("(?<![a-zçğıöşü0-9])(" + ref.alias.map(kacisRe).join("|") + ")(?![a-zçğıöşü0-9])", "g");
+          const m = desen.exec(temiz);
+          if (!m) continue;
+          const kalan = temiz.slice(m.index).replace(desen, " ");
+          const d = new RegExp(SAYI).exec(kalan);
+          if (!d) continue;
+          const kayit = { deger: sayi(d[1]) };
+          const r = new RegExp(SAYI + "\\s*-\\s*" + SAYI).exec(kalan.slice(d.index + d[0].length));
+          if (r) kayit.lab_ref = [sayi(r[1]), sayi(r[2])];
+          bulunan[anahtar] = kayit;
+          break;
+        }
+      }
+      return bulunan;
+    }
+
+    function kanDegerlendir(degerler, cinsiyet) {
+      const cins = erkekMi(cinsiyet) ? "erkek" : "kadin";
+      const sonuclar = [];
+      for (const [anahtar, v0] of Object.entries(degerler)) {
+        const ref = K.kan_referans[anahtar];
+        if (!ref) continue;
+        const v = typeof v0 === "object" ? v0 : { deger: v0 };
+        const [alt, ust] = v.lab_ref || ref[cins];
+        let durum = "✔ Normal", bilgi = null;
+        if (alt != null && v.deger < alt) { durum = "⬇ Düşük"; bilgi = ref.dusuk; }
+        else if (ust != null && v.deger > ust) { durum = "⬆ Yüksek"; bilgi = ref.yuksek; }
+        sonuclar.push({ Test: ref.ad, "Değer": `${v.deger} ${ref.birim}`, Referans: `${alt ?? ""} – ${ust ?? ""}`.trim(),
+                        Durum: durum, "Branş": bilgi ? bilgi[0] : "–", Not: bilgi ? bilgi[1] : "" });
+      }
+      const eksik = K.onerilen_panel.filter(k => !(k in degerler)).map(k => K.kan_referans[k].ad);
+      return { sonuclar, eksik };
+    }
+
+    /* ---------- yağ oranı ---------- */
+    function yagNavy(cinsiyet, boy, boyun, bel, kalca) {
+      if (erkekMi(cinsiyet)) return 495 / (1.0324 - 0.19077 * Math.log10(bel - boyun) + 0.15456 * Math.log10(boy)) - 450;
+      if (kalca == null) throw new Error("Kadınlar için kalça ölçüsü gerekli.");
+      return 495 / (1.29579 - 0.35004 * Math.log10(bel + kalca - boyun) + 0.221 * Math.log10(boy)) - 450;
+    }
+    function yagKategorisi(cinsiyet, yag) {
+      const s = erkekMi(cinsiyet)
+        ? [[5, "Esansiyel yağ"], [13, "Atletik"], [17, "Fitness"], [24, "Ortalama"], [999, "Yüksek"]]
+        : [[13, "Esansiyel yağ"], [20, "Atletik"], [24, "Fitness"], [31, "Ortalama"], [999, "Yüksek"]];
+      return s.find(([sinir]) => yag <= sinir)[1];
+    }
+
+    /* ---------- program ---------- */
+    function programOlustur(seviye, hedef, haftalikGun, zayifBolgeler) {
+      let gun = Math.trunc(Math.min(Math.max(haftalikGun, 2), 6));
+      if (seviye === 1) gun = Math.min(gun, 3);
+      const ayar = K.hedef_ayar[hedef], setler = K.set_sayisi[seviye], kademe = seviye === 1 ? "1" : "2";
+      const zayif = (zayifBolgeler || []).filter(b => K.bolgeler.includes(b));
+      const kullanim = Object.fromEntries(K.bolgeler.map(b => [b, 0]));
+      const taban = gun >= 5 ? 2 : 1;
+      const program = K.splitler[gun].map(([gunAdi, bolgeler0]) => {
+        const bolgeler = [...bolgeler0].sort((a, b) => zayif.includes(a) === zayif.includes(b) ? 0 : zayif.includes(a) ? -1 : 1);
+        const hareketler = [];
+        for (const b of bolgeler) {
+          const liste = K.hareketler[b][kademe], adet = taban + (zayif.includes(b) ? 1 : 0);
+          for (let j = 0; j < adet; j++) {
+            if (hareketler.length >= 7) break;
+            const h = liste[(kullanim[b] + j) % liste.length];
+            if (hareketler.some(x => x.Hareket === h)) continue;
+            hareketler.push({ "Bölge": b + (zayif.includes(b) ? " ⭐" : ""), Hareket: h,
+                              Set: setler + (zayif.includes(b) ? 1 : 0), Tekrar: ayar.tekrar, Dinlenme: ayar.dinlenme });
+          }
+          kullanim[b] += adet;
+        }
+        return { gun: gunAdi, hareketler };
+      });
+      return { program, ayar };
+    }
+
+    const sureYazi = sn => sn < 120 ? `${sn} sn` : `${sn / 60} dk`;
+    function dinlenmeYorumu(sn, hedef) {
+      const [alt, ust] = K.dinlenme_aralik[hedef], oneri = `${sureYazi(alt)} – ${sureYazi(ust)}`;
+      if (sn == null) return { senin: null, onerilen: oneri, yorum: `Hedefin için setler arasında ${oneri} dinlen.` };
+      let yorum;
+      if (sn < alt) yorum = `Setler arasında ${sureYazi(sn)} dinleniyorsun; hedefin için bu kısa. ${oneri} dinlenirsen sonraki sette daha fazla tekrar ve ağırlıkla çalışırsın.`;
+      else if (sn > ust) yorum = `Setler arasında ${sureYazi(sn)} dinleniyorsun; hedefin için bu uzun. ${oneri} yeterli, antrenmanın da kısalır.`;
+      else yorum = `Setler arası ${sureYazi(sn)} dinlenmen hedefine uygun (${oneri}).`;
+      return { senin: sn, onerilen: oneri, yorum };
+    }
+
+    /* ---------- BANA YARDIM ET ---------- */
+    function yardimEt(profil) {
+      const p = { ...profil }, rapor = { uyari: K.uyari };
+      const kan = p.kan && Object.keys(p.kan).length ? p.kan : null;
+      if (kan) {
+        const { sonuclar, eksik } = kanDegerlendir(kan, p.cinsiyet);
+        const branslar = {};
+        sonuclar.filter(s => s.Durum !== "✔ Normal").forEach(s => { (branslar[s["Branş"]] ||= []).push(s.Test); });
+        const sirali = Object.fromEntries(Object.keys(branslar).sort().map(k => [k, branslar[k]]));
+        rapor.kan = { sonuclar, gidilecek_branslar: sirali, eksik_testler: eksik,
+                      ipucu: "Tahlilden önceki 48 saat ağır antrenman yapma (CK, AST ve kreatinini yükseltebilir)." };
+      } else {
+        rapor.kan = { onerilen_panel: K.onerilen_panel.map(k => K.kan_referans[k].ad) };
+      }
+
+      let kaynak = "kullanıcı girişi";
+      if (p.yag_orani == null) {
+        if (p.boyun_cm && p.bel_cm) {
+          p.yag_orani = Math.round(yagNavy(p.cinsiyet, p.boy_cm, p.boyun_cm, p.bel_cm, p.kalca_cm || null) * 10) / 10;
+          kaynak = "US Navy formülü (mezura ölçüleri)";
+        } else {
+          p.yag_orani = erkekMi(p.cinsiyet) ? 25 : 30;
+          kaynak = "varsayılan (ölçü girilmedi; boyun, bel ve kadınlarda kalça ölçüsü girin)";
+        }
+      }
+      rapor.yag = { oran: p.yag_orani, kaynak, kategori: yagKategorisi(p.cinsiyet, p.yag_orani) };
+
+      const s = seviyeTahmin(p);
+      rapor.seviye = s;
+
+      const zayif = p.zayif_bolgeler || [];
+      const { program, ayar } = programOlustur(s.seviye, p.hedef, p.haftalik_gun, zayif);
+      const dinlenme = dinlenmeYorumu(p.dinlenme_sn, p.hedef);
+      const notlar = [dinlenme.yorum, "Bütün tekrarları temiz formla tamamladığında ağırlığı %2.5-5 artır."];
+      if (s.seviye >= 2) notlar.push("Her 6-8 haftada bir hafif hafta (deload) yap: setleri yarıya indir.");
+      if (kan && rapor.kan.sonuclar.some(r => ["Hemoglobin", "Ferritin"].includes(r.Test) && r.Durum.includes("Düşük")))
+        notlar.push("Demir/hemoglobin değerin düşük görünüyor. Doktor kontrolüne kadar yorgunluk hissedersen yoğunluğu azalt.");
+      rapor.program = { hedef: ayar.ad, gun_sayisi: program.length, zayif_bolgeler: zayif, gunler: program,
+                        kardiyo: ayar.kardiyo, dinlenme, notlar };
+      return rapor;
+    }
+
+    return {
+      yardimEt, kanMetnindenOku, seviyeTahmin,
+      testler: () => Object.entries(K.kan_referans).map(([anahtar, r]) => ({ anahtar, ad: r.ad, birim: r.birim })),
+      modelDurumu: () => ({ yayinda: M.bilgi, surum_gecmisi: M.surum_gecmisi }),
+    };
+  }
+
+  /* PDF'ten metin: pdf.js ile, aynı satırdaki parçaları birleştirerek */
+  async function pdfMetni(dosya) {
+    if (!kok.pdfjsLib) {
+      await new Promise((tamam, hata) => {
+        const s = document.createElement("script");
+        s.src = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js";
+        s.onload = tamam; s.onerror = () => hata(new Error("PDF okuyucu yüklenemedi"));
+        document.head.append(s);
+      });
+      kok.pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+    }
+    const pdf = await kok.pdfjsLib.getDocument({ data: await dosya.arrayBuffer() }).promise;
+    const satirlar = [];
+    for (let i = 1; i <= pdf.numPages; i++) {
+      const icerik = await (await pdf.getPage(i)).getTextContent();
+      const gruplar = new Map();
+      icerik.items.forEach(it => {
+        const y = Math.round(it.transform[5]);
+        if (!gruplar.has(y)) gruplar.set(y, []);
+        gruplar.get(y).push(it);
+      });
+      [...gruplar.entries()].sort((a, b) => b[0] - a[0]).forEach(([, ogeler]) =>
+        satirlar.push(ogeler.sort((a, b) => a.transform[4] - b.transform[4]).map(o => o.str).join(" ")));
+    }
+    return satirlar.join("\n");
+  }
+
+  const disari = { motor, pdfMetni };
+  if (typeof module !== "undefined" && module.exports) module.exports = disari;
+  else kok.AtaFitYerel = disari;
+})(typeof window !== "undefined" ? window : globalThis);

@@ -7,19 +7,31 @@ import io
 import os
 from typing import Literal, Optional
 
+from pathlib import Path
+
 from fastapi import FastAPI, File, Header, HTTPException, UploadFile
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from atafit import db, egitim
 from atafit import model as M
 from atafit.asistan import Asistan
 from atafit.kan import KAN_REFERANS, kan_metninden_oku
+from atafit.yag import yag_orani_navy
 
 app = FastAPI(title="AtaFit API", version="0.2.0",
               description="Kişisel sporcu asistanı. Tıbbi tavsiye değildir.")
 con = db.baglan()
 asistan = Asistan()
 ADMIN_ANAHTAR = os.environ.get("ATAFIT_ADMIN", "gelistirme")
+WEB = Path(__file__).resolve().parent.parent / "web"
+app.mount("/static", StaticFiles(directory=WEB), name="static")
+
+
+@app.get("/", include_in_schema=False)
+def ana_sayfa():
+    return FileResponse(WEB / "index.html")
 
 BOLGE = Literal["göğüs", "sırt", "omuz", "kol", "bacak", "kalça", "karın", "baldır"]
 
@@ -100,6 +112,11 @@ def hesabi_sil(kid: int):
 def olcum_ekle(kid: int, o: Olcum):
     _kullanici_kontrol(kid)
     p = o.model_dump()
+    if p["yag_orani"] is None and p["boyun_cm"] and p["bel_cm"]:
+        try:
+            p["yag_orani"] = round(yag_orani_navy(p["cinsiyet"], p["boy_cm"], p["boyun_cm"], p["bel_cm"], p["kalca_cm"]), 1)
+        except (ValueError, ZeroDivisionError):
+            pass
     p["boy"] = p.pop("boy_cm") / 100
     seviye = db.olcum_ekle(con, kid, p)
     return {"kaydedildi": True, "objektif_seviye": seviye,
@@ -111,6 +128,11 @@ def antrenman(kid: int, sure_dk: float, tamamlandi: bool = True):
     _kullanici_kontrol(kid)
     db.antrenman_ekle(con, kid, sure_dk, tamamlandi)
     return {"kaydedildi": True}
+
+
+@app.get("/kan/testler", tags=["kan"])
+def kan_testleri():
+    return [{"anahtar": k, "ad": r["ad"], "birim": r["birim"]} for k, r in KAN_REFERANS.items()]
 
 
 @app.post("/kan/oku", tags=["kan"])

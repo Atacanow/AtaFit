@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AtaFit — Kişisel sporcu asistanın</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <header class="ust">
+    <a class="logo" href="/">Ata<span>Fit</span></a>
+    <nav aria-label="Sayfalar">
+      <button class="sekme aktif" data-sayfa="asistan">Asistan</button>
+      <button class="sekme" data-sayfa="model">Model</button>
+    </nav>
+  </header>
+
+  <main>
+    <!-- ======================= ASİSTAN ======================= -->
+    <section id="asistan" class="sayfa">
+      <div class="giris">
+        <h1>Bilgilerini gir, sana özel planı al.</h1>
+        <p>Kan değerlerin, yağ oranın, deneyimin ve hedefin tek raporda birleşir: hangi doktora gitmen gerektiği, seviyen ve haftalık antrenman programın.</p>
+      </div>
+
+      <div class="duzen">
+        <form id="form" novalidate>
+          <!-- 1 -->
+          <fieldset class="adim">
+            <legend><span class="no">1</span>Seni tanıyalım</legend>
+            <div class="izgara">
+              <label>Yaş<input name="yas" type="number" min="14" max="90" value="24" required></label>
+              <label>Cinsiyet
+                <select name="cinsiyet"><option>Erkek</option><option>Kadın</option></select>
+              </label>
+              <label>Boy (cm)<input name="boy_cm" type="number" min="130" max="230" value="178" required></label>
+              <label>Kilo (kg)<input name="kilo" type="number" min="30" max="250" step="0.1" value="82" required></label>
+              <label>Kaç yıldır spor yapıyorsun?<input name="spor_yili" type="number" min="0" max="60" step="0.5" value="2" required></label>
+              <label>Haftada kaç gün?<input name="haftalik_gun" type="number" min="0" max="7" value="4" required></label>
+              <label>Bir antrenman kaç saat?<input name="seans_suresi" type="number" min="0.1" max="5" step="0.05" value="1.25" required></label>
+              <label>Dinlenik nabız<input name="dinlenik_nabiz" type="number" min="30" max="120" value="64" required></label>
+              <label>Günlük su (litre)<input name="su" type="number" min="0.3" max="8" step="0.1" value="2.8" required></label>
+            </div>
+          </fieldset>
+
+          <!-- 2 -->
+          <fieldset class="adim">
+            <legend><span class="no">2</span>Yağ oranı</legend>
+            <div class="secim" role="radiogroup">
+              <label><input type="radio" name="yag_mod" value="biliyorum"> Biliyorum</label>
+              <label><input type="radio" name="yag_mod" value="olcu" checked> Bilmiyorum, mezurayla ölçeceğim</label>
+            </div>
+            <div class="yag-biliyorum gizli">
+              <label>Yağ oranı (%)<input name="yag_orani" type="number" min="3" max="60" step="0.1"></label>
+            </div>
+            <div class="yag-olcu">
+              <div class="izgara">
+                <label>Boyun (cm)<input name="boyun_cm" type="number" value="39"></label>
+                <label>Bel (cm)<input name="bel_cm" type="number" value="88"></label>
+                <label class="kalca gizli">Kalça (cm)<input name="kalca_cm" type="number"></label>
+              </div>
+              <p class="ipucu">Boynu gırtlağın altından, beli erkeklerde göbek hizasından, kadınlarda en ince yerinden ölç. Kalçayı en geniş yerinden ölç (sadece kadınlar).</p>
+            </div>
+          </fieldset>
+
+          <!-- 3 -->
+          <fieldset class="adim">
+            <legend><span class="no">3</span>Kan değerleri <small>isteğe bağlı</small></legend>
+            <label class="dosya">
+              <input id="pdf" type="file" accept="application/pdf">
+              <span>Tahlil PDF'ini yükle</span>
+            </label>
+            <p class="ipucu" id="pdf-durum">PDF sadece okunur, kaydedilmez. Okunan değerler aşağıya yazılır; kontrol edip düzeltebilirsin.</p>
+            <details id="kan-detay">
+              <summary>Değerleri elle gir</summary>
+              <div class="izgara kan-izgara" id="kan-alanlar"></div>
+            </details>
+          </fieldset>
+
+          <!-- 4 -->
+          <fieldset class="adim">
+            <legend><span class="no">4</span>Zayıf gördüğün bölgeler</legend>
+            <label class="dosya">
+              <input id="foto" type="file" accept="image/*" multiple>
+              <span>Önden, yandan ve arkadan fotoğraf ekle</span>
+            </label>
+            <p class="ipucu">Fotoğraflar cihazından çıkmaz, sadece bölgeleri seçerken bakman için burada gösterilir.</p>
+            <div id="foto-onizleme" class="fotolar"></div>
+            <div class="bolgeler" id="bolgeler"></div>
+          </fieldset>
+
+          <!-- 5 -->
+          <fieldset class="adim">
+            <legend><span class="no">5</span>Hedefin</legend>
+            <div class="hedefler" role="radiogroup">
+              <label><input type="radio" name="hedef" value="yag_yakma"><span>Yağ yakmak</span></label>
+              <label><input type="radio" name="hedef" value="kas_kazanimi" checked><span>Kas kazanmak</span></label>
+              <label><input type="radio" name="hedef" value="kuvvet"><span>Güçlenmek</span></label>
+              <label><input type="radio" name="hedef" value="genel_saglik"><span>Sağlıklı kalmak</span></label>
+            </div>
+          </fieldset>
+
+          <button class="ana-buton" type="submit">Bana yardım et</button>
+          <p class="hata" id="form-hata" role="alert"></p>
+        </form>
+
+        <!-- ======================= RAPOR ======================= -->
+        <div id="rapor" class="rapor bos" aria-live="polite">
+          <div class="bos-durum">
+            <svg viewBox="0 0 320 120" aria-hidden="true" class="bar-bos">
+              <rect x="10" y="56" width="300" height="8" rx="2"/>
+              <rect x="60" y="30" width="14" height="60" rx="3"/>
+              <rect x="246" y="30" width="14" height="60" rx="3"/>
+            </svg>
+            <p>Raporun burada görünecek. Soldaki adımları doldurup <b>Bana yardım et</b>'e bas.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ======================= MODEL ======================= -->
+    <section id="model" class="sayfa gizli">
+      <div class="giris">
+        <h1>Seviyeni tahmin eden model</h1>
+        <p>3 sınıflı lojistik regresyon. Her yeni eğitimden sonra metrikler burada güncellenir; yeni model yalnızca eskisinden kötü değilse yayına alınır.</p>
+      </div>
+      <div id="model-icerik" class="model-icerik"><p class="ipucu">Yükleniyor…</p></div>
+    </section>
+  </main>
+
+  <footer>AtaFit tıbbi teşhis koymaz, ilaç ya da takviye dozu önermez. Sonuçları doktorunla değerlendir.</footer>
+  <script src="/static/app.js"></script>
+</body>
+</html>

@@ -5,10 +5,19 @@ const $$ = (s, k = document) => [...k.querySelectorAll(s)];
 const form = $("#form");
 const BOLGELER = ["göğüs", "sırt", "omuz", "kol", "bacak", "kalça", "karın", "baldır"];
 const SEVIYE_RENK = { "1-Başlangıç": "var(--yesil)", "2-Orta": "var(--sari)", "3-İleri": "var(--kirmizi)" };
-let sonProfil = null;
+// Her adım bara bir plaka takar: 25, 20, 15, 10, 5 ve 2,5 kg
+const PLAKALAR = [
+  { renk: "var(--kirmizi)", h: 92, w: 18 }, { renk: "var(--mavi)", h: 88, w: 17 }, { renk: "var(--sari)", h: 80, w: 15 },
+  { renk: "var(--yesil)", h: 72, w: 14 }, { renk: "#F7F7F4", h: 56, w: 12, kenar: true }, { renk: "var(--kirmizi)", h: 40, w: 10 },
+];
+const ADIM_SAYISI = 6;
+let adim = 1, sonProfil = null;
+
 // Sunucu adresi: config.js'ten gelir. Boşsa sayfa ile aynı sunucu kullanılır (yerel çalışma).
 const API = (window.ATAFIT_API || "").replace(/\/$/, "");
 const api = (yol, ayar) => fetch(API + yol, ayar);
+const kacis = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const hareketAz = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /* ------------------------------------------------ sayfa sekmeleri */
 $$(".sekme").forEach(b => b.addEventListener("click", () => {
@@ -17,6 +26,84 @@ $$(".sekme").forEach(b => b.addEventListener("click", () => {
   if (b.dataset.sayfa === "model") modelYukle();
 }));
 
+/* ------------------------------------------------ sihirbaz */
+$("#basla").addEventListener("click", () => {
+  $("#karsilama").classList.add("gizli");
+  $("#sihirbaz").classList.remove("gizli");
+  adimGoster(1, "ileri");
+});
+
+function plakalariCiz(kac) {
+  const g = $("#plakalar"), mevcut = g.children.length / 2;
+  if (kac < mevcut) { while (g.children.length > kac * 2) g.lastChild.remove(); return; }
+  for (let i = mevcut; i < kac; i++) {
+    let sag = 452, sol = 148;
+    for (let k = 0; k < i; k++) { sag += PLAKALAR[k].w + 3; sol -= PLAKALAR[k].w + 3; }
+    const p = PLAKALAR[i], y = 60 - p.h / 2, kenar = p.kenar ? 'stroke="#AEB4BB" stroke-width="1.5"' : "";
+    g.insertAdjacentHTML("beforeend",
+      `<rect class="plaka" x="${sag}" y="${y}" width="${p.w}" height="${p.h}" rx="3" fill="${p.renk}" ${kenar}/>` +
+      `<rect class="plaka sol-taraf" x="${sol - p.w}" y="${y}" width="${p.w}" height="${p.h}" rx="3" fill="${p.renk}" ${kenar}/>`);
+  }
+}
+
+function adimGoster(n, yon) {
+  adim = n;
+  $$(".adim").forEach(f => {
+    const aktif = Number(f.dataset.adim) === n;
+    f.classList.toggle("gizli", !aktif);
+    f.classList.remove("giris-ileri", "giris-geri");
+    if (aktif) { void f.offsetWidth; f.classList.add(yon === "geri" ? "giris-geri" : "giris-ileri"); }
+  });
+  $("#adim-no").textContent = n;
+  plakalariCiz(n - 1);
+  $("#geri").style.visibility = n === 1 ? "hidden" : "visible";
+  $("#atla").classList.toggle("gizli", n !== 4);
+  $("#ileri").textContent = n === ADIM_SAYISI ? "Raporumu hazırla" : "Devam";
+  $("#form-hata").textContent = "";
+  const ilk = $(`.adim[data-adim="${n}"] input:not([type=radio]):not([type=file])`);
+  if (ilk && !matchMedia("(max-width: 520px)").matches) ilk.focus({ preventScroll: true });
+  window.scrollTo({ top: 0, behavior: hareketAz ? "auto" : "smooth" });
+}
+
+function adimKontrol(n) {
+  const kutu = $(`.adim[data-adim="${n}"]`);
+  let ilk = null;
+  $$("input[required]", kutu).forEach(i => {
+    const bozuk = !i.checkValidity() || i.value === "";
+    i.setAttribute("aria-invalid", bozuk);
+    if (bozuk && !ilk) ilk = i;
+  });
+  if (n === 3) {
+    const zorunlu = form.yag_mod.value === "biliyorum" ? ["yag_orani"]
+      : ["boyun_cm", "bel_cm", ...(form.cinsiyet.value === "Kadın" ? ["kalca_cm"] : [])];
+    zorunlu.forEach(ad => {
+      const bozuk = !form[ad].value || !form[ad].checkValidity();
+      form[ad].setAttribute("aria-invalid", bozuk);
+      if (bozuk && !ilk) ilk = form[ad];
+    });
+  }
+  if (ilk) {
+    const ad = ilk.closest("label").firstChild.textContent.trim();
+    $("#form-hata").textContent = `${ad} alanını kontrol et.`;
+    ilk.focus();
+    return false;
+  }
+  return true;
+}
+
+$("#geri").addEventListener("click", () => adim > 1 && adimGoster(adim - 1, "geri"));
+$("#atla").addEventListener("click", () => {
+  $$("[data-kan]").forEach(i => { i.value = ""; });
+  adimGoster(adim + 1, "ileri");
+});
+form.addEventListener("submit", e => {
+  e.preventDefault();
+  if (!adimKontrol(adim)) return;
+  if (adim < ADIM_SAYISI) adimGoster(adim + 1, "ileri");
+  else raporIste();
+});
+form.addEventListener("input", e => e.target.removeAttribute("aria-invalid"));
+
 /* ------------------------------------------------ yağ oranı modu */
 function yagModu() {
   const mod = form.yag_mod.value;
@@ -24,14 +111,13 @@ function yagModu() {
   $(".yag-olcu").classList.toggle("gizli", mod !== "olcu");
   $(".kalca").classList.toggle("gizli", form.cinsiyet.value !== "Kadın");
 }
-$$("input[name=yag_mod]").forEach(r => r.addEventListener("change", yagModu));
-form.cinsiyet.addEventListener("change", yagModu);
+$$("input[name=yag_mod], input[name=cinsiyet]").forEach(r => r.addEventListener("change", yagModu));
 
-/* ------------------------------------------------ kan alanları */
+/* ------------------------------------------------ kan değerleri */
 api("/kan/testler").then(r => r.json()).then(testler => {
   $("#kan-alanlar").innerHTML = testler.map(t =>
-    `<label>${t.ad} <span>${t.birim}</span><input type="number" step="any" min="0" data-kan="${t.anahtar}"></label>`).join("");
-});
+    `<label>${kacis(t.ad)} <span>${kacis(t.birim)}</span><input type="number" step="any" min="0" data-kan="${t.anahtar}"></label>`).join("");
+}).catch(() => {});
 
 $("#pdf").addEventListener("change", async e => {
   const dosya = e.target.files[0];
@@ -43,15 +129,14 @@ $("#pdf").addEventListener("change", async e => {
     const r = await api("/kan/oku", { method: "POST", body: veri });
     const j = await r.json();
     if (!r.ok) throw new Error(j.detail || "PDF okunamadı");
-    const adet = Object.keys(j.degerler).length;
     for (const [k, v] of Object.entries(j.degerler)) {
       const alan = $(`[data-kan="${k}"]`);
       if (alan) alan.value = v.deger;
     }
+    const adet = Object.keys(j.degerler).length;
     $("#kan-detay").open = true;
-    durum.textContent = adet
-      ? `${adet} değer okundu. Aşağıdan kontrol et; yanlış okunan varsa düzelt.`
-      : "PDF'te tanıdığımız bir test bulunamadı. Değerleri elle girebilirsin.";
+    durum.textContent = adet ? `${dosya.name}: ${adet} değer okundu. Aşağıdan kontrol et.`
+      : "Bu PDF'te tanıdığımız bir test bulunamadı. Değerleri elle girebilirsin.";
   } catch (err) {
     durum.textContent = `${err.message}. Değerleri elle girebilirsin.`;
     $("#kan-detay").open = true;
@@ -61,9 +146,10 @@ $("#pdf").addEventListener("change", async e => {
 /* ------------------------------------------------ fotoğraflar ve bölgeler */
 $("#foto").addEventListener("change", e => {
   const kutu = $("#foto-onizleme"); kutu.innerHTML = "";
-  [...e.target.files].slice(0, 3).forEach(f => {
+  [...e.target.files].slice(0, 3).forEach((f, i) => {
     const img = document.createElement("img");
-    img.src = URL.createObjectURL(f); img.alt = "Yüklediğin fotoğraf";
+    img.src = URL.createObjectURL(f); img.alt = `Yüklediğin fotoğraf ${i + 1}`;
+    img.style.animationDelay = `${i * 0.08}s`;
     kutu.append(img);
   });
 });
@@ -74,19 +160,15 @@ $("#bolgeler").addEventListener("click", e => {
   if (b) b.setAttribute("aria-pressed", b.getAttribute("aria-pressed") !== "true");
 });
 
-/* ------------------------------------------------ gönder */
-function sayi(ad) {
-  const v = form[ad].value.trim();
-  return v === "" ? null : Number(v);
-}
+/* ------------------------------------------------ rapor isteği */
+const sayi = ad => { const v = form[ad].value.trim(); return v === "" ? null : Number(v); };
 
 function profilTopla() {
   const p = {
     yas: sayi("yas"), cinsiyet: form.cinsiyet.value, kilo: sayi("kilo"), boy_cm: sayi("boy_cm"),
-    dinlenik_nabiz: sayi("dinlenik_nabiz"), haftalik_gun: sayi("haftalik_gun"),
-    seans_suresi: sayi("seans_suresi"), su: sayi("su"), spor_yili: sayi("spor_yili"),
-    hedef: form.hedef.value,
-    zayif_bolgeler: $$(".bolge[aria-pressed=true]").map(b => b.dataset.bolge),
+    dinlenik_nabiz: sayi("dinlenik_nabiz"), haftalik_gun: Number(form.haftalik_gun.value),
+    dinlenme_sn: Number(form.dinlenme_sn.value), su: sayi("su"), spor_yili: sayi("spor_yili"),
+    hedef: form.hedef.value, zayif_bolgeler: $$(".bolge[aria-pressed=true]").map(b => b.dataset.bolge),
   };
   if (form.yag_mod.value === "biliyorum") p.yag_orani = sayi("yag_orani");
   else { p.boyun_cm = sayi("boyun_cm"); p.bel_cm = sayi("bel_cm"); p.kalca_cm = sayi("kalca_cm"); }
@@ -96,31 +178,8 @@ function profilTopla() {
   return p;
 }
 
-function eksikKontrol() {
-  let ilk = null;
-  $$("input[required]", form).forEach(i => {
-    const bozuk = !i.checkValidity() || i.value === "";
-    i.setAttribute("aria-invalid", bozuk);
-    if (bozuk && !ilk) ilk = i;
-  });
-  if (form.yag_mod.value === "biliyorum" && !form.yag_orani.value) ilk = ilk || form.yag_orani;
-  if (form.yag_mod.value === "olcu") {
-    const kadin = form.cinsiyet.value === "Kadın";
-    for (const ad of ["boyun_cm", "bel_cm", ...(kadin ? ["kalca_cm"] : [])])
-      if (!form[ad].value) { ilk = ilk || form[ad]; form[ad].setAttribute("aria-invalid", true); }
-  }
-  return ilk;
-}
-
-form.addEventListener("submit", async e => {
-  e.preventDefault();
-  const hata = $("#form-hata"); hata.textContent = "";
-  const eksik = eksikKontrol();
-  if (eksik) {
-    hata.textContent = `"${eksik.closest("label").firstChild.textContent.trim()}" alanını kontrol et.`;
-    eksik.focus(); return;
-  }
-  const buton = $(".ana-buton");
+async function raporIste() {
+  const buton = $("#ileri");
   buton.disabled = true; buton.textContent = "Hazırlanıyor…";
   try {
     const p = profilTopla();
@@ -128,37 +187,32 @@ form.addEventListener("submit", async e => {
     const j = await r.json();
     if (!r.ok) throw new Error(Array.isArray(j.detail) ? j.detail.map(d => d.msg).join(", ") : j.detail);
     sonProfil = p;
-    raporCiz(j, p);
-    if (matchMedia("(max-width: 900px)").matches) $("#rapor").scrollIntoView({ behavior: "smooth" });
+    plakalariCiz(ADIM_SAYISI);
+    setTimeout(() => raporCiz(j, p), hareketAz ? 0 : 450);
   } catch (err) {
-    hata.textContent = `Rapor hazırlanamadı: ${err.message}`;
+    $("#form-hata").textContent = `Rapor hazırlanamadı: ${err.message}`;
   } finally {
-    buton.disabled = false; buton.textContent = "Bana yardım et";
+    buton.disabled = false; buton.textContent = "Raporumu hazırla";
   }
-});
+}
 
-/* ------------------------------------------------ rapor */
-const kacis = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-
-function barbell(olas, secilen) {
-  // Plakalar: içten dışa ileri (25 kg) → orta → başlangıç. Plaka boyu olasılığı gösterir.
+/* ------------------------------------------------ rapor çizimi */
+function kaldirmaBari(olas, secilen) {
+  // Plaka boyu modelin o seviyeye verdiği olasılığı gösterir; içten dışa ileri → orta → başlangıç
   const sira = ["3-İleri", "2-Orta", "1-Başlangıç"];
-  const H = 200, orta = 100;
   let sag = 452, sol = 188, plakalar = "";
   sira.forEach((ad, i) => {
-    const p = olas[ad] ?? 0, h = Math.max(18, 170 * p), w = 24;
-    const kenar = ad === secilen ? `stroke="var(--demir)" stroke-width="3"` : "";
-    const gecikme = `style="animation-delay:${0.15 + i * 0.12}s"`;
-    plakalar += `<rect class="plaka" x="${sag}" y="${orta - h / 2}" width="${w}" height="${h}" rx="4" fill="${SEVIYE_RENK[ad]}" ${kenar} ${gecikme}/>`;
-    plakalar += `<rect class="plaka" x="${sol - w}" y="${orta - h / 2}" width="${w}" height="${h}" rx="4" fill="${SEVIYE_RENK[ad]}" ${kenar} ${gecikme}/>`;
+    const h = Math.max(16, 170 * (olas[ad] ?? 0)), w = 26, y = 100 - h / 2;
+    const kenar = ad === secilen ? 'stroke="#fff" stroke-width="3"' : "";
+    const gecikme = `style="animation-delay:${0.2 + i * 0.15}s"`;
+    plakalar += `<rect class="plaka" x="${sag}" y="${y}" width="${w}" height="${h}" rx="4" fill="${SEVIYE_RENK[ad]}" ${kenar} ${gecikme}/>`;
+    plakalar += `<rect class="plaka sol-taraf" x="${sol - w}" y="${y}" width="${w}" height="${h}" rx="4" fill="${SEVIYE_RENK[ad]}" ${kenar} ${gecikme}/>`;
     sag += w + 4; sol -= w + 4;
   });
-  return `<svg class="barbell" viewBox="0 0 640 ${H}" role="img" aria-label="Seviye olasılıkları">
-    <rect class="bar" x="10" y="${orta - 5}" width="620" height="10" rx="3"/>
-    <rect class="kol" x="196" y="${orta - 12}" width="248" height="24" rx="4"/>
-    <rect class="kol" x="440" y="${orta - 18}" width="10" height="36" rx="2"/>
-    <rect class="kol" x="190" y="${orta - 18}" width="10" height="36" rx="2"/>
-    ${plakalar}</svg>`;
+  return `<svg class="kaldir" viewBox="0 0 640 200" role="img" aria-label="Seviye olasılıkları"><g class="kaldir-grup">
+    <rect class="bar" x="10" y="95" width="620" height="10" rx="4"/>
+    <rect class="kol" x="196" y="88" width="248" height="24" rx="5"/>
+    ${plakalar}</g></svg>`;
 }
 
 function olcek(cins, yag) {
@@ -168,116 +222,122 @@ function olcek(cins, yag) {
   const yuzde = v => `${((Math.min(Math.max(v, alt), ust) - alt) / (ust - alt)) * 100}%`;
   const stil = sinir.map((s, i) => `--b${i + 1}:${yuzde(s)}`).join(";");
   const noktalar = [alt, ...sinir, ust], adlar = ["Esansiyel", "Atletik", "Fitness", "Ortalama", "Yüksek"];
-  const etiketler = adlar.map((ad, i) => `<span style="left:${yuzde((noktalar[i] + noktalar[i + 1]) / 2)}">${ad}</span>`).join("");
   return `<div class="olcek" style="${stil}" role="img" aria-label="Yağ oranı %${yag}"><i style="left:${yuzde(yag)}"></i></div>
-    <div class="olcek-etiket">${etiketler}</div>`;
+    <div class="olcek-etiket">${adlar.map((a, i) => `<span style="left:${yuzde((noktalar[i] + noktalar[i + 1]) / 2)}">${a}</span>`).join("")}</div>`;
+}
+
+function kanBolumu(k) {
+  if (!k.sonuclar) {
+    return `<p>Kan değeri girmedin. Bir sonraki kontrolünde şu testleri iste:</p><p class="ipucu">${k.onerilen_panel.join(", ")}.</p>`;
+  }
+  const satir = k.sonuclar.map(s => {
+    const tur = s.Durum.includes("Düşük") ? "dusuk" : s.Durum.includes("Yüksek") ? "yuksek" : "normal";
+    return `<tr><td>${kacis(s.Test)}</td><td>${kacis(s["Değer"])}</td><td>${kacis(s.Referans)}</td>
+      <td class="durum ${tur}">${kacis(s.Durum)}</td><td class="not not-sutun">${kacis(s.Not)}</td></tr>`;
+  }).join("");
+  const branslar = Object.entries(k.gidilecek_branslar).map(([b, t]) => `<li><b>${kacis(b)}</b>: ${t.map(kacis).join(", ")}</li>`).join("");
+  return `<table class="kan-tablo"><thead><tr><th>Test</th><th>Sonuç</th><th>Referans</th><th>Durum</th><th class="not-sutun">Not</th></tr></thead>
+    <tbody>${satir}</tbody></table>
+    ${branslar ? `<h3>Gitmen önerilen bölümler</h3><ul class="branslar">${branslar}</ul>` : `<p class="basari">Bütün değerlerin referans aralığında.</p>`}
+    ${k.eksik_testler.length ? `<p class="ipucu">Tahlilinde olmayan, spor yapanlara önerilen testler: ${k.eksik_testler.join(", ")}.</p>` : ""}
+    <p class="ipucu">${kacis(k.ipucu)}</p>`;
 }
 
 function raporCiz(r, p) {
-  const s = r.seviye, seviyeAd = Object.keys(s.olasiliklar).find(k => k.startsWith(String(s.seviye)));
+  const s = r.seviye;
+  const seviyeAd = Object.keys(s.olasiliklar).find(k => k.startsWith(String(s.seviye)));
   const modelAd = Object.keys(s.olasiliklar).find(k => k.startsWith(String(s.model_seviye)));
-  const tavanNotu = s.model_seviye > s.seviye
-    ? `Model ${modelAd.slice(2)} dedi, ama ${p.spor_yili} yıllık deneyimin için programı bir kademe hafif tutuyoruz.`
-    : `Lojistik regresyon modeli (${s.model_surumu}) bu olasılıkları hesapladı.`;
+  const seviyeNotu = s.model_seviye > s.seviye
+    ? `Model ${modelAd.slice(2)} dedi; ${p.spor_yili} yıllık deneyimin için programı bir kademe hafif tutuyoruz.`
+    : `Lojistik regresyon modeli (${s.model_surumu}) vücut ve antrenman bilgilerinden hesapladı.`;
+  const gunler = r.program.gunler, d = r.program.dinlenme;
+  let gecikme = 0;
+  const sira = () => `style="animation-delay:${(gecikme += 0.12).toFixed(2)}s"`;
 
-  let kanHtml;
-  if (r.kan.sonuclar) {
-    const satir = r.kan.sonuclar.map(k => {
-      const tur = k.Durum.includes("Düşük") ? "dusuk" : k.Durum.includes("Yüksek") ? "yuksek" : "normal";
-      return `<tr><td>${kacis(k.Test)}</td><td>${kacis(k["Değer"])}</td><td>${kacis(k.Referans)}</td>
-        <td class="durum ${tur}">${kacis(k.Durum)}</td><td class="not not-sutun">${kacis(k.Not)}</td></tr>`;
-    }).join("");
-    const branslar = Object.entries(r.kan.gidilecek_branslar)
-      .map(([b, t]) => `<li><b>${kacis(b)}</b>: ${t.map(kacis).join(", ")}</li>`).join("");
-    kanHtml = `<table class="kan-tablo"><thead><tr><th>Test</th><th>Sonuç</th><th>Referans</th><th>Durum</th><th class="not-sutun">Not</th></tr></thead>
-      <tbody>${satir}</tbody></table>
-      ${branslar ? `<h3>Gitmen önerilen bölümler</h3><ul class="branslar">${branslar}</ul>` : `<p class="basari">Bütün değerlerin referans aralığında.</p>`}
-      ${r.kan.eksik_testler.length ? `<p class="ipucu">Tahlilinde olmayan, spor yapanlara önerilen testler: ${r.kan.eksik_testler.join(", ")}.</p>` : ""}
-      <p class="ipucu">${kacis(r.kan.ipucu)}</p>`;
-  } else {
-    kanHtml = `<p>Kan değeri girmedin. Bir sonraki kontrolünde şu testleri istemeni öneririz:</p>
-      <p class="ipucu">${r.kan.onerilen_panel.join(", ")}.</p>`;
-  }
-
-  const gunler = r.program.gunler;
-  const gunSekme = gunler.map((g, i) =>
-    `<button type="button" class="gun-sekme" role="tab" aria-selected="${i === 0}" data-gun="${i}">${kacis(g.gun)}</button>`).join("");
-
-  $("#rapor").classList.remove("bos");
-  $("#rapor").innerHTML = `
-    <section class="blok">
-      <h2>Seviyen</h2>
-      <div class="seviye-sonuc"><span class="seviye-ad" style="color:${SEVIYE_RENK[seviyeAd]}">${seviyeAd.slice(2)}</span>
-        <span class="seviye-not">${tavanNotu}</span></div>
-      ${barbell(s.olasiliklar, seviyeAd)}
-      <p class="ipucu">${Object.entries(s.olasiliklar).map(([k, v]) => `${k.slice(2)} %${(v * 100).toFixed(1)}`).join(", ")}. Plaka ne kadar büyükse o seviyenin olasılığı o kadar yüksek.</p>
+  $("#sihirbaz").classList.add("gizli");
+  const kutu = $("#rapor");
+  kutu.classList.remove("gizli");
+  kutu.innerHTML = `
+    <section class="rapor-bas">
+      <div>
+        <p class="ust-yazi">Seviyen</p>
+        <div class="seviye-ad" style="color:${SEVIYE_RENK[seviyeAd]}">${seviyeAd.slice(2)}</div>
+        <p>${seviyeNotu}</p>
+        <div class="olasilik">${Object.entries(s.olasiliklar).map(([k, v]) =>
+          `<span><i style="background:${SEVIYE_RENK[k]}"></i>${k.slice(2)} <b>%${(v * 100).toFixed(0)}</b></span>`).join("")}</div>
+      </div>
+      ${kaldirmaBari(s.olasiliklar, seviyeAd)}
     </section>
-    <section class="blok">
-      <h2>Kan değerlerin</h2>${kanHtml}
-    </section>
-    <section class="blok">
-      <h2>Yağ oranın: %${r.yag.oran} <small class="seviye-not">${kacis(r.yag.kategori)}</small></h2>
-      ${olcek(p.cinsiyet, r.yag.oran)}
-      <p class="ipucu">Kaynak: ${kacis(r.yag.kaynak)}. Daha kesin sonuç için DEXA taraması en doğru yöntem.</p>
-    </section>
-    <section class="blok">
-      <h2>Haftalık programın</h2>
-      <p class="seviye-not">${kacis(r.program.hedef)}, haftada ${r.program.gun_sayisi} gün${r.program.zayif_bolgeler.length ? `. Öncelikli bölgeler sarı noktayla işaretli: ${r.program.zayif_bolgeler.join(", ")}` : ""}.</p>
-      <div class="gun-sekmeleri" role="tablist">${gunSekme}</div>
-      <div id="gun-icerik"></div>
-      <ul class="notlar"><li>${kacis(r.program.kardiyo)}</li>${r.program.notlar.map(n => `<li>${kacis(n)}</li>`).join("")}</ul>
-    </section>
-    <section class="blok">
-      <div class="katki">
+    <div class="rapor-izgara">
+      <section class="blok ${r.kan.sonuclar ? "genis" : ""}" ${sira()}><h2>Kan değerlerin</h2>${kanBolumu(r.kan)}</section>
+      <section class="blok ${r.kan.sonuclar ? "genis yag-blok" : ""}" ${sira()}>
+        <div><h2>Yağ oranın</h2><div class="yag-buyuk">%${r.yag.oran}<small>${kacis(r.yag.kategori)}</small></div></div>
+        <div>${olcek(p.cinsiyet, r.yag.oran)}
+        <p class="ipucu">Kaynak: ${kacis(r.yag.kaynak)}. En kesin sonuç DEXA taramasıyla alınır.</p></div>
+      </section>
+      <section class="blok genis" ${sira()}>
+        <h2>Haftalık programın</h2>
+        <p class="kucuk">${kacis(r.program.hedef)}, haftada ${r.program.gun_sayisi} gün.${r.program.zayif_bolgeler.length ? ` Sarı noktalı hareketler öncelikli bölgelerin için: ${r.program.zayif_bolgeler.join(", ")}.` : ""}</p>
+        <div class="dinlenme-kutu"><b>${kacis(d.onerilen)}</b><span>${kacis(d.yorum)}</span></div>
+        <div class="gun-sekmeleri" role="tablist">${gunler.map((g, i) =>
+          `<button type="button" class="gun-sekme" role="tab" aria-selected="${i === 0}" data-gun="${i}">${kacis(g.gun)}</button>`).join("")}</div>
+        <div id="gun-icerik"></div>
+        <ul class="notlar"><li>${kacis(r.program.kardiyo)}</li>${r.program.notlar.slice(1).map(n => `<li>${kacis(n)}</li>`).join("")}</ul>
+      </section>
+      <section class="blok genis katki" ${sira()}>
         <h2>Modeli birlikte geliştirelim</h2>
-        <p>Bench, squat veya deadlift ağırlıklarını girersen seviyeni kuvvetine göre ölçeriz. İzin verirsen ölçümlerin modelin bir sonraki eğitiminde kullanılır.</p>
-        <div class="izgara" id="kaldirislar">
-          ${["bench", "squat", "deadlift"].map(h => `
-            <label>${h[0].toUpperCase() + h.slice(1)} (kg)<input type="number" min="0" step="2.5" data-kald="${h}_kg"></label>
-            <label>Tekrar<input type="number" min="1" max="10" value="1" data-kald="${h}_tekrar"></label>`).join("")}
-        </div>
-        <div class="secim" style="margin-top:14px;flex-direction:column">
+        <p>Bench, squat veya deadlift ağırlıklarını girersen seviyeni kuvvetine göre de ölçeriz. İzin verirsen ölçümlerin modelin bir sonraki eğitiminde kullanılır.</p>
+        <div class="izgara">${["bench", "squat", "deadlift"].map(h => `
+          <label>${h[0].toUpperCase() + h.slice(1)} (kg)<input type="number" min="0" step="2.5" data-kald="${h}_kg"></label>
+          <label>Tekrar<input type="number" min="1" max="10" value="1" data-kald="${h}_tekrar"></label>`).join("")}</div>
+        <div class="rizalar">
           <label><input type="checkbox" id="riza-egitim"> Ölçümlerimin model eğitiminde kullanılmasına izin veriyorum.</label>
           <label><input type="checkbox" id="riza-saglik"> Yüklediğim tahlil PDF'inin şifreli olarak saklanmasına açık rıza veriyorum.</label>
         </div>
         <button type="button" class="ikincil-buton" id="kaydet">Ölçümlerimi kaydet</button>
         <p id="kaydet-sonuc" role="status"></p>
-      </div>
-    </section>`;
+      </section>
+    </div>
+    <div class="rapor-alt">
+      <button type="button" class="ikincil-buton" id="duzenle">Bilgilerimi düzenle</button>
+      <button type="button" class="ikincil-buton" id="bastan">Baştan başla</button>
+    </div>`;
 
   const gunGoster = i => {
     $$(".gun-sekme").forEach(b => b.setAttribute("aria-selected", b.dataset.gun == i));
-    $("#gun-icerik").innerHTML = `<table class="hareketler"><tbody>${gunler[i].hareketler.map(h => `
-      <tr class="${h["Bölge"].includes("⭐") ? "oncelik" : ""}"><td>${kacis(h.Hareket)}</td>
+    $("#gun-icerik").innerHTML = `<table class="hareketler"><tbody>${gunler[i].hareketler.map((h, k) => `
+      <tr class="${h["Bölge"].includes("⭐") ? "oncelik" : ""}" style="animation-delay:${k * 0.04}s"><td>${kacis(h.Hareket)}</td>
       <td class="not">${kacis(h["Bölge"].replace(" ⭐", ""))}</td>
       <td class="set">${h.Set} × ${kacis(h.Tekrar)}</td><td class="not">${kacis(h.Dinlenme)} dinlen</td></tr>`).join("")}</tbody></table>`;
   };
   $(".gun-sekmeleri").addEventListener("click", e => { const b = e.target.closest(".gun-sekme"); if (b) gunGoster(b.dataset.gun); });
   gunGoster(0);
   $("#kaydet").addEventListener("click", kaydet);
+  $("#duzenle").addEventListener("click", () => { kutu.classList.add("gizli"); $("#sihirbaz").classList.remove("gizli"); adimGoster(1, "geri"); });
+  $("#bastan").addEventListener("click", () => location.reload());
+  window.scrollTo({ top: 0, behavior: hareketAz ? "auto" : "smooth" });
 }
 
 /* ------------------------------------------------ canlı veriye katkı */
 async function kaydet() {
   const sonuc = $("#kaydet-sonuc");
   const rizaEgitim = $("#riza-egitim").checked, rizaSaglik = $("#riza-saglik").checked;
+  const json = govde => ({ method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(govde) });
   try {
     let kid = null;
     try { kid = localStorage.getItem("atafit_kid"); } catch {}
+    if (kid) {
+      const r = await api(`/kullanicilar/${kid}/riza`, { ...json({ riza_egitim: rizaEgitim, riza_saglik: rizaSaglik }), method: "PATCH" });
+      if (!r.ok) kid = null;   // sunucu sıfırlandıysa yeni kullanıcı aç
+    }
     if (!kid) {
-      const r = await api("/kullanicilar", { method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ riza_egitim: rizaEgitim, riza_saglik: rizaSaglik }) });
-      kid = (await r.json()).kullanici_id;
+      kid = (await (await api("/kullanicilar", json({ riza_egitim: rizaEgitim, riza_saglik: rizaSaglik }))).json()).kullanici_id;
       try { localStorage.setItem("atafit_kid", kid); } catch {}
-    } else {
-      await api(`/kullanicilar/${kid}/riza`, { method: "PATCH", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ riza_egitim: rizaEgitim, riza_saglik: rizaSaglik }) });
     }
     const olcum = { ...sonProfil };
     delete olcum.kan; delete olcum.hedef; delete olcum.zayif_bolgeler;
-    if (olcum.yag_orani == null) olcum.yag_orani = null;
     $$("[data-kald]").forEach(i => { if (i.value !== "") olcum[i.dataset.kald] = Number(i.value); });
-    const r = await api(`/kullanicilar/${kid}/olcumler`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(olcum) });
+    const r = await api(`/kullanicilar/${kid}/olcumler`, json(olcum));
     const j = await r.json();
     if (!r.ok) throw new Error(Array.isArray(j.detail) ? j.detail.map(d => d.msg).join(", ") : j.detail);
 
@@ -321,9 +381,9 @@ async function modelYukle() {
           <div class="metrik"><b>${m.roc_auc_ovr.toFixed(2)}</b><span>ROC-AUC</span></div>
           <div class="metrik"><b>${m.cv5_macro_f1_ort.toFixed(2)}</b><span>5 katlı CV (± ${m.cv5_macro_f1_std.toFixed(3)})</span></div>
         </div></div>
-      <div class="kart"><h2>Karışıklık matrisi</h2>${matris}</div>
-      <div class="kart"><h2>Yorum</h2><ul class="notlar">${y.yorum.map(t => `<li>${kacis(t)}</li>`).join("")}</ul></div>
-      <div class="kart"><h2>Sürüm geçmişi</h2><table class="surumler"><tr><th>Sürüm</th><th>Veri</th><th>Macro F1</th><th></th></tr>
+      <div class="kart" style="animation-delay:.1s"><h2>Karışıklık matrisi</h2>${matris}</div>
+      <div class="kart" style="animation-delay:.2s"><h2>Yorum</h2><ul class="notlar">${y.yorum.map(t => `<li>${kacis(t)}</li>`).join("")}</ul></div>
+      <div class="kart" style="animation-delay:.3s"><h2>Sürüm geçmişi</h2><table class="surumler"><tr><th>Sürüm</th><th>Veri</th><th>Macro F1</th><th></th></tr>
         ${j.surum_gecmisi.slice().reverse().map(s => `<tr><td>${s.surum}</td><td>${s.tur === "canli" ? "Kullanıcı" : "Kaggle"}</td>
           <td>${s.macro_f1.toFixed(3)}</td><td>${s.surum === y.surum ? '<span class="etiket">Yayında</span>' : ""}</td></tr>`).join("")}</table></div>`;
   } catch (err) {

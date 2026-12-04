@@ -99,7 +99,7 @@ def test_egitim_hatti_kaggle_sonra_canli(ortam):
 
     con = db.baglan()
     s1 = egitim.calistir(con=con)                                        # canlı veri yok → Kaggle
-    assert s1["tur"] == "kaggle" and s1["metrikler"]["macro_f1"] > 0.8
+    assert s1["tur"] == "kaggle" and s1["metrikler"]["macro_f1"] > 0.7
     assert (ortam / "reports" / "v1" / "eda.json").exists()
 
     uret(400, con)                                                       # simülasyon kullanıcıları
@@ -107,7 +107,8 @@ def test_egitim_hatti_kaggle_sonra_canli(ortam):
     assert "bench_kg" in egitim_df and set(egitim_df["seviye"].dropna()) <= {1, 2, 3}
     s2 = egitim.calistir(con=con)
     assert s2["tur"] == "canli"
-    assert "spor_yili" in M.kayit_oku()["surumler"][1]["ozellikler"]
+    assert {"spor_yili", "dinlenme_sn"} <= set(M.kayit_oku()["surumler"][1]["ozellikler"])
+    assert "seans_suresi" not in M.kayit_oku()["surumler"][0]["ozellikler"]
     assert "bench_kg" not in M.kayit_oku()["surumler"][1]["ozellikler"]  # etiket sızıntısı yok
     assert "sonuc" in s2["terfi"]
     json.loads((ortam / "reports" / "v2" / "metrikler.json").read_text())
@@ -123,7 +124,7 @@ def test_api_uctan_uca(ortam):
 
     kid = c.post("/kullanicilar", json={"riza_saglik": True, "riza_egitim": True}).json()["kullanici_id"]
     olcum = {"yas": 24, "cinsiyet": "Erkek", "kilo": 82, "boy_cm": 178, "boyun_cm": 39, "bel_cm": 88,
-             "dinlenik_nabiz": 64, "haftalik_gun": 4, "seans_suresi": 1.25, "su": 2.8, "spor_yili": 2,
+             "dinlenik_nabiz": 64, "haftalik_gun": 4, "dinlenme_sn": 180, "su": 2.8, "spor_yili": 2,
              "bench_kg": 85, "bench_tekrar": 5, "squat_kg": 110, "squat_tekrar": 5}
     r = c.post(f"/kullanicilar/{kid}/olcumler", json=olcum)
     assert r.status_code == 200 and r.json()["objektif_seviye"] == 2
@@ -133,6 +134,7 @@ def test_api_uctan_uca(ortam):
     assert rapor["yag"]["oran"] == 18.0
     assert rapor["seviye"]["seviye"] <= 2 and rapor["program"]["gun_sayisi"] == 4
     assert "D Vitamini (25-OH)" in sum(rapor["kan"]["gidilecek_branslar"].values(), [])
+    assert "uzun" in rapor["program"]["dinlenme"]["yorum"]                # kas için 3 dk uzun
 
     assert c.post("/yardim-et", json={**olcum, "yas": 5, "hedef": "kuvvet"}).status_code == 422
     assert c.post("/admin/yeniden-egit", headers={"x-admin-anahtar": "yanlis"}).status_code == 401

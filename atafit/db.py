@@ -26,7 +26,7 @@ CREATE TABLE IF NOT EXISTS olcumler (
     tarih TEXT NOT NULL, yas REAL, cinsiyet TEXT, kilo REAL, boy REAL, yag_orani REAL, dinlenik_nabiz REAL,
     haftalik_gun REAL, seans_suresi REAL, su REAL, spor_yili REAL,
     bench_kg REAL, bench_tekrar INTEGER, squat_kg REAL, squat_tekrar INTEGER,
-    deadlift_kg REAL, deadlift_tekrar INTEGER, seviye INTEGER);
+    deadlift_kg REAL, deadlift_tekrar INTEGER, seviye INTEGER, dinlenme_sn REAL);
 CREATE TABLE IF NOT EXISTS kan_sonuclari (
     id INTEGER PRIMARY KEY AUTOINCREMENT, kullanici_id INTEGER NOT NULL REFERENCES kullanicilar(id) ON DELETE CASCADE,
     tarih TEXT NOT NULL, veri BLOB NOT NULL);
@@ -35,7 +35,7 @@ CREATE TABLE IF NOT EXISTS antrenman_kayitlari (
     tarih TEXT NOT NULL, sure_dk REAL, tamamlandi INTEGER NOT NULL DEFAULT 1);
 """
 OLCUM_ALANLARI = ["yas", "cinsiyet", "kilo", "boy", "yag_orani", "dinlenik_nabiz", "haftalik_gun", "seans_suresi",
-                  "su", "spor_yili", "bench_kg", "bench_tekrar", "squat_kg", "squat_tekrar", "deadlift_kg", "deadlift_tekrar"]
+                  "su", "spor_yili", "dinlenme_sn", "bench_kg", "bench_tekrar", "squat_kg", "squat_tekrar", "deadlift_kg", "deadlift_tekrar"]
 
 
 def _simdi():
@@ -62,6 +62,9 @@ def baglan(yol=None):
     con.row_factory = sqlite3.Row
     con.execute("PRAGMA foreign_keys = ON")
     con.executescript(SEMA)
+    # Eski veritabanlarına yeni sütunu ekle (geçiş)
+    if "dinlenme_sn" not in [r["name"] for r in con.execute("PRAGMA table_info(olcumler)")]:
+        con.execute("ALTER TABLE olcumler ADD COLUMN dinlenme_sn REAL")
     return con
 
 

@@ -56,7 +56,7 @@ class Olcum(BaseModel):
     kalca_cm: Optional[float] = None
     dinlenik_nabiz: float = Field(..., ge=30, le=120)
     haftalik_gun: int = Field(..., ge=0, le=7)
-    seans_suresi: float = Field(..., ge=0.1, le=5, description="saat")
+    dinlenme_sn: int = Field(..., ge=15, le=600, description="setler arası dinlenme (saniye)")
     su: float = Field(..., ge=0.3, le=8, description="litre/gün")
     spor_yili: float = Field(..., ge=0, le=60)
     bench_kg: Optional[float] = None

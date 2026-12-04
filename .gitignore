@@ -1,0 +1,5 @@
+__pycache__/
+.ipynb_checkpoints/
+models/
+ornek_kan_tahlili.pdf
+*.joblib

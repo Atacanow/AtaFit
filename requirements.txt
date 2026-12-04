@@ -1,0 +1,8 @@
+pandas
+numpy
+matplotlib
+seaborn
+scikit-learn>=1.3
+joblib
+pdfplumber
+fpdf2

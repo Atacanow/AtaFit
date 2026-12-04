@@ -16,6 +16,11 @@ let adim = 1, sonProfil = null;
 // Sunucu adresi: config.js'ten gelir. Boşsa sayfa ile aynı sunucu kullanılır (yerel çalışma).
 const API = (window.ATAFIT_API || "").replace(/\/$/, "");
 const api = (yol, ayar) => fetch(API + yol, ayar);
+// Sunucuya ulaşılamazsa (ör. GitHub Pages'te sunucu uyurken) rapor tarayıcıda, aynı modelle üretilir.
+let sunucuVar = false, yerel = null;
+const yerelHazir = fetch("veri/atafit.json").then(r => r.json())
+  .then(paket => { yerel = AtaFitYerel.motor(paket); return yerel; })
+  .catch(() => null);
 const kacis = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const hareketAz = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -114,7 +119,7 @@ function yagModu() {
 $$("input[name=yag_mod], input[name=cinsiyet]").forEach(r => r.addEventListener("change", yagModu));
 
 /* ------------------------------------------------ kan değerleri */
-api("/kan/testler").then(r => r.json()).then(testler => {
+yerelHazir.then(m => m ? m.testler() : api("/kan/testler").then(r => r.json())).then(testler => {
   $("#kan-alanlar").innerHTML = testler.map(t =>
     `<label>${kacis(t.ad)} <span>${kacis(t.birim)}</span><input type="number" step="any" min="0" data-kan="${t.anahtar}"></label>`).join("");
 }).catch(() => {});
@@ -126,9 +131,16 @@ $("#pdf").addEventListener("change", async e => {
   durum.textContent = "PDF okunuyor…";
   const veri = new FormData(); veri.append("dosya", dosya);
   try {
-    const r = await api("/kan/oku", { method: "POST", body: veri });
-    const j = await r.json();
-    if (!r.ok) throw new Error(j.detail || "PDF okunamadı");
+    let j;
+    if (sunucuVar) {
+      const r = await api("/kan/oku", { method: "POST", body: veri });
+      j = await r.json();
+      if (!r.ok) throw new Error(j.detail || "PDF okunamadı");
+    } else {
+      const m = await yerelHazir;
+      if (!m) throw new Error("PDF okunamadı");
+      j = { degerler: m.kanMetnindenOku(await AtaFitYerel.pdfMetni(dosya)) };
+    }
     for (const [k, v] of Object.entries(j.degerler)) {
       const alan = $(`[data-kan="${k}"]`);
       if (alan) alan.value = v.deger;
@@ -183,9 +195,23 @@ async function raporIste() {
   buton.disabled = true; buton.textContent = "Hazırlanıyor…";
   try {
     const p = profilTopla();
-    const r = await api("/yardim-et", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(p) });
-    const j = await r.json();
-    if (!r.ok) throw new Error(Array.isArray(j.detail) ? j.detail.map(d => d.msg).join(", ") : j.detail);
+    let j = null;
+    if (sunucuVar) {
+      try {
+        const r = await api("/yardim-et", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(p) });
+        const yanit = await r.json();
+        if (r.status === 422) throw new Error(yanit.detail.map(d => d.msg).join(", "));
+        if (r.ok) j = yanit;
+      } catch (err) {
+        if (!(err instanceof TypeError)) throw err;   // ağ hatası: tarayıcı motoruna geç
+        sunucuVar = false;
+      }
+    }
+    if (!j) {
+      const m = await yerelHazir;
+      if (!m) throw new Error("Model dosyası yüklenemedi. Sayfayı yenile.");
+      j = m.yardimEt(p);
+    }
     sonProfil = p;
     plakalariCiz(ADIM_SAYISI);
     setTimeout(() => raporCiz(j, p), hareketAz ? 0 : 450);
@@ -321,6 +347,11 @@ function raporCiz(r, p) {
 /* ------------------------------------------------ canlı veriye katkı */
 async function kaydet() {
   const sonuc = $("#kaydet-sonuc");
+  if (!sunucuVar && !(await sunucuyuDene())) {
+    sonuc.className = "hata";
+    sonuc.textContent = "Ölçüm kaydı için sunucuya ulaşılamadı. Raporun tarayıcında hazırlandı; kayıt için biraz sonra tekrar dene.";
+    return;
+  }
   const rizaEgitim = $("#riza-egitim").checked, rizaSaglik = $("#riza-saglik").checked;
   const json = govde => ({ method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(govde) });
   try {
@@ -360,7 +391,7 @@ async function kaydet() {
 async function modelYukle() {
   const kutu = $("#model-icerik");
   try {
-    const j = await (await api("/model")).json();
+    const j = sunucuVar ? await (await api("/model")).json() : (await yerelHazir).modelDurumu();
     const y = j.yayinda;
     if (!y) { kutu.innerHTML = `<p>Henüz yayında model yok. Sunucuda <b>python -m atafit.egitim</b> komutunu çalıştır.</p>`; return; }
     const m = y.metrikler, cm = m.karisiklik_matrisi, ad = ["Başlangıç", "Orta", "İleri"];
@@ -391,14 +422,15 @@ async function modelYukle() {
   }
 }
 
-/* ------------------------------------------------ ücretsiz sunucu uyandırma */
-async function sunucuyuUyandir() {
-  const durum = $("#sunucu-durum");
-  const zaman = setTimeout(() => { durum.hidden = false; }, 1500);
-  try { await api("/saglik"); durum.hidden = true; }
-  catch { durum.hidden = false; durum.textContent = "Sunucuya ulaşılamadı. Biraz sonra sayfayı yenile."; }
-  finally { clearTimeout(zaman); }
+/* ------------------------------------------------ sunucu kontrolü */
+// Ücretsiz sunucu uyuyorsa ilk istek bir dakika sürebilir; bu sırada site tarayıcı motoruyla çalışır.
+async function sunucuyuDene(bekle = 4000) {
+  try {
+    const r = await api("/saglik", { signal: AbortSignal.timeout(bekle) });
+    sunucuVar = r.ok && (await r.json()).durum === "ok";
+  } catch { sunucuVar = false; }
+  return sunucuVar;
 }
 
 yagModu();
-sunucuyuUyandir();
+sunucuyuDene(60000);

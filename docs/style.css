@@ -191,6 +191,7 @@ summary { cursor: pointer; font-weight: 600; color: var(--mavi); }
 .dinlenme-kutu b { font: 900 30px/1 var(--baslik); white-space: nowrap; }
 .gun-sekmeleri { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
 .gun-sekme { font: 700 18px var(--baslik); padding: 8px 14px; border-radius: 999px; border: 2px solid var(--cizgi); background: var(--kagit); cursor: pointer; transition: all .2s; }
+.gun-sekme small { font: 600 13px var(--govde); opacity: .7; margin-left: 4px; }
 .gun-sekme[aria-selected=true] { background: var(--demir); color: var(--tebesir); border-color: var(--demir); }
 .hareketler { width: 100%; border-collapse: collapse; }
 .hareketler tr { animation: belir .35s var(--egri) both; }

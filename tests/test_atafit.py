@@ -61,12 +61,21 @@ def test_yag_orani():
 
 
 def test_program_kurallari():
-    from atafit.program import program_olustur
+    from atafit.program import program_olustur, toplam_set
     program, _ = program_olustur(1, "kas_kazanimi", 6, ["omuz"])
-    assert len(program) == 3                                             # başlangıç en fazla 3 gün
-    program, _ = program_olustur(3, "kuvvet", 5, ["sırt"])
-    assert all(len(t) <= 7 for _, t in program)                          # günde en fazla 7 hareket
-    assert any("⭐" in b for _, t in program for b in t["Bölge"])
+    assert len(program) == 3 and program[0][0].startswith("Tüm vücut")  # başlangıç: 3 gün tüm vücut
+    assert "Deadlift" not in str(program) and "Squat" not in str(program)  # başlangıçta güvenli alternatifler
+    program, _ = program_olustur(3, "kas_kazanimi", 6, ["kalça"])
+    adlar = [g for g, _ in program]
+    assert adlar == ["Çekiş A", "İtiş A", "Çekiş B", "Kardiyo, karın, boyun", "İtiş B", "Bacak"]
+    itis = dict(program)["İtiş A"].set_index("Hareket")
+    assert itis.loc["Bench press", "Tekrar"] == "4-6" and itis.loc["Bench press", "Set"] == 2    # ağır temel hareket
+    assert itis.loc["Fly (makine veya kablo)", "Tekrar"] == "8-10"                                # izole hareket
+    assert itis.loc["Lateral raise", "Tekrar"] == "tükenişe kadar"
+    assert all(12 <= toplam_set(t) <= 20 for g, t in program if g != "Kardiyo, karın, boyun")  # düşük hacim
+    assert any("⭐" in b for _, t in program for b in t["Bölge"])        # zayıf bölge işaretli
+    program, _ = program_olustur(2, "kuvvet", 3, ["karın"])
+    assert "Sehpada karın" in str(program)                               # haftada hiç yoksa eklenir
 
 
 def test_render_anahtari(ortam, monkeypatch):
@@ -136,7 +145,8 @@ def test_api_uctan_uca(ortam):
     assert rapor["yag"]["oran"] == 18.0
     assert rapor["seviye"]["seviye"] <= 2 and rapor["program"]["gun_sayisi"] == 4
     assert "D Vitamini (25-OH)" in sum(rapor["kan"]["gidilecek_branslar"].values(), [])
-    assert "uzun" in rapor["program"]["dinlenme"]["yorum"]                # kas için 3 dk uzun
+    assert "uygun" in rapor["program"]["dinlenme"]["yorum"]               # kas için 3 dk uygun
+    assert all("toplam_set" in g for g in rapor["program"]["gunler"])
 
     assert c.post("/yardim-et", json={**olcum, "yas": 5, "hedef": "kuvvet"}).status_code == 422
     assert c.post("/admin/yeniden-egit", headers={"x-admin-anahtar": "yanlis"}).status_code == 401

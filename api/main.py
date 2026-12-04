@@ -10,7 +10,7 @@ from typing import Literal, Optional
 from pathlib import Path
 
 from fastapi import FastAPI, File, Header, HTTPException, UploadFile
-from fastapi.responses import FileResponse
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
@@ -25,13 +25,17 @@ app = FastAPI(title="AtaFit API", version="0.2.0",
 con = db.baglan()
 asistan = Asistan()
 ADMIN_ANAHTAR = os.environ.get("ATAFIT_ADMIN", "gelistirme")
-WEB = Path(__file__).resolve().parent.parent / "web"
-app.mount("/static", StaticFiles(directory=WEB), name="static")
+WEB = Path(__file__).resolve().parent.parent / "docs"   # GitHub Pages da bu klasörü yayınlar
+
+# GitHub Pages'teki arayüzün bu sunucuya istek atabilmesi için
+IZINLI = os.environ.get("ATAFIT_CORS", "https://atacanow.github.io,http://localhost:8000,http://127.0.0.1:8000")
+app.add_middleware(CORSMiddleware, allow_origins=[o.strip() for o in IZINLI.split(",")],
+                   allow_methods=["*"], allow_headers=["*"])
 
 
-@app.get("/", include_in_schema=False)
-def ana_sayfa():
-    return FileResponse(WEB / "index.html")
+@app.get("/saglik", tags=["model"])
+def saglik():
+    return {"durum": "ok", "model": asistan.surum}
 
 BOLGE = Literal["göğüs", "sırt", "omuz", "kol", "bacak", "kalça", "karın", "baldır"]
 
@@ -186,3 +190,7 @@ def yeniden_egit(x_admin_anahtar: str = Header(...), kaggle: bool = False):
     sonuc = egitim.calistir(zorla_kaggle=kaggle, con=con)
     asistan.yenile()
     return {k: sonuc[k] for k in ("surum", "tur", "yorum", "terfi")}
+
+
+# Arayüz: API yollarından SONRA bağlanır, böylece API yollarını ezmez
+app.mount("/", StaticFiles(directory=WEB, html=True), name="arayuz")

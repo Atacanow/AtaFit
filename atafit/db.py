@@ -4,6 +4,8 @@
 - Model eğitiminde yalnızca eğitim rızası veren kullanıcıların ölçümleri kullanılır.
 - Kullanıcı verilerini indirebilir (taşınabilirlik) ve kalıcı olarak silebilir.
 """
+import base64
+import hashlib
 import json
 import os
 import sqlite3
@@ -42,7 +44,12 @@ def _simdi():
 
 def _fernet():
     anahtar = os.environ.get("ATAFIT_ANAHTAR")
-    if not anahtar:   # geliştirme ortamı: anahtarı yerel dosyada tut (repoya girmez)
+    if anahtar:
+        try:
+            return Fernet(anahtar)
+        except ValueError:   # Fernet biçiminde değilse (ör. Render'ın ürettiği rastgele metin) ondan türet
+            return Fernet(base64.urlsafe_b64encode(hashlib.sha256(anahtar.encode()).digest()))
+    else:   # geliştirme ortamı: anahtarı yerel dosyada tut (repoya girmez)
         dosya = ayarlar.KOK / ".anahtar"
         if not dosya.exists():
             dosya.write_bytes(Fernet.generate_key())

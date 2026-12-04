@@ -67,6 +67,13 @@ def test_program_kurallari():
     assert any("⭐" in b for _, t in program for b in t["Bölge"])
 
 
+def test_render_anahtari(ortam, monkeypatch):
+    from atafit import db
+    monkeypatch.setenv("ATAFIT_ANAHTAR", "render-uretti-rastgele-metin")
+    f = db._fernet()
+    assert f.decrypt(f.encrypt(b"x")) == b"x"
+
+
 def test_kvkk_riza_sifreleme_silme(ortam):
     from atafit import db
     con = db.baglan()
@@ -130,6 +137,10 @@ def test_api_uctan_uca(ortam):
     assert c.post("/yardim-et", json={**olcum, "yas": 5, "hedef": "kuvvet"}).status_code == 422
     assert c.post("/admin/yeniden-egit", headers={"x-admin-anahtar": "yanlis"}).status_code == 401
     assert c.get("/model").json()["yayinda"]["surum"] == "v1"
+    assert "AtaFit" in c.get("/").text and c.get("/app.js").status_code == 200       # arayüz
+    assert c.get("/saglik").json()["durum"] == "ok"
+    cors = c.get("/saglik", headers={"Origin": "https://atacanow.github.io"})
+    assert cors.headers["access-control-allow-origin"] == "https://atacanow.github.io"
     assert c.get(f"/kullanicilar/{kid}/verilerim").json()["olcumler"]
     assert c.delete(f"/kullanicilar/{kid}").json()["silindi"]
     assert c.get(f"/kullanicilar/{kid}/verilerim").status_code == 404

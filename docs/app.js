@@ -3,7 +3,7 @@
 const $ = (s, k = document) => k.querySelector(s);
 const $$ = (s, k = document) => [...k.querySelectorAll(s)];
 const form = $("#form");
-const BOLGELER = ["göğüs", "sırt", "omuz", "kol", "bacak", "kalça", "karın", "baldir".replace("i", "ı")];
+const BOLGELER = ["göğüs", "sırt", "omuz", "kol", "bacak", "kalça", "karın", "baldır"];
 const SEVIYE_RENK = { "1-Başlangıç": "var(--yesil)", "2-Orta": "var(--sari)", "3-İleri": "var(--kirmizi)" };
 // Her adım bara bir plaka takar: 25, 20, 15, 10, 5 ve 2,5 kg
 const PLAKALAR = [
@@ -528,7 +528,7 @@ const BILIM_GRUPLAR = [
     ["schoenfeld2017_hacim", "baz2022_hacim", "pelland2026", "remmert2025", "schoenfeld2016_frekans", "acsm2009"]],
   ["Hareket seçimi ve sıra", "Hangi hareket, hangi sırayla, süperset ile mi.",
     ["maeo2021", "maeo2023", "kinoshita2023", "wolf2023", "simao2012", "nunes2021", "zhang2025"]],
-  ["Yük, tükenış, dinlenme ve ilerleme", "Ne kadar ağır, tükenışe ne kadar yakın, setler arası ne kadar, nasıl ilerlenir.",
+  ["Yük, tükeniş, dinlenme ve ilerleme", "Ne kadar ağır, tükenişe ne kadar yakın, setler arası ne kadar, nasıl ilerlenir.",
     ["schoenfeld2017_yuk", "schoenfeld2021_yuk", "refalo2023", "robinson2024", "schoenfeld2016_dinlenme", "singer2024",
      "plotkin2022", "schoenfeld2015_tempo"]],
   ["Beslenme ve su", "Kalori, protein, öğün dağılımı, kilo değişim hızı ve su.",
@@ -622,7 +622,7 @@ async function dogrulamaYukle() {
     const gunler = Object.entries(pSon.gun).map(([g, x]) => `<li><b>%${Math.round(x.tamam * 100)}</b><span>${g} gün seçen ${x.n} kişi</span></li>`).join("");
     kutu.innerHTML = `
       <div class="ozet-sayilar">
-        <div><b>%${Math.round(pSon.genel * 100)}</b><span>programın 12 ölçütün tümünü geçti (ilk tur %${Math.round(p[0].genel * 100)})</span></div>
+        <div><b>%${Math.round(pSon.genel * 100)}</b><span>programın 12 ölçütün tamamını geçti (ilk tur %${Math.round(p[0].genel * 100)})</span></div>
         <div><b>%${tr((kSon.rapor_tam * 100).toFixed(1))}</b><span>tahlil raporu hatasız okundu (ilk tur %${tr((k[0].rapor_tam * 100).toFixed(1))})</span></div>
         <div><b>${s.simule_canli_model.macro_f1.toFixed(2)}</b><span>canlı veriyle eğitilen modelin macro F1'i (Kaggle modeli ${s.kaggle_model.macro_f1.toFixed(2)})</span></div>
         ${qYeni.length ? `<div><b>%${Math.round(qYeni[qYeni.length - 1].yeni * 100)}</b><span>soru motorunun ilk kez gördüğü sorularda doğru cevap (ilk ölçüm %${Math.round(qYeni[0].yeni * 100)})</span></div>` : ""}
@@ -645,7 +645,7 @@ async function dogrulamaYukle() {
         <ol class="tur-listesi">${t.map(x => `<li><b>${kacis(x.tur)}</b> ${kacis(x.aciklama)} Aralığın altında kalan seans: %${Math.round(x.stratejiler.atafit.alt_alti * 100)}.</li>`).join("")}</ol>
         <p class="ipucu">Program 2 tekrarlık dar aralıklar kullandığı ve tükenişe kalan tekrar her hafta azaldığı için seansların bir kısmının aralığın üstüne çıkması beklenir; kural bunu bir sonraki seansta ağırlığı artırarak düzeltir.</p></section>` : ""}
       ${q ? `<section class="kart genis-kart"><h2>Soru motoru: ${q.cevap_sayisi} hazır cevap</h2>
-        <p class="ipucu">Her turda önce o ana kadar hiç denenmemiş yeni bir soru seti yazıldı ve ölçüldü, sonra hatalar düzeltildi. Mavi çizgi bu ilk ölçümler: motorun daha önce görmediği sorulardaki başarısı.</p>
+        <p class="ipucu">Her turda önce o ana kadar hiç denenmemiş yeni bir soru seti yazıldı ve ölçüldü, sonra hataları düzeltildi. Mavi çizgi bu ilk ölçümler: motorun daha önce görmediği sorulardaki başarısı.</p>
         ${cizgiGrafik(qYeni, x => x.yeni * 100, "Soru motoru: ilk kez görülen sorularda doğru cevap yüzdesi")}
         <ol class="tur-listesi">${q.turlar.map(x => `<li><b>${kacis(x.tur)}</b> ${kacis(x.aciklama)}${x.yeni !== null ? ` Yeni ${x.n_yeni} soruda %${Math.round(x.yeni * 100)}.` : ""}</li>`).join("")}</ol>
         <p class="ipucu">Şu an ${q.n} deneme sorusunun %${Math.round(q.simdi * 100)}'ü doğru cevaba gidiyor. Bu sorular motorun geliştirilmesinde kullanıldığı için bu oran iyimser; gerçek kullanımda beklenen başarı mavi çizginin son noktasına yakın.</p></section>` : ""}

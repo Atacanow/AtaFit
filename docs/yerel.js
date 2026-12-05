@@ -513,6 +513,8 @@
       const adlar = new Set(gunler.flatMap(g => g.hareketler.map(h => h.Hareket)));
       if (["Oturarak leg curl", "Overhead triceps extension", "Ayakta calf raise"].some(a => adlar.has(a)))
         k.push({ metin: "Oturarak leg curl, overhead triceps extension ve ayakta calf raise programda bilerek var: kas uzun boydayken yüklenince daha çok büyüyor.", kaynak: ["maeo2021", "maeo2023", "kinoshita2023"] });
+      if (adlar.has("Squat") || adlar.has("Hack squat"))
+        k.push({ metin: "Squat ve hack squat'ı tam derinlikte yap: derin squat iç bacağı ve kalçayı da büyütüyor, bu yüzden programda ayrıca adductor makinesi yok.", kaynak: ["kubo2019", "plotkin2023_kalca"] });
       if (gunler.some(g => g.hareketler.some(h => h["Süperset"])))
         k.push({ metin: "Aynı harfle eşlenen iki hareket süperset: birini bitirip dinlenmeden diğerine geç, sonra dinlen. Hacim düşmeden seans kısalıyor.", kaynak: ["zhang2025"] });
       if (((program || {}).zayif_bolgeler || []).length)
@@ -725,6 +727,13 @@
     return {
       yardimEt, kanMetnindenOku, seviyeTahmin, soruCevapla, ilerlemeOner, e1rm, aralikCoz,
       bulgular: () => B.bulgular, sss: () => SSS,
+      // Hareket gösterimi: görünen adı verilen hareketin pozları, ipuçları ve hataları (yoksa null)
+      form: ad => { const F = K.form, a = F.ad_anahtar[ad]; return a ? { anahtar: a, ...F.hareketler[a] } : null; },
+      formMeta: () => ({ uyari: K.form.uyari, kaynaksiz_not: K.form.kaynaksiz_not }),
+      // Form sayfası için gösterimi olan bütün hareketler, programdaki sırayla: anahtar, görünen ad, bölge
+      formListe: () => Object.entries(K.hareketler).filter(([a]) => a in K.form.hareketler)
+        .map(([a, v]) => ({ anahtar: a, ad: v[0], bolge: v[1] })),
+      formAnahtar: a => K.form.hareketler[a] ? { anahtar: a, ...K.form.hareketler[a] } : null,
       cevap: (id, r = null) => {
         const g = SSS.find(x => x.id === id);
         return g ? { id: g.id, konu: g.konu, soru: g.soru, cevap: g.cevap, kaynak: g.kaynak, kisisel: kisisel(g.kisisel, r), puan: null } : null;

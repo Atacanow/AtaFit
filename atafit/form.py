@@ -65,7 +65,8 @@ FORM["bench"] = _h(
     dict(wr=[14, -9]),
     mobilya=BANK, agirlik=HALTER,
     ipucu=[("Kürek kemiklerini geri ve aşağı sık, bankta sabit tut; omuzların öne yuvarlanmasın.", []),
-           ("Tutuşunu omuz genişliğinin yaklaşık 1,5 katını geçirmeden seç; çok geniş tutuş omuz sorunlarıyla ilişkilendirilmiş.", ["green2007"]),
+           ("Tutuşunu omuz genişliğinin yaklaşık 1,5 katını geçirmeden seç; daha dar tutuş ve geri çekilmiş kürek kemikleri omuz yükünü azalttı.", ["green2007", "noteboom2024"]),
+           ("Barı kontrollü indir, göğsün alt kısmına değdir ve omuzlarına doğru hafif çapraz bir yolla it; deneyimli kaldırıcılar barı daha yavaş indirip omza yakın bir yol izliyor.", ["madsen1984"]),
            ROM],
     hata=["Barı göğüste zıplatmak: bar göğse dokunup kontrollü geri dönmeli.",
           "Kalçayı bankdan kaldırmak: ayakların yerde, kalçan bankta kalsın."])
@@ -274,8 +275,9 @@ FORM["squat"] = _h(
     ipucu=[("Bar sırtında; ayaklar omuz genişliğinden biraz geniş, parmak uçları hafif dışa.", []),
            ("Dizler ayak uçlarıyla aynı yöne gitsin, içe çökmesin; ayak tabanı yerde.", []),
            ("Kalça diz hizasına ya da biraz altına inecek şekilde derin çömel; derin çömelme sağlıklı dizler için zararlı bulunmadı.",
-            ["hartmann2013", "escamilla2001_diz"])],
-    hata=["Dizleri içe çökertmek.", "Çok öne eğilip belini yuvarlamak."])
+            ["hartmann2013", "escamilla2001_diz"]),
+           ("Dizlerinin ayak ucunu biraz geçmesi normal; dizi geride tutmaya zorlamak yükü kalçaya ve bele kaydırır.", ["fry2003"])],
+    hata=["Dizleri içe çökertmek.", "Çok öne eğilip belini yuvarlamak.", "Yarım squat: derinliği kesmek iç bacak ve kalça kazanımını azaltır."])
 
 FORM["hack"] = _h(
     dict(p=[85, 92], t=205, an=[105, 146], kb=1, wr=[10, 28], eb=-1),

@@ -302,6 +302,37 @@ KAYNAKLAR = {
         url="https://doi.org/10.3390/sports6030090",
         ozet="Küçük bir pilot çalışmada (sekiz kişi, izometrik) barın başlangıç konumu bel omurgası yüklerini anlamlı "
              "değiştirmedi; yazarlar, aşırı bel bükülmesinden kaçınıp omurgayı nötr tutmanın daha önemli olduğunu savunuyor."),
+    "fry2003": dict(
+        yazar="Fry, Smith, Schilling", yil=2003, dergi="Journal of Strength and Conditioning Research",
+        baslik="Squat'ta diz konumunun kalça ve diz torkuna etkisi",
+        url="https://doi.org/10.1519/1533-4287(2003)017<0629:EOKPOH>2.0.CO;2",
+        ozet="Dizin öne gitmesi engellendiğinde diz torku biraz azaldı ama kalça torku yaklaşık on kat arttı; yazarlar "
+             "yükün kalçaya ve bele uygunsuz biçimde aktarıldığı sonucuna vardı."),
+    "noteboom2024": dict(
+        yazar="Noteboom, Belli, Hoozemans, Seth, Veeger, van der Helm", yil=2024, dergi="Frontiers in Physiology",
+        baslik="Bench press tekniğindeki değişikliklerin omuz yüklerine ve olası yaralanma riskine etkisi",
+        url="https://doi.org/10.3389/fphys.2024.1393235",
+        ozet="On deneyimli sporcunun 21 bench varyasyonunda, omuz genişliğinin 1,5 katından dar tutuş omuz ucundaki "
+             "sıkışmayı azalttı; dar tutuş kürek kemiklerinin geri çekilmesiyle birleşince omuz ekleminde makaslama "
+             "kuvveti ve rotator manşet yükü de düştü."),
+    "madsen1984": dict(
+        yazar="Madsen, McLaughlin", yil=1984, dergi="Medicine & Science in Sports & Exercise",
+        baslik="Bench press'te performansı ve yaralanma riskini etkileyen kinematik etkenler",
+        url="https://pubmed.ncbi.nlm.nih.gov/6493018/",
+        ozet="19 deneyimli ve 17 acemi kaldırıcı karşılaştırıldı: deneyimliler barı daha yavaş indirdi ve omuzlara "
+             "daha yakın bir bar yolu izledi."),
+    "kubo2019": dict(
+        yazar="Kubo, Ikebukuro, Yata", yil=2019, dergi="European Journal of Applied Physiology",
+        baslik="Farklı derinlikte squat antrenmanının alt vücut kas hacimlerine etkisi",
+        url="https://doi.org/10.1007/s00421-019-04181-y",
+        ozet="10 haftalık tam squat, yarım squat'a göre iç bacak (adduktor) ve kalça kaslarını daha çok büyüttü "
+             "(%6,2 ve %6,7'ye karşı %2,7 ve %2,2); arka bacakta iki grupta da artış olmadı."),
+    "plotkin2023_kalca": dict(
+        yazar="Plotkin, Rodas, Vigotsky ve ark.", yil=2023, dergi="Frontiers in Physiology",
+        baslik="Hip thrust ve squat antrenmanı benzer kalça hipertrofisi sağlıyor",
+        url="https://doi.org/10.3389/fphys.2023.1279170",
+        ozet="Set sayısı eşit 9 haftalık antrenmanda hip thrust ve squat kalçayı benzer büyüttü; squat ön bacak ve iç "
+             "bacakta daha fazla büyüme sağladı."),
 }
 
 # ------------------------------------------------------------------ makalelerin sayıları (grafikler)
@@ -455,6 +486,10 @@ def kanitlar(p, seviye, hacim, yag_kaynagi, kan_sonuclari=None, program=None):
         k.append({"metin": "Oturarak leg curl, overhead triceps extension ve ayakta calf raise programda bilerek var: "
                            "kas uzun boydayken yüklenince daha çok büyüyor.",
                   "kaynak": ["maeo2021", "maeo2023", "kinoshita2023"]})
+    if adlar & {"Squat", "Hack squat"}:
+        k.append({"metin": "Squat ve hack squat'ı tam derinlikte yap: derin squat iç bacağı ve kalçayı da büyütüyor, "
+                           "bu yüzden programda ayrıca adductor makinesi yok.",
+                  "kaynak": ["kubo2019", "plotkin2023_kalca"]})
     if any(h.get("Süperset") for g in gunler for h in g["hareketler"]):
         k.append({"metin": "Aynı harfle eşlenen iki hareket süperset: birini bitirip dinlenmeden diğerine geç, "
                            "sonra dinlen. Hacim düşmeden seans kısalıyor.",

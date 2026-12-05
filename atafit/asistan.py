@@ -1,6 +1,7 @@
 """'BANA YARDIM ET': bütün modülleri birleştirip JSON uyumlu rapor üretir."""
 import pandas as pd
 
+from . import bilim
 from . import model as model_mod
 from .ayarlar import SEVIYE_ADLARI
 from .kan import KAN_REFERANS, ONERILEN_PANEL, kan_degerlendir
@@ -99,14 +100,21 @@ class Asistan:
                   "Set sayıları çalışma setleridir; her harekete 1-2 hafif ısınma setiyle başla.",
                   "Tekrar aralığının üst sınırına iki sette de ulaştığında ağırlığı artır (ör. 4-6'da iki set 6 tekrar olunca)."]
         if s["seviye"] >= 2:
-            notlar.append("Çalışma setlerini tükenişe 0-1 tekrar kala bitir; her 6-8 haftada bir hafif hafta (deload) yap.")
+            notlar.append("Çalışma setlerini tükenişe 0-1 tekrar kala bitir; her 4-6 haftada bir hafif hafta (deload) yap.")
         else:
             notlar.append("Tükenişe gitme, 2 tekrar kala bitir: önce formu oturt.")
         if kan and any(r["Test"] in ("Hemoglobin", "Ferritin") and "Düşük" in r["Durum"]
                        for r in rapor["kan"]["sonuclar"]):
             notlar.append("Demir/hemoglobin değerin düşük görünüyor. Doktor kontrolüne kadar yorgunluk hissedersen yoğunluğu azalt.")
+        gunler = [{"gun": g, "toplam_set": toplam_set(t), "hareketler": t.to_dict("records")} for g, t in program]
+        hacim = bilim.haftalik_hacim(gunler)
+        rapor["bilim"] = {
+            "hacim": hacim, "hacim_kaynak": bilim.HACIM_KAYNAK,
+            "beslenme": bilim.beslenme(p["cinsiyet"], p["yas"], p["kilo"], p["boy_cm"], p["yag_orani"],
+                                       p["hedef"], p["haftalik_gun"], s["seviye"]),
+            "kanitlar": bilim.kanitlar(p, s["seviye"], hacim, kaynak, rapor["kan"].get("sonuclar")),
+        }
         rapor["program"] = {"hedef": ayar["ad"], "gun_sayisi": len(program), "zayif_bolgeler": zayif,
-                            "gunler": [{"gun": g, "toplam_set": toplam_set(t), "hareketler": t.to_dict("records")}
-                                       for g, t in program],
+                            "gunler": gunler,
                             "kardiyo": ayar["kardiyo"], "dinlenme": dinlenme, "notlar": notlar}
         return rapor

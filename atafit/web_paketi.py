@@ -8,7 +8,7 @@ Eğitim hattı yeni bir modeli yayına aldığında bu dosya otomatik yenilenir.
 """
 import json
 
-from . import asistan, ayarlar, kan, program
+from . import asistan, ayarlar, bilim, kan, program
 from . import model as M
 
 
@@ -51,6 +51,11 @@ def kurallar():
         "uc_setlik": sorted(program.UC_SETLIK), "tukenise_kadar": sorted(program.TUKENISE_KADAR),
         "hedef_ayar": program.HEDEF_AYAR,
         "dinlenme_aralik": asistan.DINLENME_ARALIK, "uyari": asistan.UYARI,
+        "bilim": {"kaynaklar": bilim.KAYNAKLAR, "hacim_esik": bilim.HACIM_ESIK, "hacim_kaynak": bilim.HACIM_KAYNAK,
+                  "hacim_bolgeler": bilim.HACIM_BOLGELER, "aktivite": bilim.AKTIVITE, "kcal_kg": bilim.KCAL_KG_YAG,
+                  "hedef": {h: {**v, "fazla": {str(k): x for k, x in v.get("fazla", {}).items()}} if "fazla" in v else v
+                            for h, v in bilim.BESLENME_HEDEF.items()},
+                  "yag_kalori_oran": bilim.YAG_KALORI_ORAN},
     }
 
 

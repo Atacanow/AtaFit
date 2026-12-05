@@ -8,7 +8,7 @@ Eğitim hattı yeni bir modeli yayına aldığında bu dosya otomatik yenilenir.
 """
 import json
 
-from . import asistan, ayarlar, bilim, denetim, kan, program, sss
+from . import asistan, ayarlar, bilim, denetim, form, kan, program, sss
 from . import model as M
 
 
@@ -67,6 +67,7 @@ def kurallar():
                   "hedef": {h: {**v, "fazla": {str(k): x for k, x in v.get("fazla", {}).items()}} if "fazla" in v else v
                             for h, v in bilim.BESLENME_HEDEF.items()},
                   "yag_kalori_oran": bilim.YAG_KALORI_ORAN, "bulgular": bilim.BULGULAR},
+        "form": form.paket(),
         "sss": [{k: g[k] for k in ("id", "konu", "soru", "anahtar", "cevap", "kaynak")}
                 | {"guvenlik": bool(g.get("guvenlik")), "kisisel": g.get("kisisel")} for g in sss.SSS],
     }

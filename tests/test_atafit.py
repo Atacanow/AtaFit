@@ -457,7 +457,8 @@ def test_hareket_gosterimi_verisi():
 def test_gosterim_bilim_kaynaklari_dogru():
     """Yeni kaynakların bilgisi makalelere uygun biçimde, bağlantılı yazılmış olmalı."""
     from atafit import bilim
-    for i in ("schoenfeld_grgic2020", "green2007", "escamilla2001_diz", "hartmann2013", "edington2018"):
+    for i in ("schoenfeld_grgic2020", "green2007", "escamilla2001_diz", "hartmann2013", "edington2018",
+              "fry2003", "noteboom2024", "kubo2019", "plotkin2023_kalca"):
         k = bilim.KAYNAKLAR[i]
         assert k["url"].startswith("https://doi.org/") and k["yil"] >= 2000 and len(k["ozet"]) > 60
 
@@ -489,3 +490,19 @@ def test_gosterim_paketi_tarayiciya_gidiyor():
     paket = web_paketi.kurallar()["form"]
     assert paket["hareketler"] and paket["ad_anahtar"] and paket["uyari"] and paket["olculer"]["govde"] == 34
     assert json.loads(json.dumps(paket, ensure_ascii=False))["hareketler"].keys() == paket["hareketler"].keys()
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node yok")
+def test_yapay_zeka_baglami():
+    """Yapay zekâya giden bilgi sitedeki kaynakları ve sorunun hareket notlarını içermeli; talimat doz ve teşhisi yasaklamalı."""
+    betik = ("const {motor}=require(process.argv[1]);require(process.argv[2]);const fs=require('fs');"
+             "const m=motor(JSON.parse(fs.readFileSync(process.argv[3])));const Y=globalThis.AtaFitYZ;"
+             "const b=Y._baglam('Bench press yaparken tutuş ne kadar geniş olmalı?',m,null);"
+             "console.log(JSON.stringify({metin:b.metin,talimat:Y._talimat,guv:m.sss().filter(g=>g.guvenlik).map(g=>g.id)}))")
+    o = json.loads(subprocess.run(["node", "-e", betik, str(KOK / "docs" / "yerel.js"), str(KOK / "docs" / "yz.js"),
+                                   str(KOK / "docs" / "veri" / "atafit.json")], capture_output=True, text=True, check=True).stdout)
+    from atafit import bilim
+    assert all(f"[{k}]" in o["metin"] for k in bilim.KAYNAKLAR)          # bütün kaynak özetleri gidiyor
+    assert "== Bench press formu ==" in o["metin"] and "[noteboom2024]" in o["metin"]
+    assert "doz" in o["talimat"] and "teşhis" in o["talimat"].lower() and "uydurma" in o["talimat"]
+    assert {"doz", "teshis"} <= set(o["guv"])                              # bu sorular yapay zekâya hiç gitmez

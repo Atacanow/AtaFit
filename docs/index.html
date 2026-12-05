@@ -223,8 +223,16 @@
     <div id="soru-sonuc" class="soru-sonuc" aria-live="polite"></div>
     <p class="ipucu soru-not">Yapay zekâ değil: kaynaklı hazır cevaplar arasından sorunla en uyumlu olanı seçer. Raporunu hazırladıysan cevaba sana özel bir satır ekler. Teşhis koymaz, doz önermez.</p>
   </dialog>
+  <dialog id="form-kutu" class="soru-kutu form-kutu" aria-labelledby="form-baslik">
+    <form method="dialog" class="soru-ust">
+      <h2 id="form-baslik">Hareket</h2>
+      <button class="soru-kapat" aria-label="Kapat">Kapat</button>
+    </form>
+    <div id="form-icerik" class="form-govde"></div>
+  </dialog>
   <script src="config.js"></script>
   <script src="yerel.js"></script>
+  <script src="form.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

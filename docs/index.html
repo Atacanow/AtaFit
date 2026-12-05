@@ -15,6 +15,7 @@
     <nav aria-label="Sayfalar">
       <button class="sekme aktif" data-sayfa="asistan">Asistan</button>
       <button class="sekme" data-sayfa="takip">Takip</button>
+      <button class="sekme" data-sayfa="formlar">Form</button>
       <button class="sekme" data-sayfa="bilim">Bilim</button>
       <button class="sekme" data-sayfa="dogrulama">Doğrulama</button>
       <button class="sekme" data-sayfa="model">Model</button>
@@ -177,6 +178,15 @@
       <div id="takip-icerik" class="takip-icerik"></div>
     </section>
 
+    <!-- ======================= FORM ======================= -->
+    <section id="formlar" class="sayfa gizli">
+      <div class="karsilama sol">
+        <h1>Hareketler nasıl yapılır</h1>
+        <p>Programdaki her hareketin canlandırması, doğru yapılışı ve sık yapılan hataları. Bir hareket seç; kaydırıcıyla hareketin her anında durabilirsin. Bu bir gösterimdir, senin formunu değerlendirmez.</p>
+      </div>
+      <div id="formlar-icerik" class="formlar-icerik"><p class="ipucu">Yükleniyor…</p></div>
+    </section>
+
     <!-- ======================= BİLİM ======================= -->
     <section id="bilim" class="sayfa gizli">
       <div class="karsilama sol">
@@ -214,6 +224,7 @@
       <h2 id="soru-baslik">Soru sor</h2>
       <button class="soru-kapat" aria-label="Kapat">Kapat</button>
     </form>
+    <div id="yz-ayar" class="yz-ayar"></div>
     <form id="soru-form" class="soru-form">
       <label for="soru-girdi" class="gizli-etiket">Sorun</label>
       <input id="soru-girdi" type="search" autocomplete="off" maxlength="300" placeholder="Örnek: Günde kaç gram protein almalıyım?">
@@ -221,7 +232,7 @@
     </form>
     <div id="soru-ornekler" class="soru-ornekler"></div>
     <div id="soru-sonuc" class="soru-sonuc" aria-live="polite"></div>
-    <p class="ipucu soru-not">Yapay zekâ değil: kaynaklı hazır cevaplar arasından sorunla en uyumlu olanı seçer. Raporunu hazırladıysan cevaba sana özel bir satır ekler. Teşhis koymaz, doz önermez.</p>
+    <p class="ipucu soru-not">Yapay zekâ açıksa cevabı Gemini, yalnızca sitedeki kaynaklı bilgilere ve raporuna dayanarak yazar; kapalıysa kaynaklı hazır cevaplardan en uygunu gösterilir. İlaç, takviye dozu ve teşhis sorularına her zaman sabit güvenlik cevabı verilir.</p>
   </dialog>
   <dialog id="form-kutu" class="soru-kutu form-kutu" aria-labelledby="form-baslik">
     <form method="dialog" class="soru-ust">
@@ -233,6 +244,7 @@
   <script src="config.js"></script>
   <script src="yerel.js"></script>
   <script src="form.js"></script>
+  <script src="yz.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

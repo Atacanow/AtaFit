@@ -53,7 +53,6 @@ HAREKETLER = {
     "leg_curl":     ("Oturarak leg curl", "bacak", "izole", None),
     "leg_curl_yat": ("Yatarak leg curl", "bacak", "izole", None),
     "hip_thrust":   ("Hip thrust", "kalça", "yardimci", "Glute bridge"),
-    "adductor":     ("Hip adductor", "kalça", "izole", None),
     "calf":         ("Ayakta calf raise", "baldır", "kucuk", None),
     "calf_otur":    ("Oturarak calf raise", "baldır", "kucuk", None),
     "karin":        ("Sehpada karın (crunch)", "karın", "kucuk", None),
@@ -89,7 +88,7 @@ GUNLER = {
     "Bacak A": ["squat", "leg_press", "rdl", "leg_curl", "leg_ext", "calf", "karin"],
     "Çekiş B": ["lat", "kablo_row", "lat_dar", "delt_fly", "incline_curl", "preacher", "calf_otur", "boyun"],
     "İtiş B": ["incline", "dips", "omuz_press", "fly", "lateral", "pushdown", "overhead"],
-    "Bacak B": ["hack", "rdl", "bulgarian", "hip_thrust", "leg_curl", "leg_curl_yat", "adductor", "calf_otur",
+    "Bacak B": ["hack", "rdl", "bulgarian", "hip_thrust", "leg_curl", "leg_curl_yat", "calf_otur",
                 "bacak_kaldir"],
     # Üst / Alt (4-5 gün)
     "Üst vücut A": ["bench", "row", "military", "barfiks", "incline_db", "lateral", "barbell_curl", "skull", "calf"],

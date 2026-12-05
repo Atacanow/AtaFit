@@ -29,6 +29,7 @@ $$(".sekme").forEach(b => b.addEventListener("click", () => {
   $$(".sekme").forEach(x => x.classList.toggle("aktif", x === b));
   $$(".sayfa").forEach(s => s.classList.toggle("gizli", s.id !== b.dataset.sayfa));
   if (b.dataset.sayfa === "model") modelYukle();
+  if (b.dataset.sayfa === "bilim") bilimYukle();
 }));
 
 /* ------------------------------------------------ sihirbaz */
@@ -269,6 +270,60 @@ function kanBolumu(k) {
     <p class="ipucu">${kacis(k.ipucu)}</p>`;
 }
 
+/* ------------------------------------------------ kanıt katmanı */
+// Kaynak bilgisi tarayıcı paketinden gelir (sunucu raporu da aynı kimlikleri kullanır)
+const kaynakBul = id => (yerel ? yerel.kaynaklar() : []).find(k => k.id === id);
+const kisaYazar = k => k.yazar.split(/[,(]/)[0].replace(" ve ark.", "").trim();
+const atif = ids => ids.map(id => {
+  const k = kaynakBul(id);
+  return k ? `<a class="atif" href="${kacis(k.url)}" target="_blank" rel="noopener" title="${kacis(k.baslik)}">${kacis(kisaYazar(k))} ${k.yil}</a>` : "";
+}).join(" ");
+
+const HACIM_TAVAN = 30;
+function hacimBolumu(b) {
+  const yuzde = v => `${Math.min(v, HACIM_TAVAN) / HACIM_TAVAN * 100}%`;
+  const satirlar = b.hacim.filter(h => h.set > 0).map((h, i) => `
+    <div class="hacim-satir ${h.durum}">
+      <span class="hacim-ad">${kacis(h.bolge)}</span>
+      <span class="hacim-iz" role="img" aria-label="${kacis(h.bolge)}: haftada ${h.set} set">
+        <i class="hacim-bant" style="left:${yuzde(10)};width:calc(${yuzde(20)} - ${yuzde(10)})"></i>
+        <i class="hacim-dolgu" style="width:${yuzde(h.set)};animation-delay:${(i * 0.05).toFixed(2)}s"></i>
+      </span>
+      <span class="hacim-sayi"><b>${h.set}</b> set, ${h.siklik} gün</span>
+    </div>`).join("");
+  const dusuk = b.hacim.filter(h => h.durum === "dusuk" && h.set > 0);
+  return `<h2>Kas başına haftalık set</h2>
+    <p class="kucuk">Gri bant araştırmalardaki 10-20 set aralığı. Program senin 2 setlik çalışma tarzınla yazıldı; aşağıdaki çizelge onu literatürle karşılaştırır.</p>
+    <div class="hacim">${satirlar}</div>
+    ${dusuk.length ? `<p class="ipucu">Bandın altında kalanlar: ${dusuk.map(h => `${kacis(h.bolge)} (${h.set})`).join(", ")}. Bu bölgeleri büyütmek istiyorsan ilgili harekete set ekle ya da haftada bir gün daha çalış.</p>` : ""}
+    <p class="kaynaklar-satir">Kaynak: ${atif(b.hacim_kaynak)}</p>`;
+}
+
+function beslenmeBolumu(n) {
+  const aralik = ([a, b]) => `${a}–${b}`;
+  return `<h2>Beslenme hedefin</h2>
+    <div class="kalori"><b>${aralik(n.kalori)}</b><span>kcal / gün</span></div>
+    <p class="kucuk">${kacis(n.degisim)}. Tahmini idame: ${n.idame} kcal.</p>
+    <div class="makrolar">
+      <div class="makro"><b>${aralik(n.protein_g)} g</b><span>Protein</span><small>${kacis(n.protein_kural)}</small></div>
+      <div class="makro"><b>${aralik(n.yag_g)} g</b><span>Yağ</span><small>Kalorinin %15-30'u</small></div>
+      <div class="makro"><b>${aralik(n.karbonhidrat_g)} g</b><span>Karbonhidrat</span><small>Kalan kalori</small></div>
+    </div>
+    <p class="ipucu">${kacis(n.ogun)}. ${kacis(n.not)}</p>
+    <p class="kaynaklar-satir">Kaynak: ${atif(n.kaynak)}</p>`;
+}
+
+function kanitBolumu(liste) {
+  return `<h2>Araştırmalar ne diyor</h2>
+    <ul class="kanitlar">${liste.map(k => `<li><span>${kacis(k.metin)}</span> ${atif(k.kaynak)}</li>`).join("")}</ul>`;
+}
+
+function yazdirmaProgrami(gunler) {
+  return `<div class="yazdir-gunler">${gunler.map(g => `<div class="yazdir-gun"><h3>${kacis(g.gun)} <small>${g.toplam_set ? `${g.toplam_set} set` : ""}</small></h3>
+    <table class="hareketler"><tbody>${g.hareketler.map(h => `<tr><td>${kacis(h.Hareket)}</td><td>${kacis(h["Bölge"].replace(" ⭐", ""))}</td>
+      <td>${h["Bölge"] === "kardiyo" ? kacis(h.Tekrar) : `${h.Set} × ${kacis(h.Tekrar)}`}</td><td>${h.Dinlenme === "–" ? "" : kacis(h.Dinlenme)}</td></tr>`).join("")}</tbody></table></div>`).join("")}</div>`;
+}
+
 function raporCiz(r, p) {
   const s = r.seviye;
   const seviyeAd = Object.keys(s.olasiliklar).find(k => k.startsWith(String(s.seviye)));
@@ -308,8 +363,14 @@ function raporCiz(r, p) {
         <div class="gun-sekmeleri" role="tablist">${gunler.map((g, i) =>
           `<button type="button" class="gun-sekme" role="tab" aria-selected="${i === 0}" data-gun="${i}">${kacis(g.gun)}${g.toplam_set ? ` <small>${g.toplam_set} set</small>` : ""}</button>`).join("")}</div>
         <div id="gun-icerik"></div>
+        ${yazdirmaProgrami(gunler)}
         <ul class="notlar"><li>${kacis(r.program.kardiyo)}</li>${r.program.notlar.slice(1).map(n => `<li>${kacis(n)}</li>`).join("")}</ul>
+        <button type="button" class="ikincil-buton yazdir-buton" id="yazdir">Programı yazdır veya PDF kaydet</button>
       </section>
+      ${r.bilim ? `
+      <section class="blok" ${sira()}>${hacimBolumu(r.bilim)}</section>
+      <section class="blok" ${sira()}>${beslenmeBolumu(r.bilim.beslenme)}</section>
+      <section class="blok genis" ${sira()}>${kanitBolumu(r.bilim.kanitlar)}</section>` : ""}
       <section class="blok genis katki" ${sira()}>
         <h2>Modeli birlikte geliştirelim</h2>
         <p>Bench, squat veya deadlift ağırlıklarını girersen seviyeni kuvvetine göre de ölçeriz. İzin verirsen ölçümlerin modelin bir sonraki eğitiminde kullanılır.</p>
@@ -341,6 +402,7 @@ function raporCiz(r, p) {
   $(".gun-sekmeleri").addEventListener("click", e => { const b = e.target.closest(".gun-sekme"); if (b) gunGoster(b.dataset.gun); });
   gunGoster(0);
   $("#kaydet").addEventListener("click", kaydet);
+  $("#yazdir").addEventListener("click", () => window.print());
   $("#duzenle").addEventListener("click", () => { kutu.classList.add("gizli"); $("#sihirbaz").classList.remove("gizli"); adimGoster(1, "geri"); });
   $("#bastan").addEventListener("click", () => location.reload());
   window.scrollTo({ top: 0, behavior: hareketAz ? "auto" : "smooth" });
@@ -422,6 +484,39 @@ async function modelYukle() {
   } catch (err) {
     kutu.innerHTML = `<p class="hata">Model bilgisi alınamadı: ${kacis(err.message)}</p>`;
   }
+}
+
+
+/* ------------------------------------------------ bilim sayfası */
+const BILIM_GRUPLAR = [
+  ["Hacim ve sıklık", "Kas başına haftada kaç set ve kaç gün.",
+    ["schoenfeld2017_hacim", "baz2022_hacim", "pelland2026", "schoenfeld2016_frekans", "acsm2009"]],
+  ["Yük, tükeniş ve dinlenme", "Ne kadar ağır, tükenişe ne kadar yakın, setler arasında ne kadar.",
+    ["schoenfeld2017_yuk", "refalo2023", "robinson2024", "singer2024"]],
+  ["Beslenme", "Kalori, protein ve kilo değişim hızı.",
+    ["morton2018", "issn2017_protein", "helms2014", "iraki2019", "tenhaaf2014", "oneill2023", "frankenfield2005"]],
+  ["Toparlanma ve kardiyo", "Deload, uyku ve kardiyonun kas kazanımıyla etkileşimi.",
+    ["bell2023", "rogerson2024", "lamon2021", "wilson2012", "schumann2022"]],
+  ["Ölçüm ve kan", "Yağ ölçümünün hata payı ve sporcularda demir.",
+    ["potter2022", "ais_demir"]],
+];
+async function bilimYukle() {
+  const kutu = $("#bilim-icerik");
+  if (kutu.dataset.dolu) return;
+  const m = await yerelHazir;
+  if (!m) { kutu.innerHTML = `<p class="hata">Kaynak listesi yüklenemedi.</p>`; return; }
+  const hepsi = Object.fromEntries(m.kaynaklar().map(k => [k.id, k]));
+  kutu.innerHTML = BILIM_GRUPLAR.map(([baslik, alt, ids], gi) => `
+    <section class="bilim-grup" style="animation-delay:${(gi * 0.08).toFixed(2)}s">
+      <header><h2>${baslik}</h2><p>${alt}</p></header>
+      <ol class="kaynak-liste">${ids.map(id => hepsi[id]).filter(Boolean).map(k => `
+        <li id="k-${k.id}">
+          <h3><a href="${kacis(k.url)}" target="_blank" rel="noopener">${kacis(k.baslik)}</a></h3>
+          <p class="kaynak-kunye">${kacis(k.yazar)} (${k.yil}). <i>${kacis(k.dergi)}</i></p>
+          <p>${kacis(k.ozet)}</p>
+        </li>`).join("")}</ol>
+    </section>`).join("");
+  kutu.dataset.dolu = "1";
 }
 
 /* ------------------------------------------------ sunucu kontrolü */

@@ -14,7 +14,9 @@
     <a class="logo" href="./">Ata<span>Fit</span></a>
     <nav aria-label="Sayfalar">
       <button class="sekme aktif" data-sayfa="asistan">Asistan</button>
+      <button class="sekme" data-sayfa="takip">Takip</button>
       <button class="sekme" data-sayfa="bilim">Bilim</button>
+      <button class="sekme" data-sayfa="dogrulama">Doğrulama</button>
       <button class="sekme" data-sayfa="model">Model</button>
     </nav>
   </header>
@@ -26,7 +28,7 @@
       <!-- Karşılama -->
       <div id="karsilama" class="karsilama">
         <h1>Barı yükle,<br>planını kaldır.</h1>
-        <p>Altı kısa adımda seni tanıyalım. Her adım bara bir plaka takar; sonunda kan değerlerin, seviyen ve haftalık programın tek raporda.</p>
+        <p>Altı kısa adımda seni tanıyalım. Her adım bara bir plaka takıyor; sonunda kan değerlerin, seviyen ve haftalık programın tek raporda.</p>
         <button class="ana-buton" id="basla" type="button">Bana yardım et</button>
         <p class="kucuk">Yaklaşık 2 dakika sürer. Fotoğrafların cihazından çıkmaz.</p>
       </div>
@@ -93,7 +95,7 @@
               <label class="buyuk-alan">Dinlenik nabız<span class="birim-kutu"><input name="dinlenik_nabiz" type="number" inputmode="numeric" min="30" max="120" value="64" required><i>atım</i></span></label>
               <label class="buyuk-alan">Günlük su<span class="birim-kutu"><input name="su" type="number" inputmode="decimal" min="0.3" max="8" step="0.1" value="2.8" required><i>litre</i></span></label>
             </div>
-            <p class="ipucu">Dinlenik nabzını sabah yataktan kalkmadan 1 dakika say.</p>
+            <p class="ipucu">Dinlenik nabıznı sabah yataktan kalkmadan 1 dakika say.</p>
           </fieldset>
 
           <!-- 3 -->
@@ -133,7 +135,7 @@
           <!-- 5 -->
           <fieldset class="adim gizli" data-adim="5">
             <legend>Hangi bölgelerin geride?</legend>
-            <p class="aciklama">Seçtiğin bölgeler programda öne alınır ve fazladan set alır.</p>
+            <p class="aciklama">Seçtiğin bölgeler seansın başına alınır ve fazladan set alır. Haftada 2-3 gün çalışıyorsan önce ilk seçtiğin bölgeye öncelik verilir.</p>
             <label class="dosya">
               <input id="foto" type="file" accept="image/*" multiple>
               <span><b>Önden, yandan, arkadan fotoğraf ekle</b><small>Sadece sen görürsün, hiçbir yere gönderilmez.</small></span>
@@ -147,7 +149,7 @@
             <legend>Hedefin ne?</legend>
             <div class="secenekler hedefler" role="radiogroup" aria-label="Hedef">
               <label class="kart-secim"><input type="radio" name="hedef" value="yag_yakma"><span>Yağ yakmak<small>Daha yüksek tekrar, daha fazla kardiyo</small></span></label>
-              <label class="kart-secim"><input type="radio" name="hedef" value="kas_kazanimi" checked><span>Kas kazanmak<small>Ağırdan hafife 4–14 tekrar, 1,5–3 dk dinlenme</small></span></label>
+              <label class="kart-secim"><input type="radio" name="hedef" value="kas_kazanimi" checked><span>Kas kazanmak<small>Old school temel hareketler, 4–14 tekrar, 5 haftalık döngü</small></span></label>
               <label class="kart-secim"><input type="radio" name="hedef" value="kuvvet"><span>Güçlenmek<small>Ağır ve az tekrar, uzun dinlenme</small></span></label>
               <label class="kart-secim"><input type="radio" name="hedef" value="genel_saglik"><span>Sağlıklı kalmak<small>Dengeli program</small></span></label>
             </div>
@@ -166,13 +168,32 @@
       <div id="rapor" class="rapor gizli" aria-live="polite"></div>
     </section>
 
+    <!-- ======================= TAKİP ======================= -->
+    <section id="takip" class="sayfa gizli">
+      <div class="karsilama sol">
+        <h1>İdman defterin</h1>
+        <p>Her sette kaç kilo ile kaç tekrar yaptığını yaz. Bir sonraki seansta hangi ağırlıkla başlayacağını kayıtlarına bakarak söyleriz. Kayıtlar yalnızca bu tarayıcıda durur.</p>
+      </div>
+      <div id="takip-icerik" class="takip-icerik"></div>
+    </section>
+
     <!-- ======================= BİLİM ======================= -->
     <section id="bilim" class="sayfa gizli">
       <div class="karsilama sol">
         <h1>Raporun dayandığı araştırmalar</h1>
-        <p>Antrenman programı gerçek programlardan derlenen 2 çalışma setli düzeni kullanır. Raporda bu düzen, aşağıdaki meta-analizler ve pozisyon bildirgeleriyle karşılaştırılır; her önerinin yanında kaynağı yazar. Özetler makalelerin bulgularının Türkçe anlatımıdır.</p>
+        <p>Program old school temel hareketler ve 2 çalışma setli düzen üzerine kurulu; set sayısı, sıra, hareket seçimi ve dinlenme aşağıdaki meta-analizler ve kılavuzlarla ayarlanır. Önce en önemli bulgular makalelerin kendi sayılarıyla, ardından bütün kaynaklar.</p>
       </div>
+      <div id="bulgular" class="bulgular"></div>
       <div id="bilim-icerik" class="bilim-icerik"><p class="ipucu">Yükleniyor…</p></div>
+    </section>
+
+    <!-- ======================= DOĞRULAMA ======================= -->
+    <section id="dogrulama" class="sayfa gizli">
+      <div class="karsilama sol">
+        <h1>900 simüle kullanıcıyla test</h1>
+        <p>Programlar, tahlil okuyucu, seviye modeli ve idman takibinin ilerleme kuralı 900'er sahte kullanıcıyla, soru motoru 174 deneme sorusuyla sınandı. Her düzeltmeden sonra test yeniden çalıştırıldı; aşağıda turların sonucu var.</p>
+      </div>
+      <div id="dogrulama-icerik" class="dogrulama-icerik"><p class="ipucu">Yükleniyor…</p></div>
     </section>
 
     <!-- ======================= MODEL ======================= -->
@@ -186,6 +207,22 @@
   </main>
 
   <footer>AtaFit tıbbi teşhis koymaz, ilaç ya da takviye dozu önermez. Sonuçları doktorunla değerlendir.</footer>
+
+  <button type="button" class="soru-ac" id="soru-ac" aria-haspopup="dialog">Soru sor</button>
+  <dialog id="soru-kutu" class="soru-kutu" aria-labelledby="soru-baslik">
+    <form method="dialog" class="soru-ust">
+      <h2 id="soru-baslik">Soru sor</h2>
+      <button class="soru-kapat" aria-label="Kapat">Kapat</button>
+    </form>
+    <form id="soru-form" class="soru-form">
+      <label for="soru-girdi" class="gizli-etiket">Sorun</label>
+      <input id="soru-girdi" type="search" autocomplete="off" maxlength="300" placeholder="Örnek: Günde kaç gram protein almalıyım?">
+      <button type="submit" class="ana-buton">Sor</button>
+    </form>
+    <div id="soru-ornekler" class="soru-ornekler"></div>
+    <div id="soru-sonuc" class="soru-sonuc" aria-live="polite"></div>
+    <p class="ipucu soru-not">Yapay zekâ değil: kaynaklı hazır cevaplar arasından sorunla en uyumlu olanı seçer. Raporunu hazırladıysan cevaba sana özel bir satır ekler. Teşhis koymaz, doz önermez.</p>
+  </dialog>
   <script src="config.js"></script>
   <script src="yerel.js"></script>
   <script src="app.js"></script>

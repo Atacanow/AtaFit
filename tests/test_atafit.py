@@ -50,6 +50,15 @@ def test_kan_okuma_ve_degerlendirme():
     durum = dict(zip(tablo["Test"], tablo["Durum"]))
     assert "Düşük" in durum["D Vitamini (25-OH)"] and "Yüksek" in durum["AST"] and "Yüksek" in durum["HbA1c"]
     assert "Ferritin" in eksik
+    # Türkçe büyük harf, birim çevirme, benzer adlı testler
+    d = kan_metninden_oku("KREATİNİN 88 µmol/L\nHemoglobin A1c 41 mmol/mol\nHemoglobin (HGB) 14,1 g/dL 13,5 - 17,5\n"
+                          "Serbest Testosteron 12 pg/mL\nTestosteron, Total: 5,2\nNon-HDL Kolesterol 150\n"
+                          "Kolesterol (Total) 210 mg/dL\nCK-MB 18 U/L\nVitamin D3 (25-OH) 48 nmol/L", "Erkek")
+    assert d["kreatinin"]["deger"] == 0.995 and d["hba1c"]["deger"] == 5.9 and d["hemoglobin"]["deger"] == 14.1
+    assert d["testosteron"]["deger"] == 520 and d["total_kol"]["deger"] == 210 and d["vitamin_d"]["deger"] == 19.2
+    assert "hdl" not in d and "ck" not in d
+    tablo, _ = kan_degerlendir({"vitamin_d": {"deger": 25, "lab_ref": (30, 100)}}, "Erkek")
+    assert "Normal" in tablo["Durum"][0]                                   # D vitamininde kanıta dayalı eşik: 20
 
 
 def test_yag_orani():
@@ -65,17 +74,46 @@ def test_program_kurallari():
     program, _ = program_olustur(1, "kas_kazanimi", 6, ["omuz"])
     assert len(program) == 3 and program[0][0].startswith("Tüm vücut")  # başlangıç: 3 gün tüm vücut
     assert "Deadlift" not in str(program) and "Squat" not in str(program)  # başlangıçta güvenli alternatifler
-    program, _ = program_olustur(3, "kas_kazanimi", 6, ["kalça"])
+    assert set(program[0][1]["Tekrar"]) <= {"8-10", "8-12", "10-12", "12-15"}  # ACSM: yeni başlayana 8-12 tekrar
+    program, ayar = program_olustur(3, "kas_kazanimi", 6, ["kalça"])
     adlar = [g for g, _ in program]
-    assert adlar == ["Çekiş A", "İtiş A", "Çekiş B", "Kardiyo, karın, boyun", "İtiş B", "Bacak"]
+    assert adlar == ["Çekiş A", "İtiş A", "Bacak A", "Çekiş B", "İtiş B", "Bacak B"]   # her kas haftada 2 gün
     itis = dict(program)["İtiş A"].set_index("Hareket")
-    assert itis.loc["Bench press", "Tekrar"] == "4-6" and itis.loc["Bench press", "Set"] == 2    # ağır temel hareket
-    assert itis.loc["Fly (makine veya kablo)", "Tekrar"] == "8-10"                                # izole hareket
+    assert itis.loc["Bench press", "Tekrar"] == "4-6" and itis.loc["Bench press", "Set"] >= 2    # ağır temel hareket
     assert itis.loc["Lateral raise", "Tekrar"] == "tükenişe kadar"
-    assert all(12 <= toplam_set(t) <= 20 for g, t in program if g != "Kardiyo, karın, boyun")  # düşük hacim
+    tum = str(program)
+    for hareket in ("Squat", "Deadlift", "Military press", "Barbell row", "Romanian deadlift"):   # old school çekirdek
+        assert hareket in tum
+    for hareket in ("Overhead triceps extension", "Oturarak leg curl", "Ayakta calf raise"):    # uzun pozisyon
+        assert hareket in tum
     assert any("⭐" in b for _, t in program for b in t["Bölge"])        # zayıf bölge işaretli
-    program, _ = program_olustur(2, "kuvvet", 3, ["karın"])
-    assert "Sehpada karın" in str(program)                               # haftada hiç yoksa eklenir
+    assert any((t["Süperset"] != "").any() for _, t in program)        # süperset var
+    # 2-3 günde aynı anda tek öncelikli bölge
+    _, ayar = program_olustur(2, "kas_kazanimi", 3, ["kol", "omuz"])
+    assert ayar["oncelik"] == ["kol"] and ayar["ertelenen"] == ["omuz"]
+
+
+def test_denetim_ve_simulasyon_olcutleri():
+    from atafit import denetim
+    from atafit.program import mezosiklus, program_olustur
+    for seviye, gun in ((1, 3), (2, 4), (2, 6), (3, 5)):
+        program, ayar = program_olustur(seviye, "kas_kazanimi", gun, [])
+        gunler = [{"gun": g, "hareketler": t.to_dict("records")} for g, t in program]
+        d = denetim.denetle({"gunler": gunler, "mezosiklus": mezosiklus(seviye)}, seviye, ayar["oncelik"])
+        assert d["tamam"], (seviye, gun, [o for o in d["olcutler"] if not o["gecti"]])
+        assert not d["bilinmeyen"] and max(d["sure_dk"]) <= denetim.SURE_UST
+    # bilerek kötü program: denetim yakalamalı
+    kotu = {"gunler": [{"gun": "Gün", "hareketler": [
+        {"Bölge": "kol", "Hareket": "Barbell curl", "Set": 3, "Tekrar": "8-10", "Dinlenme": "45 sn"},
+        {"Bölge": "göğüs", "Hareket": "Bench press", "Set": 3, "Tekrar": "4-6", "Dinlenme": "90 sn"}]}]}
+    d = denetim.denetle(kotu, 2, [])
+    kalan = {o["id"] for o in d["olcutler"] if not o["gecti"]}
+    assert {"hacim_alt", "frekans", "siralama", "dinlenme", "deload", "temel", "uzun_pozisyon"} <= kalan
+    # süperset seansı kısaltır
+    a = [{"Bölge": "kol", "Hareket": "Barbell curl", "Set": 2, "Dinlenme": "90 sn", "Süperset": ""},
+         {"Bölge": "kol", "Hareket": "Triceps pushdown", "Set": 2, "Dinlenme": "90 sn", "Süperset": ""}]
+    b = [dict(h, **{"Süperset": "S1"}) for h in a]
+    assert denetim.seans_suresi(b) < denetim.seans_suresi(a)
 
 
 def test_render_anahtari(ortam, monkeypatch):
@@ -191,12 +229,45 @@ def test_tarayici_motoru_python_ile_ayni(ortam):
     cikti = subprocess.run(["node", "-e", betik, str(KOK / "docs" / "yerel.js"), str(paket), json.dumps(profiller)],
                            capture_output=True, text=True, check=True).stdout
     for py, js in zip(beklenen, json.loads(cikti)):
+        py = json.loads(json.dumps(py, ensure_ascii=False))
         for k, v in py["seviye"]["olasiliklar"].items():
             assert abs(v - js["seviye"]["olasiliklar"][k]) < 1e-4
         assert py["seviye"]["seviye"] == js["seviye"]["seviye"]
         assert py["yag"] == js["yag"] and py["program"] == js["program"]
         assert py["kan"].get("gidilecek_branslar") == js["kan"].get("gidilecek_branslar")
         assert py["bilim"] == js["bilim"]
+
+    # 300 rastgele profil: program, denetim, hacim ve beslenme birebir aynı
+    import numpy as np
+    sys.path.insert(0, str(KOK / "scripts"))
+    import simulasyon_testi as S
+    rng = np.random.default_rng(11)
+    profiller = []
+    for _ in range(300):
+        p = S.profil_uret(rng)
+        p["hedef"] = str(rng.choice(["kas_kazanimi", "yag_yakma", "kuvvet", "genel_saglik"]))
+        profiller.append(p)
+    girdi = ortam / "profiller.json"
+    girdi.write_text(json.dumps(profiller, ensure_ascii=False))
+    betik3 = ("const {motor}=require(process.argv[1]);const fs=require('fs');"
+              "const m=motor(JSON.parse(fs.readFileSync(process.argv[2])));"
+              "console.log(JSON.stringify(JSON.parse(fs.readFileSync(process.argv[3])).map(p=>m.yardimEt(p))))")
+    js3 = json.loads(subprocess.run(["node", "-e", betik3, str(KOK / "docs" / "yerel.js"), str(paket), str(girdi)],
+                                    capture_output=True, text=True, check=True).stdout)
+    for p, js in zip(profiller, js3):
+        py = json.loads(json.dumps(a.yardim_et(p), ensure_ascii=False))
+        assert py["program"] == js["program"] and py["bilim"] == js["bilim"]
+
+    # Tahlil okuyucu: 300 sahte raporda aynı sonuç
+    from atafit.kan import kan_metninden_oku
+    metinler = [list(S.rapor_uret(rng)[::2]) for _ in range(300)]
+    (ortam / "metin.json").write_text(json.dumps(metinler, ensure_ascii=False))
+    betik4 = ("const {motor}=require(process.argv[1]);const fs=require('fs');"
+              "const m=motor(JSON.parse(fs.readFileSync(process.argv[2])));"
+              "console.log(JSON.stringify(JSON.parse(fs.readFileSync(process.argv[3])).map(([t,c])=>m.kanMetnindenOku(t,c))))")
+    js4 = json.loads(subprocess.run(["node", "-e", betik4, str(KOK / "docs" / "yerel.js"), str(paket),
+                                     str(ortam / "metin.json")], capture_output=True, text=True, check=True).stdout)
+    assert [json.loads(json.dumps(kan_metninden_oku(t, c))) for t, c in metinler] == js4
 
     # Kanıt katmanı: her hedef ve seviyede Python ile tarayıcı birebir aynı
     import itertools
@@ -209,35 +280,63 @@ def test_tarayici_motoru_python_ile_ayni(ortam):
         girdiler.append(dict(hedef=hedef, seviye=seviye, gun=gun, gunler=gunler))
     betik2 = ("const {motor}=require(process.argv[1]);const fs=require('fs');"
               "const m=motor(JSON.parse(fs.readFileSync(process.argv[2])));"
-              "console.log(JSON.stringify(JSON.parse(fs.readFileSync(process.argv[3])).map(g=>[m._hacim(g.gunler),"
+              "console.log(JSON.stringify(JSON.parse(fs.readFileSync(process.argv[3])).map(g=>[m._hacim(g.gunler,g.seviye,['omuz']),"
               "m._beslenme('Kadın',33,71.4,167,31.2,g.hedef,g.gun,g.seviye)])))")
     girdi_dosya = ortam / "girdiler.json"
     girdi_dosya.write_text(json.dumps(girdiler, ensure_ascii=False))
     js2 = json.loads(subprocess.run(["node", "-e", betik2, str(KOK / "docs" / "yerel.js"), str(paket), str(girdi_dosya)],
                                     capture_output=True, text=True, check=True).stdout)
     for g, (h_js, b_js) in zip(girdiler, js2):
-        assert bilim.haftalik_hacim(g["gunler"]) == h_js
+        assert bilim.haftalik_hacim(g["gunler"], g["seviye"], ["omuz"]) == h_js
         assert bilim.beslenme("Kadın", 33, 71.4, 167, 31.2, g["hedef"], g["gun"], g["seviye"]) == b_js
     assert set(paket_js["kurallar"]["bilim"]["kaynaklar"]) == set(bilim.KAYNAKLAR)
+
+    # Soru motoru (raporlu ve raporsuz) ve ilerleme kuralı: 400 rastgele geçmişte birebir aynı
+    import random
+    from atafit import denetim, sss, takip
+    r_rng = random.Random(5)
+    rapor = json.loads(json.dumps(a.yardim_et(profiller[0]), ensure_ascii=False))
+    sorular = [q for q, _ in sss.TEST_SORULARI] + ["merhaba", "İLAÇ DOZU", "Iğdır'da salon", ""]
+    girdiler = []
+    for _ in range(400):
+        gecmis = []
+        for _ in range(r_rng.randint(0, 3)):
+            kg = r_rng.choice([0, 7.5, 9, 12.5, 22, 40, 60, 81.3, 100, 140])
+            gecmis.append({"rir": r_rng.choice([0, 1, 2, 3]), "setler": [
+                {"kg": kg + r_rng.choice([0, 0, 2.5]), "tekrar": r_rng.randint(0, 16)} for _ in range(r_rng.randint(1, 3))]})
+        girdiler.append([r_rng.choice(list(denetim.KAS_KATKI)), r_rng.choice(["4-6", "6-8", "8-10", "10-14", "tükenişe kadar"]),
+                         gecmis, r_rng.random() < .15, r_rng.choice([0, 1, 2, 3])])
+    (ortam / "sss.json").write_text(json.dumps({"sorular": sorular, "rapor": rapor, "takip": girdiler}, ensure_ascii=False))
+    betik5 = ("const {motor}=require(process.argv[1]);const fs=require('fs');"
+              "const m=motor(JSON.parse(fs.readFileSync(process.argv[2])));const g=JSON.parse(fs.readFileSync(process.argv[3]));"
+              "const s=[];g.sorular.forEach(q=>[null,g.rapor].forEach(r=>s.push(m.soruCevapla(q,r))));"
+              "console.log(JSON.stringify({sss:s,takip:g.takip.map(x=>m.ilerlemeOner(...x))}))")
+    js5 = json.loads(subprocess.run(["node", "-e", betik5, str(KOK / "docs" / "yerel.js"), str(paket), str(ortam / "sss.json")],
+                                    capture_output=True, text=True, check=True).stdout)
+    assert json.loads(json.dumps([sss.cevapla(q, r) for q in sorular for r in (None, rapor)], ensure_ascii=False)) == js5["sss"]
+    assert json.loads(json.dumps([takip.ilerleme_oner(*g) for g in girdiler], ensure_ascii=False)) == js5["takip"]
 
 
 def test_bilim_katmani():
     from atafit import bilim, program as P
     # Her kanıt notunun kaynağı listede olmalı
-    p = dict(hedef="yag_yakma", dinlenme_sn=45)
-    hacim = bilim.haftalik_hacim([{"gun": "x", "hareketler": [{"Bölge": "göğüs ⭐", "Set": 3}, {"Bölge": "kardiyo", "Set": 1}]}])
-    gogus = next(h for h in hacim if h["bolge"] == "göğüs")
-    assert gogus["set"] == 3 and gogus["durum"] == "dusuk" and gogus["siklik"] == 1
+    p = dict(hedef="yag_yakma", dinlenme_sn=45, su=1.2, cinsiyet="Erkek")
+    hacim = bilim.haftalik_hacim([{"gun": "x", "hareketler": [
+        {"Bölge": "göğüs ⭐", "Hareket": "Bench press", "Set": 3},
+        {"Bölge": "kardiyo", "Hareket": "Kardiyo (orta tempo)", "Set": 1}]}], 2, ["göğüs"])
+    gogus = next(h for h in hacim if h["kas"] == "göğüs")
+    arka_kol = next(h for h in hacim if h["kas"] == "arka kol")
+    assert gogus["set"] == 3 and gogus["durum"] == "dusuk" and gogus["siklik"] == 1 and gogus["alt"] == 14   # 10 + öncelik 4
+    assert arka_kol["set"] == 1.5                                       # fraksiyonel sayım: bench kola 0,5 set
     notlar = bilim.kanitlar(p, 2, hacim, "US Navy formülü", [{"Test": "Ferritin", "Değer": "22 ng/mL"}])
     for n in notlar:
         assert n["kaynak"] and all(k in bilim.KAYNAKLAR for k in n["kaynak"])
     kaynaklar = {k for n in notlar for k in n["kaynak"]}
-    assert {"singer2024", "potter2022", "ais_demir", "wilson2012", "bell2023"} <= kaynaklar
-    # Kullanıcının 2 setlik tarzı korunur: 6 günlük programda göğüs 12 set (iki itiş günü)
-    prog, _ = P.program_olustur(3, "kas_kazanimi", 6, [])
+    assert {"singer2024", "potter2022", "ais_demir", "wilson2012", "bell2023", "efsa2010_su"} <= kaynaklar
+    # 6 günlük programda her kas hedef aralığında ve haftada en az 2 gün
+    prog, _ = P.program_olustur(2, "kas_kazanimi", 6, [])
     gunler = [{"gun": g, "hareketler": t.to_dict("records")} for g, t in prog]
-    gogus = next(h for h in bilim.haftalik_hacim(gunler) if h["bolge"] == "göğüs")
-    assert gogus["set"] == 12 and gogus["siklik"] == 2 and gogus["durum"] == "uygun"
+    assert all(h["durum"] == "uygun" and h["siklik"] >= 2 for h in bilim.haftalik_hacim(gunler, 2))
     # Beslenme: yağ yakmada kalori idamenin altında, protein yağsız kütleye göre; kas kazanımında üstünde
     yy = bilim.beslenme("Erkek", 25, 80, 180, 20, "yag_yakma", 4, 2)
     assert yy["kalori"][1] < yy["idame"] and yy["protein_g"] == [147, 198]   # 64 kg yağsız x 2,3-3,1
@@ -245,3 +344,85 @@ def test_bilim_katmani():
     assert kk["kalori"][0] > kk["idame"] and kk["protein_g"] == [128, 176]
     # ten Haaf: 80 kg, 1,80 m, 25 yaş erkek ≈ 2030 kcal
     assert bilim.beslenme("Erkek", 25, 80, 180, 20, "kuvvet", 4, 2)["dinlenik"] == 2030
+
+
+def test_makale_bulgulari():
+    """Bilim sayfasındaki grafiklerin her değeri sayı, her kaynağı listede olmalı."""
+    from atafit import bilim
+    ids = [b["id"] for b in bilim.BULGULAR]
+    assert len(ids) == len(set(ids)) >= 7
+    for b in bilim.BULGULAR:
+        assert b["kaynak"] and all(k in bilim.KAYNAKLAR for k in b["kaynak"])
+        assert b["tur"] in ("cubuk", "cift", "esik", "sayi", "zaman") and b["sonuc"] and b["programda"]
+        if b["tur"] in ("cubuk", "cift", "esik"):
+            assert all(isinstance(x, (int, float)) for v in b["veri"] for x in v[1:])
+    uzun = next(b for b in bilim.BULGULAR if b["id"] == "uzun")
+    assert all(a > k for _, a, k in uzun["veri"])          # her çalışmada uzun pozisyon kazandı
+    hacim = next(b for b in bilim.BULGULAR if b["id"] == "hacim")
+    assert [v for _, v in hacim["veri"]] == [5.4, 6.6, 9.8]   # Schoenfeld 2017
+
+
+def test_soru_motoru():
+    from atafit import bilim, sss
+    from atafit.asistan import Asistan
+    # Deneme setlerinin tamamı doğru cevaba gitmeli; kaynaklar listede olmalı
+    r = sss.isabet()
+    assert r["n"] == 174 and r["oran"] >= 0.97, r["yanlis"]
+    assert all(k in bilim.KAYNAKLAR for g in sss.SSS for k in g["kaynak"])
+    assert len({g["id"] for g in sss.SSS}) == len(sss.SSS)
+    # Güvenlik: doz ve teşhis soruları her zaman güvenlik cevabına gider
+    for soru in ("Kreatin kaç mg?", "STEROİD kullansam", "testosteron iğnesi dozu", "Bu tahlil sonucu kanser mi"):
+        assert sss.cevapla(soru)["sonuclar"][0]["id"] in ("doz", "teshis")
+    assert sss.cevapla("merhaba")["guven"] == "yok" and sss.cevapla("")["sonuclar"] == []
+    assert sss.cevapla("İLERLEME nasıl")["sonuclar"][0]["id"] == "ilerleme"     # Türkçe büyük İ
+    # Raporu olan kullanıcıya kişisel satır
+    rapor = json.loads(json.dumps(Asistan().yardim_et(dict(
+        yas=30, cinsiyet="Kadın", kilo=60, boy_cm=165, yag_orani=24, dinlenik_nabiz=66, haftalik_gun=4,
+        dinlenme_sn=90, su=2, spor_yili=2, hedef="kas_kazanimi", zayif_bolgeler=[])), ensure_ascii=False))
+    p = sss.cevapla("günde kaç gram protein", rapor)["sonuclar"][0]
+    assert p["id"] == "protein" and p["kisisel"].startswith("Senin hedefin günde")
+    assert sss.cevapla("bir kası haftada kaç kez", rapor)["sonuclar"][0]["kisisel"].startswith("Senin programın haftada 4 gün")
+    assert sss.cevapla("günde kaç gram protein")["sonuclar"][0]["kisisel"] == ""
+
+
+def test_ilerleme_kurali():
+    from atafit.takip import aralik_coz, e1rm, ilerleme_oner
+    S = lambda *x: [{"kg": k, "tekrar": t} for k, t in x]
+    assert aralik_coz("4-6") == (4, 6) and aralik_coz("tükenişe kadar") is None
+    assert e1rm(100, 5) == 116.7 and e1rm(0, 5) == 0
+    assert ilerleme_oner("Squat", "4-6", [])["durum"] == "ilk"
+    # bütün setler üst sınırda: alt vücut çok eklemli 60 kg üstünde 5 kg artış
+    o = ilerleme_oner("Squat", "4-6", [{"rir": 2, "setler": S((100, 6), (100, 6))}], rir=2)
+    assert o["durum"] == "artir" and o["kg"] == 105
+    assert ilerleme_oner("Bench press", "4-6", [{"rir": 2, "setler": S((80, 6), (80, 6))}])["kg"] == 82.5
+    assert ilerleme_oner("Lateral raise", "10-14", [{"rir": 2, "setler": S((15, 14), (15, 14))}])["kg"] == 16
+    # aralığın içinde: aynı ağırlık, tekrar ekle
+    assert ilerleme_oner("Squat", "4-6", [{"rir": 2, "setler": S((100, 5), (100, 4))}])["durum"] == "tekrar"
+    # haftanın tükenişe kalan tekrar hedefi 1 azaldı: 5 tekrar bu hafta 6 sayılır -> artır
+    assert ilerleme_oner("Squat", "4-6", [{"rir": 2, "setler": S((100, 5), (100, 5))}], rir=1)["durum"] == "artir"
+    # yeni döngünün ilk haftası (RIR 0 -> 3): beklenti 3 tekrar düşer, ağırlık alt sınıra yetecek kadar azalır
+    o = ilerleme_oner("Squat", "4-6", [{"rir": 0, "setler": S((100, 5), (100, 4))}], rir=3)
+    assert o["durum"] == "azalt" and o["kg"] < 100 and o["kg"] % 5 == 0
+    # alt sınırın 1 altında: önce aynı ağırlıkta kal, ikinci seansta azalt
+    tek = [{"rir": 2, "setler": S((100, 4), (100, 3))}]
+    assert ilerleme_oner("Squat", "4-6", tek)["durum"] == "koru"
+    assert ilerleme_oner("Squat", "4-6", tek + tek)["durum"] == "azalt"
+    # ağırlık sıçraması çok büyükse (Epley) önce tekrarı artır
+    o = ilerleme_oner("Lateral raise", "8-10", [{"rir": 2, "setler": S((22, 10), (22, 10))}])
+    assert o["durum"] == "tekrar" and "sıçrama" in o["mesaj"]
+    # deload: tek set, %10 hafif; tükenişe kadar setlerde tekrar rekoru
+    d = ilerleme_oner("Squat", "4-6", [{"rir": 2, "setler": S((100, 5))}], deload=True)
+    assert d["durum"] == "deload" and d["kg"] == 90 and d["set"] == 1
+    assert ilerleme_oner("Lateral raise", "tükenişe kadar", [{"setler": S((10, 15))}])["durum"] == "tukenis"
+
+
+def test_soru_ve_takip_api(ortam):
+    from fastapi.testclient import TestClient
+    import api.main as m
+    importlib.reload(m)
+    c = TestClient(m.app)
+    assert c.get("/soru", params={"q": "setler arası kaç dakika dinlenmeliyim"}).json()["sonuclar"][0]["id"] == "dinlenme"
+    assert c.get("/soru", params={"q": "x"}).status_code == 422
+    r = c.post("/takip/oneri", json={"hareket": "Squat", "tekrar": "4-6", "rir": 2,
+                                     "gecmis": [{"rir": 2, "setler": [{"kg": 100, "tekrar": 6}, {"kg": 100, "tekrar": 6}]}]})
+    assert r.json()["durum"] == "artir" and r.json()["kg"] == 105

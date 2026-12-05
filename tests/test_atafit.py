@@ -144,6 +144,9 @@ def test_api_uctan_uca(ortam):
                                          "kan": {"vitamin_d": 14, "ferritin": 22}}).json()
     assert rapor["yag"]["oran"] == 18.0
     assert rapor["seviye"]["seviye"] <= 2 and rapor["program"]["gun_sayisi"] == 4
+    assert rapor["bilim"]["beslenme"]["kalori"][0] > rapor["bilim"]["beslenme"]["idame"]       # kas kazanımı: fazla
+    assert any("ais_demir" in k["kaynak"] for k in rapor["bilim"]["kanitlar"])                  # ferritin 22 < 35
+    assert len(c.get("/bilim/kaynaklar").json()) == len(__import__("atafit.bilim").bilim.KAYNAKLAR)
     assert "D Vitamini (25-OH)" in sum(rapor["kan"]["gidilecek_branslar"].values(), [])
     assert "uygun" in rapor["program"]["dinlenme"]["yorum"]               # kas için 3 dk uygun
     assert all("toplam_set" in g for g in rapor["program"]["gunler"])
@@ -193,3 +196,52 @@ def test_tarayici_motoru_python_ile_ayni(ortam):
         assert py["seviye"]["seviye"] == js["seviye"]["seviye"]
         assert py["yag"] == js["yag"] and py["program"] == js["program"]
         assert py["kan"].get("gidilecek_branslar") == js["kan"].get("gidilecek_branslar")
+        assert py["bilim"] == js["bilim"]
+
+    # Kanıt katmanı: her hedef ve seviyede Python ile tarayıcı birebir aynı
+    import itertools
+    from atafit import bilim, program as P
+    paket_js = json.loads(paket.read_text())
+    girdiler = []
+    for hedef, seviye, gun in itertools.product(P.TEKRAR, (1, 2, 3), (2, 3, 4, 5, 6)):
+        prog, _ = P.program_olustur(seviye, hedef, gun, ["omuz"])
+        gunler = [{"gun": g, "toplam_set": P.toplam_set(t), "hareketler": t.to_dict("records")} for g, t in prog]
+        girdiler.append(dict(hedef=hedef, seviye=seviye, gun=gun, gunler=gunler))
+    betik2 = ("const {motor}=require(process.argv[1]);const fs=require('fs');"
+              "const m=motor(JSON.parse(fs.readFileSync(process.argv[2])));"
+              "console.log(JSON.stringify(JSON.parse(fs.readFileSync(process.argv[3])).map(g=>[m._hacim(g.gunler),"
+              "m._beslenme('Kadın',33,71.4,167,31.2,g.hedef,g.gun,g.seviye)])))")
+    girdi_dosya = ortam / "girdiler.json"
+    girdi_dosya.write_text(json.dumps(girdiler, ensure_ascii=False))
+    js2 = json.loads(subprocess.run(["node", "-e", betik2, str(KOK / "docs" / "yerel.js"), str(paket), str(girdi_dosya)],
+                                    capture_output=True, text=True, check=True).stdout)
+    for g, (h_js, b_js) in zip(girdiler, js2):
+        assert bilim.haftalik_hacim(g["gunler"]) == h_js
+        assert bilim.beslenme("Kadın", 33, 71.4, 167, 31.2, g["hedef"], g["gun"], g["seviye"]) == b_js
+    assert set(paket_js["kurallar"]["bilim"]["kaynaklar"]) == set(bilim.KAYNAKLAR)
+
+
+def test_bilim_katmani():
+    from atafit import bilim, program as P
+    # Her kanıt notunun kaynağı listede olmalı
+    p = dict(hedef="yag_yakma", dinlenme_sn=45)
+    hacim = bilim.haftalik_hacim([{"gun": "x", "hareketler": [{"Bölge": "göğüs ⭐", "Set": 3}, {"Bölge": "kardiyo", "Set": 1}]}])
+    gogus = next(h for h in hacim if h["bolge"] == "göğüs")
+    assert gogus["set"] == 3 and gogus["durum"] == "dusuk" and gogus["siklik"] == 1
+    notlar = bilim.kanitlar(p, 2, hacim, "US Navy formülü", [{"Test": "Ferritin", "Değer": "22 ng/mL"}])
+    for n in notlar:
+        assert n["kaynak"] and all(k in bilim.KAYNAKLAR for k in n["kaynak"])
+    kaynaklar = {k for n in notlar for k in n["kaynak"]}
+    assert {"singer2024", "potter2022", "ais_demir", "wilson2012", "bell2023"} <= kaynaklar
+    # Kullanıcının 2 setlik tarzı korunur: 6 günlük programda göğüs 12 set (iki itiş günü)
+    prog, _ = P.program_olustur(3, "kas_kazanimi", 6, [])
+    gunler = [{"gun": g, "hareketler": t.to_dict("records")} for g, t in prog]
+    gogus = next(h for h in bilim.haftalik_hacim(gunler) if h["bolge"] == "göğüs")
+    assert gogus["set"] == 12 and gogus["siklik"] == 2 and gogus["durum"] == "uygun"
+    # Beslenme: yağ yakmada kalori idamenin altında, protein yağsız kütleye göre; kas kazanımında üstünde
+    yy = bilim.beslenme("Erkek", 25, 80, 180, 20, "yag_yakma", 4, 2)
+    assert yy["kalori"][1] < yy["idame"] and yy["protein_g"] == [147, 198]   # 64 kg yağsız x 2,3-3,1
+    kk = bilim.beslenme("Erkek", 25, 80, 180, 20, "kas_kazanimi", 4, 2)
+    assert kk["kalori"][0] > kk["idame"] and kk["protein_g"] == [128, 176]
+    # ten Haaf: 80 kg, 1,80 m, 25 yaş erkek ≈ 2030 kcal
+    assert bilim.beslenme("Erkek", 25, 80, 180, 20, "kuvvet", 4, 2)["dinlenik"] == 2030

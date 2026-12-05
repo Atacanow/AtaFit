@@ -134,6 +134,12 @@ def antrenman(kid: int, sure_dk: float, tamamlandi: bool = True):
     return {"kaydedildi": True}
 
 
+@app.get("/bilim/kaynaklar", tags=["bilim"])
+def bilim_kaynaklar():
+    from atafit.bilim import kaynak_listesi
+    return kaynak_listesi()
+
+
 @app.get("/kan/testler", tags=["kan"])
 def kan_testleri():
     return [{"anahtar": k, "ad": r["ad"], "birim": r["birim"]} for k, r in KAN_REFERANS.items()]

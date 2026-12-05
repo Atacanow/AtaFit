@@ -1,11 +1,11 @@
 """'BANA YARDIM ET': bütün modülleri birleştirip JSON uyumlu rapor üretir."""
 import pandas as pd
 
-from . import bilim
+from . import bilim, denetim
 from . import model as model_mod
 from .ayarlar import SEVIYE_ADLARI
 from .kan import KAN_REFERANS, ONERILEN_PANEL, kan_degerlendir
-from .program import program_olustur, toplam_set
+from .program import mezosiklus, program_olustur, toplam_set
 from .yag import yag_kategorisi, yag_orani_navy
 
 UYARI = "Bu rapor bilgilendirme amaçlıdır, tıbbi tavsiye değildir."
@@ -70,7 +70,7 @@ class Asistan:
                 "sonuclar": tablo.to_dict("records"),
                 "gidilecek_branslar": {b: list(g["Test"]) for b, g in anormal.groupby("Branş")},
                 "eksik_testler": eksik,
-                "ipucu": "Tahlilden önceki 48 saat ağır antrenman yapma (CK, AST ve kreatinini yükseltebilir).",
+                "ipucu": "Ağır ağırlık antrenmanı AST, ALT ve CK'yı 7 gün kadar yükseltebilir. Tahlilden önceki hafta ağır antrenman yapma.",
             }
         else:
             rapor["kan"] = {"onerilen_panel": [KAN_REFERANS[k]["ad"] for k in ONERILEN_PANEL]}
@@ -103,18 +103,25 @@ class Asistan:
             notlar.append("Çalışma setlerini tükenişe 0-1 tekrar kala bitir; her 4-6 haftada bir hafif hafta (deload) yap.")
         else:
             notlar.append("Tükenişe gitme, 2 tekrar kala bitir: önce formu oturt.")
+        if ayar["ertelenen"]:
+            notlar.append(f"Haftada {len(program)} gün antrenmanda aynı anda en fazla {len(ayar['oncelik'])} bölgeye "
+                          f"öncelik verilir. Şimdilik {', '.join(ayar['oncelik'])}; "
+                          f"{', '.join(ayar['ertelenen'])} için bu 5 haftalık döngü bitince öncelik değiştir.")
         if kan and any(r["Test"] in ("Hemoglobin", "Ferritin") and "Düşük" in r["Durum"]
                        for r in rapor["kan"]["sonuclar"]):
             notlar.append("Demir/hemoglobin değerin düşük görünüyor. Doktor kontrolüne kadar yorgunluk hissedersen yoğunluğu azalt.")
-        gunler = [{"gun": g, "toplam_set": toplam_set(t), "hareketler": t.to_dict("records")} for g, t in program]
-        hacim = bilim.haftalik_hacim(gunler)
+        gunler = [{"gun": g, "toplam_set": toplam_set(t), "sure_dk": denetim.yuvarla(denetim.seans_suresi(
+                       t.to_dict("records")), 5), "hareketler": t.to_dict("records")} for g, t in program]
+        rapor["program"] = {"hedef": ayar["ad"], "gun_sayisi": len(program), "zayif_bolgeler": ayar["oncelik"],
+                            "gunler": gunler,
+                            "kardiyo": ayar["kardiyo"], "dinlenme": dinlenme, "notlar": notlar,
+                            "mezosiklus": mezosiklus(s["seviye"])}
+        hacim = bilim.haftalik_hacim(gunler, s["seviye"], ayar["oncelik"])
         rapor["bilim"] = {
             "hacim": hacim, "hacim_kaynak": bilim.HACIM_KAYNAK,
             "beslenme": bilim.beslenme(p["cinsiyet"], p["yas"], p["kilo"], p["boy_cm"], p["yag_orani"],
                                        p["hedef"], p["haftalik_gun"], s["seviye"]),
-            "kanitlar": bilim.kanitlar(p, s["seviye"], hacim, kaynak, rapor["kan"].get("sonuclar")),
+            "kanitlar": bilim.kanitlar(p, s["seviye"], hacim, kaynak, rapor["kan"].get("sonuclar"), rapor["program"]),
+            "denetim": denetim.denetle(rapor["program"], s["seviye"], ayar["oncelik"]),
         }
-        rapor["program"] = {"hedef": ayar["ad"], "gun_sayisi": len(program), "zayif_bolgeler": zayif,
-                            "gunler": gunler,
-                            "kardiyo": ayar["kardiyo"], "dinlenme": dinlenme, "notlar": notlar}
         return rapor

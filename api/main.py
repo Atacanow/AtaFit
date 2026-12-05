@@ -146,7 +146,8 @@ def kan_testleri():
 
 
 @app.post("/kan/oku", tags=["kan"])
-async def kan_pdf_oku(dosya: UploadFile = File(...), kullanici_id: Optional[int] = None):
+async def kan_pdf_oku(dosya: UploadFile = File(...), kullanici_id: Optional[int] = None,
+                      cinsiyet: Optional[Literal["Erkek", "Kadın"]] = None):
     """Tahlil PDF'ini okur. kullanici_id verilirse ve sağlık rızası varsa şifreli kaydeder."""
     import pdfplumber
     icerik = await dosya.read()
@@ -155,7 +156,7 @@ async def kan_pdf_oku(dosya: UploadFile = File(...), kullanici_id: Optional[int]
             metin = "\n".join((s.extract_text() or "") for s in pdf.pages)
     except Exception:
         raise HTTPException(400, "PDF okunamadı")
-    degerler = kan_metninden_oku(metin)
+    degerler = kan_metninden_oku(metin, cinsiyet)
     kaydedildi = False
     if kullanici_id is not None:
         _kullanici_kontrol(kullanici_id)

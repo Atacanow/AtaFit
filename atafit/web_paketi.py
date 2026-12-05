@@ -8,7 +8,7 @@ Eğitim hattı yeni bir modeli yayına aldığında bu dosya otomatik yenilenir.
 """
 import json
 
-from . import asistan, ayarlar, bilim, kan, program
+from . import asistan, ayarlar, bilim, denetim, kan, program
 from . import model as M
 
 
@@ -47,12 +47,23 @@ def kurallar():
         "kan_referans": kan.KAN_REFERANS, "onerilen_panel": kan.ONERILEN_PANEL,
         "bolgeler": program.BOLGELER, "hareketler": program.HAREKETLER, "gunler": program.GUNLER,
         "splitler": {str(s): {str(g): v for g, v in d.items()} for s, d in program.SPLITLER.items()},
-        "tekrar": program.TEKRAR, "dinlenme": program.DINLENME, "zayif_ek": program.ZAYIF_EK,
+        "tekrar": program.TEKRAR, "tekrar_baslangic": program.TEKRAR_BASLANGIC, "dinlenme": program.DINLENME,
+        "zayif_ek": program.ZAYIF_EK, "ek_hareket": program.EK_HAREKET, "en_fazla_set": program.EN_FAZLA_SET,
+        "oncelik_siniri": {str(g): n for g, n in program.ONCELIK_SINIRI.items()},
         "uc_setlik": sorted(program.UC_SETLIK), "tukenise_kadar": sorted(program.TUKENISE_KADAR),
+        "cok_eklemli": sorted(program.COK_EKLEMLI), "mezosiklus": program.MEZOSIKLUS,
         "hedef_ayar": program.HEDEF_AYAR,
         "dinlenme_aralik": asistan.DINLENME_ARALIK, "uyari": asistan.UYARI,
-        "bilim": {"kaynaklar": bilim.KAYNAKLAR, "hacim_esik": bilim.HACIM_ESIK, "hacim_kaynak": bilim.HACIM_KAYNAK,
-                  "hacim_bolgeler": bilim.HACIM_BOLGELER, "aktivite": bilim.AKTIVITE, "kcal_kg": bilim.KCAL_KG_YAG,
+        "denetim": {"kaslar": denetim.KASLAR, "ana_kaslar": denetim.ANA_KASLAR, "bolge_kas": denetim.BOLGE_KAS,
+                    "kas_katki": denetim.KAS_KATKI, "uzun_pozisyon": denetim.UZUN_POZISYON,
+                    "kaliplar": denetim.KALIPLAR,
+                    "hedef_hacim": {str(k): v for k, v in denetim.HEDEF_HACIM.items()},
+                    "gun_kisiti": {str(k): v for k, v in denetim.GUN_KISITI.items()},
+                    "karin_alt": denetim.KARIN_ALT, "zayif_ek": denetim.ZAYIF_EK, "zayif_ust": denetim.ZAYIF_UST,
+                    "seans_ust": denetim.SEANS_UST, "sure_ust": denetim.SURE_UST,
+                    "olcutler": [{"id": i, "ad": ad, "kaynak": k} for i, ad, k in denetim.OLCUTLER]},
+        "bilim": {"kaynaklar": bilim.KAYNAKLAR, "hacim_kaynak": bilim.HACIM_KAYNAK,
+                  "aktivite": bilim.AKTIVITE, "kcal_kg": bilim.KCAL_KG_YAG,
                   "hedef": {h: {**v, "fazla": {str(k): x for k, x in v.get("fazla", {}).items()}} if "fazla" in v else v
                             for h, v in bilim.BESLENME_HEDEF.items()},
                   "yag_kalori_oran": bilim.YAG_KALORI_ORAN},

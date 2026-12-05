@@ -1,0 +1,317 @@
+"""Program kalite denetimi: üretilen haftalık programı hakemli araştırmalardan türetilen ölçütlerle sınar.
+
+Denetçi program üreticisinden bağımsızdır: hareketleri adlarıyla tanır ve her hareketin hangi kası
+ne kadar çalıştırdığını kendi tablosundan okur. Böylece program kodu değişse de ölçüt değişmez.
+
+Set sayımı "fraksiyonel" yöntemle yapılır (Pelland ve ark. 2026): bir hareket kası doğrudan
+çalıştırıyorsa 1 set, yardımcı olarak çalıştırıyorsa 0,5 set sayılır.
+"""
+import math
+import re
+
+KASLAR = ["göğüs", "sırt", "omuz", "pazu", "arka kol", "ön bacak", "arka bacak", "kalça", "baldır", "karın"]
+ANA_KASLAR = KASLAR[:8]
+BOLGE_KAS = {"göğüs": ["göğüs"], "sırt": ["sırt"], "omuz": ["omuz"], "kol": ["pazu", "arka kol"],
+             "bacak": ["ön bacak", "arka bacak"], "kalça": ["kalça"], "karın": ["karın"], "baldır": ["baldır"]}
+
+# ad: (tür, {kas: katkı}, hareket kalıbı)   tür: cok = çok eklemli, tek = tek eklemli
+# kalıp: squat / itis_yatay / itis_dikey / cekis / kalca_mentese  (yoksa None)
+_K = lambda tur, kalip=None, **kas: (tur, {k.replace("_", " "): v for k, v in kas.items()}, kalip)
+KAS_KATKI = {
+    # göğüs
+    "Bench press": _K("cok", "itis_yatay", göğüs=1, arka_kol=.5, omuz=.5),
+    "Makinede göğüs press": _K("cok", "itis_yatay", göğüs=1, arka_kol=.5, omuz=.5),
+    "Incline bench press": _K("cok", "itis_yatay", göğüs=1, arka_kol=.5, omuz=.5),
+    "Incline dumbbell press": _K("cok", "itis_yatay", göğüs=1, arka_kol=.5, omuz=.5),
+    "Dumbbell bench press": _K("cok", "itis_yatay", göğüs=1, arka_kol=.5, omuz=.5),
+    "Paralel bar dips": _K("cok", "itis_yatay", göğüs=1, arka_kol=.5, omuz=.5),
+    "Destekli dips (makine)": _K("cok", "itis_yatay", göğüs=1, arka_kol=.5, omuz=.5),
+    "Fly (makine veya kablo)": _K("tek", göğüs=1),
+    "Dumbbell fly": _K("tek", göğüs=1),
+    "Makinede fly": _K("tek", göğüs=1),
+    "Dar tutuş bench press": _K("cok", "itis_yatay", arka_kol=1, göğüs=.5, omuz=.5),
+    # omuz
+    "Military press (ayakta barbell)": _K("cok", "itis_dikey", omuz=1, arka_kol=.5),
+    "Smith machine shoulder press": _K("cok", "itis_dikey", omuz=1, arka_kol=.5),
+    "Makinede omuz press": _K("cok", "itis_dikey", omuz=1, arka_kol=.5),
+    "Oturarak dumbbell omuz press": _K("cok", "itis_dikey", omuz=1, arka_kol=.5),
+    "Lateral raise": _K("tek", omuz=1),
+    "Arka omuz fly (reverse fly)": _K("tek", omuz=1),
+    # sırt
+    "Deadlift": _K("cok", "kalca_mentese", kalça=1, arka_bacak=.5, sırt=.5),
+    "Back extension": _K("cok", "kalca_mentese", kalça=.5, arka_bacak=.5),
+    "Barfiks (chin-up)": _K("cok", "cekis", sırt=1, pazu=.5),
+    "Lat pulldown": _K("cok", "cekis", sırt=1, pazu=.5),
+    "Close grip lat pulldown": _K("cok", "cekis", sırt=1, pazu=.5),
+    "Row": _K("cok", "cekis", sırt=1, pazu=.5),
+    "Barbell row": _K("cok", "cekis", sırt=1, pazu=.5),
+    "Oturarak kablo row": _K("cok", "cekis", sırt=1, pazu=.5),
+    "Tek kol dumbbell row": _K("cok", "cekis", sırt=1, pazu=.5),
+    "Dumbbell pullover": _K("tek", sırt=1, göğüs=.5),
+    # kol
+    "Barbell curl": _K("tek", pazu=1),
+    "Dumbbell curl": _K("tek", pazu=1),
+    "Incline dumbbell curl": _K("tek", pazu=1),
+    "Preacher curl": _K("tek", pazu=1),
+    "Hammer curl": _K("tek", pazu=1),
+    "Wrist curl": _K("tek", ön_kol=1),
+    "Skull crusher": _K("tek", arka_kol=1),
+    "Kablo overhead triceps extension": _K("tek", arka_kol=1),
+    "Overhead triceps extension": _K("tek", arka_kol=1),
+    "Triceps pushdown": _K("tek", arka_kol=1),
+    # bacak ve kalça
+    "Squat": _K("cok", "squat", ön_bacak=1, kalça=.5),
+    "Goblet squat": _K("cok", "squat", ön_bacak=1, kalça=.5),
+    "Hack squat": _K("cok", "squat", ön_bacak=1, kalça=.5),
+    "Leg press": _K("cok", "squat", ön_bacak=1, kalça=.5),
+    "Bulgarian split squat": _K("cok", "squat", ön_bacak=1, kalça=.5),
+    "Walking lunge": _K("cok", "squat", ön_bacak=1, kalça=.5),
+    "Leg extension": _K("tek", ön_bacak=1),
+    "Romanian deadlift": _K("cok", "kalca_mentese", arka_bacak=1, kalça=.5),
+    "Dumbbell romanian deadlift": _K("cok", "kalca_mentese", arka_bacak=1, kalça=.5),
+    "Leg curl": _K("tek", arka_bacak=1),
+    "Oturarak leg curl": _K("tek", arka_bacak=1),
+    "Yatarak leg curl": _K("tek", arka_bacak=1),
+    "Hip thrust": _K("cok", kalça=1),
+    "Glute bridge": _K("cok", kalça=1),
+    "Hip adductor": _K("tek", iç_bacak=1),
+    "Calf raise": _K("tek", baldır=1),
+    "Ayakta calf raise": _K("tek", baldır=1),
+    "Oturarak calf raise": _K("tek", baldır=1),
+    # gövde
+    "Sehpada karın (crunch)": _K("tek", karın=1),
+    "Asılı bacak kaldırma": _K("tek", karın=1),
+    "Yerde bacak kaldırma": _K("tek", karın=1),
+    "Boyun egzersizi": _K("tek", boyun=1),
+}
+
+# Uzun kas boyunda yüklenen hareketler (Maeo 2021, Maeo 2023, Kinoshita 2023)
+UZUN_POZISYON = {
+    "arka kol": ["Overhead triceps extension", "Kablo overhead triceps extension"],
+    "arka bacak": ["Oturarak leg curl", "Romanian deadlift", "Dumbbell romanian deadlift"],
+    "baldır": ["Ayakta calf raise"],
+}
+KALIPLAR = {"squat": "squat kalıbı", "itis_yatay": "yatay itiş", "itis_dikey": "dikey itiş",
+            "cekis": "çekiş", "kalca_mentese": "kalça menteşesi"}
+
+HEDEF_HACIM = {1: (6, 16), 2: (10, 20), 3: (12, 20)}   # kas başına haftalık fraksiyonel set
+# Süre kısıtı: haftada 2-3 gün antrenmanda 80 dakikalık seanslara sığabilecek en yüksek alt hedef.
+# 2 gün: Schoenfeld 2017'deki "orta doz" (5-9 set); 3 gün: 10 set. Rapor bu kullanıcıya gün eklemeyi önerir.
+GUN_KISITI = {2: 6, 3: 10}
+KARIN_ALT = 6
+ZAYIF_EK = 4            # öncelikli bölgede seviye hedefinin üstüne en az bu kadar set
+ZAYIF_UST = 24
+SEANS_UST = 11          # Remmert ve ark. 2025: seans başına ~11 fraksiyonel set sonrası getiri azalıyor
+SURE_UST = 80           # dakika (pratik sınır)
+
+OLCUTLER = [
+    ("hacim_alt", "Her kas haftalık hedef sete ulaşıyor", ["schoenfeld2017_hacim", "pelland2026"]),
+    ("hacim_ust", "Haftalık set 20'yi geçmiyor (öncelikli bölgede 24)", ["baz2022_hacim"]),
+    ("frekans", "Her kas haftada en az 2 gün çalışıyor", ["schoenfeld2016_frekans"]),
+    ("seans_hacmi", "Bir seansta bir kasa en fazla 11 set", ["remmert2025"]),
+    ("uzun_pozisyon", "Arka kol, arka bacak ve baldırda uzun pozisyon hareketi var",
+     ["maeo2023", "maeo2021", "kinoshita2023"]),
+    ("siralama", "Çok eklemli hareketler tek eklemlilerden önce", ["simao2012"]),
+    ("dinlenme", "Çok eklemlilerde en az 2 dk, tüm hareketlerde en az 60 sn dinlenme",
+     ["schoenfeld2016_dinlenme", "singer2024"]),
+    ("oncelik", "Öncelikli bölge fazladan set alıyor ve seansın başında", ["simao2012", "pelland2026"]),
+    ("temel", "Beş temel hareket kalıbı haftada en az bir kez", ["acsm2009"]),
+    ("sure", "Bir seans en fazla 80 dakika", []),
+    ("deload", "Deload haftası olan bir mezosiklus planı var", ["bell2023", "rogerson2024"]),
+    ("baslangic", "Başlangıçta haftada en fazla 3 gün tüm vücut, tükenişe gitme yok", ["acsm2009", "refalo2023"]),
+]
+
+
+def yuvarla(x, adim=1):
+    return math.floor(x / adim + 0.5) * adim
+
+
+def _sn(metin):
+    """'2-3 dk' -> 120 (aralığın alt ucu, saniye); '90 sn' -> 90; '–' -> None"""
+    sayilar = [float(s.replace(",", ".")) for s in re.findall(r"\d+(?:[.,]\d+)?", str(metin))]
+    if not sayilar:
+        return None
+    return sayilar[0] * (60 if "dk" in str(metin) else 1)
+
+
+def _orta_sn(metin):
+    sayilar = [float(s.replace(",", ".")) for s in re.findall(r"\d+(?:[.,]\d+)?", str(metin))]
+    if not sayilar:
+        return 0
+    return sum(sayilar) / len(sayilar) * (60 if "dk" in str(metin) else 1)
+
+
+def hedef_araligi(seviye, gun_sayisi, zayif_bolgeler=()):
+    """Kas başına (alt, üst) haftalık fraksiyonel set hedefi."""
+    alt, ust = HEDEF_HACIM[seviye]
+    alt = min(alt, GUN_KISITI.get(gun_sayisi, alt))
+    zayif = _kas_listesi(zayif_bolgeler)
+    return {k: ((KARIN_ALT if k == "karın" else alt) + (ZAYIF_EK if k in zayif else 0),
+                ZAYIF_UST if k in zayif else ust) for k in KASLAR}
+
+
+def _kas_listesi(zayif_bolgeler):
+    kaslar = []
+    for b in zayif_bolgeler or []:
+        kaslar += BOLGE_KAS.get(b, [])
+    return kaslar
+
+
+def seans_hacmi(hareketler):
+    seans = {k: 0.0 for k in KASLAR}
+    for h in hareketler:
+        kayit = KAS_KATKI.get(h["Hareket"])
+        if kayit is None or h["Bölge"] == "kardiyo":
+            continue
+        for kas, katki in kayit[1].items():
+            if kas in seans:
+                seans[kas] += katki * h["Set"]
+    return seans
+
+
+def hacim_hesapla(gunler):
+    """Kas başına haftalık fraksiyonel set, gün sayısı ve seans başına en yüksek set."""
+    haftalik = {k: 0.0 for k in KASLAR}
+    gun_sayisi = {k: 0 for k in KASLAR}
+    seans_en = {k: 0.0 for k in KASLAR}
+    bilinmeyen = [h["Hareket"] for g in gunler for h in g["hareketler"]
+                  if h["Bölge"] != "kardiyo" and h["Hareket"] not in KAS_KATKI]
+    for g in gunler:
+        seans = seans_hacmi(g["hareketler"])
+        for k in KASLAR:
+            haftalik[k] += seans[k]
+            if seans[k] >= 1:            # en az bir doğrudan set: o gün o kas çalıştı
+                gun_sayisi[k] += 1
+            seans_en[k] = max(seans_en[k], seans[k])
+    return haftalik, gun_sayisi, seans_en, bilinmeyen
+
+
+def set_suresi(h):
+    """Bir çalışma setinin dakikası: dinlenme aralığının ortası + 40 sn set."""
+    return (_orta_sn(h["Dinlenme"]) + 40) / 60
+
+
+def seans_suresi(hareketler):
+    """Dakika: 8 dk genel ısınma + seanstaki her ağır kalıbın ilk hareketi için 3 dk ısınma seti + setler.
+
+    Süperset çiftinde (aynı 'Süperset' değeri) iki hareket arasında dinlenilmez: ortak turlarda
+    tur başına (uzun olan dinlenme + 2 x 40 sn), artan setlerde normal set süresi sayılır.
+    """
+    dk, isinan, gruplar = 8.0, set(), {}
+    for h in hareketler:
+        if h["Bölge"] == "kardiyo":
+            continue
+        kayit = KAS_KATKI.get(h["Hareket"])
+        if kayit and kayit[0] == "cok" and kayit[2] in ("squat", "itis_yatay", "kalca_mentese") and kayit[2] not in isinan:
+            isinan.add(kayit[2])
+            dk += 3
+        if h.get("Süperset"):
+            gruplar.setdefault(h["Süperset"], []).append(h)
+        else:
+            dk += h["Set"] * set_suresi(h)
+    for cift in gruplar.values():
+        if len(cift) != 2:
+            dk += sum(h["Set"] * set_suresi(h) for h in cift)
+            continue
+        a, b = cift
+        ortak = min(a["Set"], b["Set"])
+        dinlenme = max(_orta_sn(a["Dinlenme"]), _orta_sn(b["Dinlenme"]))
+        dk += ortak * (dinlenme + 80) / 60
+        artan = a if a["Set"] > b["Set"] else b
+        dk += (artan["Set"] - ortak) * set_suresi(artan)
+    return dk
+
+
+def denetle(program, seviye, zayif_bolgeler=()):
+    """program: raporun 'program' bölümü ({'gunler': [...], 'mezosiklus': ...}). Sonuç JSON uyumludur."""
+    gunler = program["gunler"]
+    haftalik, gun_sayisi, seans_en, bilinmeyen = hacim_hesapla(gunler)
+    aralik = hedef_araligi(seviye, len(gunler), zayif_bolgeler)
+    sonuc = {}
+    eksik = [k for k in KASLAR if haftalik[k] < aralik[k][0]]
+    sonuc["hacim_alt"] = (not eksik, ", ".join(f"{k} {yuvarla(haftalik[k], .5):g}/{aralik[k][0]}" for k in eksik))
+    fazla = [k for k in KASLAR if haftalik[k] > aralik[k][1]]
+    sonuc["hacim_ust"] = (not fazla, ", ".join(f"{k} {yuvarla(haftalik[k], .5):g}" for k in fazla))
+    seyrek = [k for k in KASLAR if gun_sayisi[k] < 2]
+    sonuc["frekans"] = (not seyrek, ", ".join(f"{k} {gun_sayisi[k]} gün" for k in seyrek))
+    yogun = [k for k in KASLAR if seans_en[k] > SEANS_UST]
+    sonuc["seans_hacmi"] = (not yogun, ", ".join(f"{k} {yuvarla(seans_en[k], .5):g}" for k in yogun))
+
+    adlar = {h["Hareket"] for g in gunler for h in g["hareketler"]}
+    uzun_yok = [k for k, liste in UZUN_POZISYON.items() if not adlar & set(liste)]
+    sonuc["uzun_pozisyon"] = (not uzun_yok, ", ".join(uzun_yok))
+
+    sira_hata = []
+    for g in gunler:
+        tek_goruldu = False
+        for h in g["hareketler"]:
+            kayit = KAS_KATKI.get(h["Hareket"])
+            if not kayit or h["Bölge"] == "kardiyo":
+                continue
+            oncelikli = "⭐" in h["Bölge"]
+            if kayit[0] == "tek" and not oncelikli:
+                tek_goruldu = True
+            elif kayit[0] == "cok" and tek_goruldu:
+                sira_hata.append(f"{g['gun']}: {h['Hareket']}")
+    sonuc["siralama"] = (not sira_hata, "; ".join(sira_hata[:3]))
+
+    dinlenme_hata = []
+    for g in gunler:
+        for h in g["hareketler"]:
+            kayit = KAS_KATKI.get(h["Hareket"])
+            sn = _sn(h["Dinlenme"])
+            if not kayit or sn is None:
+                continue
+            if sn < 60 or (kayit[0] == "cok" and sn < 120):
+                dinlenme_hata.append(f"{h['Hareket']} {h['Dinlenme']}")
+    sonuc["dinlenme"] = (not dinlenme_hata, "; ".join(sorted(set(dinlenme_hata))[:3]))
+
+    oncelik_hata = []
+    for b in zayif_bolgeler or []:
+        kaslar = BOLGE_KAS.get(b, [])
+        basta = False
+        for g in gunler:
+            ilk_iki = [h for h in g["hareketler"] if h["Bölge"] != "kardiyo"][:2]
+            if any(set(KAS_KATKI.get(h["Hareket"], ("", {}, None))[1]) & set(kaslar)
+                   and max(KAS_KATKI[h["Hareket"]][1].get(k, 0) for k in kaslar) >= 1 for h in ilk_iki):
+                basta = True
+        if not basta:
+            oncelik_hata.append(f"{b} seans başında değil")
+    sonuc["oncelik"] = (not oncelik_hata, "; ".join(oncelik_hata))
+
+    kaliplar = {KAS_KATKI[a][2] for a in adlar if a in KAS_KATKI and KAS_KATKI[a][2]}
+    eksik_kalip = [KALIPLAR[k] for k in KALIPLAR if k not in kaliplar]
+    sonuc["temel"] = (not eksik_kalip, ", ".join(eksik_kalip))
+
+    sureler = [(g["gun"], seans_suresi(g["hareketler"])) for g in gunler]
+    uzun = [f"{ad} {yuvarla(dk):g} dk" for ad, dk in sureler if dk > SURE_UST]
+    sonuc["sure"] = (not uzun, "; ".join(uzun))
+
+    mezo = program.get("mezosiklus") or []
+    sonuc["deload"] = (any(h.get("deload") for h in mezo), "" if mezo else "mezosiklus yok")
+
+    if seviye == 1:
+        hatalar = []
+        if len(gunler) > 3:
+            hatalar.append(f"{len(gunler)} gün")
+        if any(gun_sayisi[k] == 0 for k in ANA_KASLAR):
+            hatalar.append("eksik kas")
+        if any(not g["gun"].startswith("Tüm vücut") for g in gunler):
+            hatalar.append("tüm vücut değil")
+        if any(h["Tekrar"] == "tükenişe kadar" for g in gunler for h in g["hareketler"]):
+            hatalar.append("tükenişe kadar set")
+        sonuc["baslangic"] = (not hatalar, ", ".join(hatalar))
+    else:
+        sonuc["baslangic"] = (True, "")
+
+    olcutler = [{"id": i, "ad": ad, "gecti": bool(sonuc[i][0]), "detay": sonuc[i][1], "kaynak": kaynak}
+                for i, ad, kaynak in OLCUTLER]
+    return {
+        "olcutler": olcutler,
+        "gecen": sum(o["gecti"] for o in olcutler), "toplam": len(olcutler),
+        "tamam": all(o["gecti"] for o in olcutler),
+        "hacim": {k: yuvarla(haftalik[k], .5) for k in KASLAR},
+        "gun": gun_sayisi, "hedef": list(HEDEF_HACIM[seviye]),
+        "sure_dk": [yuvarla(dk) for _, dk in sureler],
+        "bilinmeyen": sorted(set(bilinmeyen)),
+    }

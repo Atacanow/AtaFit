@@ -8,7 +8,7 @@ Eğitim hattı yeni bir modeli yayına aldığında bu dosya otomatik yenilenir.
 """
 import json
 
-from . import asistan, ayarlar, bilim, denetim, kan, program
+from . import asistan, ayarlar, bilim, denetim, kan, program, sss
 from . import model as M
 
 
@@ -66,14 +66,17 @@ def kurallar():
                   "aktivite": bilim.AKTIVITE, "kcal_kg": bilim.KCAL_KG_YAG,
                   "hedef": {h: {**v, "fazla": {str(k): x for k, x in v.get("fazla", {}).items()}} if "fazla" in v else v
                             for h, v in bilim.BESLENME_HEDEF.items()},
-                  "yag_kalori_oran": bilim.YAG_KALORI_ORAN},
+                  "yag_kalori_oran": bilim.YAG_KALORI_ORAN, "bulgular": bilim.BULGULAR},
+        "sss": [{k: g[k] for k in ("id", "konu", "soru", "anahtar", "cevap", "kaynak")}
+                | {"guvenlik": bool(g.get("guvenlik")), "kisisel": g.get("kisisel")} for g in sss.SSS],
     }
 
 
 def yaz():
     dosya = hedef_dosya()
     dosya.parent.mkdir(parents=True, exist_ok=True)
-    dosya.write_text(json.dumps({"model": model_paketi(), "kurallar": kurallar()}, ensure_ascii=False))
+    dosya.write_text(json.dumps({"model": model_paketi(), "kurallar": kurallar()}, ensure_ascii=False,
+                                separators=(",", ":")))
     return dosya
 
 

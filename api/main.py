@@ -9,7 +9,7 @@ from typing import Literal, Optional
 
 from pathlib import Path
 
-from fastapi import FastAPI, File, Header, HTTPException, UploadFile
+from fastapi import FastAPI, File, Header, HTTPException, Query, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
@@ -138,6 +138,38 @@ def antrenman(kid: int, sure_dk: float, tamamlandi: bool = True):
 def bilim_kaynaklar():
     from atafit.bilim import kaynak_listesi
     return kaynak_listesi()
+
+
+@app.get("/soru", tags=["asistan"])
+def soru_sor(q: str = Query(..., min_length=2, max_length=300)):
+    """Soru sor: kaynaklı hazır cevaplar arasında arama (teşhis ve doz vermez)."""
+    from atafit.sss import cevapla
+    return cevapla(q)
+
+
+class SetKaydi(BaseModel):
+    kg: float = Field(..., ge=0, le=1000)
+    tekrar: int = Field(..., ge=0, le=100)
+
+
+class SeansKaydi(BaseModel):
+    rir: int = Field(2, ge=0, le=5, description="O haftanın tükenişe kalan tekrar hedefi")
+    setler: list[SetKaydi]
+
+
+class OneriIstek(BaseModel):
+    hareket: str
+    tekrar: str = Field(..., description="Programdaki tekrar aralığı, ör. '4-6'")
+    gecmis: list[SeansKaydi] = Field([], description="Bu hareketin deload dışı seansları, en yeniden eskiye")
+    deload: bool = False
+    rir: int = Field(2, ge=0, le=5, description="Bu haftanın tükenişe kalan tekrar hedefi")
+
+
+@app.post("/takip/oneri", tags=["takip"])
+def takip_oneri(istek: OneriIstek):
+    """İdman takibi: bir sonraki seansın ağırlık önerisi (çift ilerleme)."""
+    from atafit.takip import ilerleme_oner
+    return ilerleme_oner(istek.hareket, istek.tekrar, [s.model_dump() for s in istek.gecmis], istek.deload, istek.rir)
 
 
 @app.get("/kan/testler", tags=["kan"])

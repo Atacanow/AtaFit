@@ -8,6 +8,8 @@ Tıbbi teşhis koymaz; ilaç ya da takviye dozu önermez.
 """
 import math
 
+from . import denetim
+
 # ------------------------------------------------------------------ kaynaklar
 # ozet: makalenin bulgusunun kendi cümlelerimizle Türkçe özeti
 KAYNAKLAR = {
@@ -147,12 +149,178 @@ KAYNAKLAR = {
         url="https://www.ais.gov.au/__data/assets/pdf_file/0014/1000490/Sport-supplement-fact-sheets-Iron-v4.pdf",
         ozet="Sporcularda ferritin 35 µg/L'nin altı, hemoglobin normal olsa bile anemisiz demir eksikliği olarak "
              "değerlendiriliyor; tanı ve tedavi hekim tarafından yapılmalı."),
+    "remmert2025": dict(
+        yazar="Remmert, Pelland, Robinson, Hinson, Zourdos", yil=2025, dergi="SportRxiv (ön baskı)",
+        baslik="Seans başına hacmin hipertrofi ve kuvvete etkisi (meta-regresyon)",
+        url="https://sportrxiv.org/index.php/server/preprint/view/537",
+        ozet="Seans başına set arttıkça kazanım artıyor ama getiri azalıyor; hipertrofide fayda yaklaşık 11 fraksiyonel "
+             "setten sonra belirgin biçimde düzleşiyor, kuvvette ise çok daha erken."),
+    "maeo2021": dict(
+        yazar="Maeo, Huang, Wu ve ark.", yil=2021, dergi="Medicine & Science in Sports & Exercise",
+        baslik="Uzun ve kısa kas boyunda antrenman: arka bacak hipertrofisi",
+        url="https://doi.org/10.1249/MSS.0000000000002523",
+        ozet="Aynı kişilerin bir bacağı oturarak, diğeri yüzüstü leg curl yaptı; oturarak çalışan bacakta arka bacak "
+             "hacmi daha çok arttı (%14'e karşı %9)."),
+    "maeo2023": dict(
+        yazar="Maeo ve ark.", yil=2023, dergi="European Journal of Sport Science",
+        baslik="Kol başın üstündeyken triceps eğitimi daha fazla hipertrofi sağlıyor",
+        url="https://doi.org/10.1080/17461391.2022.2100279",
+        ozet="Overhead extension yapan kolda triceps, pushdown yapan kola göre belirgin biçimde daha çok büyüdü; "
+             "üstelik daha hafif yükle."),
+    "kinoshita2023": dict(
+        yazar="Kinoshita, Maeo, Kobayashi ve ark.", yil=2023, dergi="Frontiers in Physiology",
+        baslik="Ayakta calf raise, oturarak calf raise'e göre daha fazla baldır hipertrofisi sağlıyor",
+        url="https://doi.org/10.3389/fphys.2023.1272106",
+        ozet="Diz düzken gastrocnemius uzun boyda çalıştığı için ayakta yapılan calf raise baldırı daha çok büyüttü."),
+    "simao2012": dict(
+        yazar="Simão, de Salles, Figueiredo, Dias, Willardson", yil=2012, dergi="Sports Medicine",
+        baslik="Direnç antrenmanında hareket sırası (derleme)",
+        url="https://doi.org/10.2165/11597240-000000000-00000",
+        ozet="Seansın başında yapılan hareket, tek ya da çok eklemli olsun, daha fazla tekrar ve daha iyi kazanım "
+             "sağlıyor; öncelik verilen kas seansın başında çalıştırılmalı."),
+    "nunes2021": dict(
+        yazar="Nunes ve ark.", yil=2021, dergi="European Journal of Sport Science",
+        baslik="Hareket sırasının kuvvet ve hipertrofiye etkisi (meta-analiz)",
+        url="https://doi.org/10.1080/17461391.2020.1733672",
+        ozet="Hareket sırası hipertrofiyi anlamlı etkilemedi; kuvvet ise seansın başında yapılan harekette daha çok arttı."),
+    "schoenfeld2016_dinlenme": dict(
+        yazar="Schoenfeld, Pope, Benik ve ark.", yil=2016, dergi="Journal of Strength and Conditioning Research",
+        baslik="Uzun set arası dinlenme antrenmanlı erkeklerde kuvveti ve hipertrofiyi artırıyor",
+        url="https://doi.org/10.1519/JSC.0000000000001272",
+        ozet="Antrenmanlı genç erkeklerde setler arasında 3 dk dinlenen grup, 1 dk dinlenen gruba göre daha fazla "
+             "kuvvet ve kas kazandı."),
+    "schoenfeld2021_yuk": dict(
+        yazar="Schoenfeld, Grgic, Van Every, Plotkin", yil=2021, dergi="Sports",
+        baslik="Kuvvet, hipertrofi ve dayanıklılık için yük önerileri: tekrar sürekliliğinin yeniden incelenmesi",
+        url="https://doi.org/10.3390/sports9020032",
+        ozet="Kas büyümesi geniş bir yük aralığında benzer elde edilebiliyor; maksimal kuvvet için ağır, kas "
+             "dayanıklılığı için hafif yük daha etkili."),
+    "plotkin2022": dict(
+        yazar="Plotkin, Coleman, Van Every ve ark.", yil=2022, dergi="PeerJ",
+        baslik="Yük artırmadan aşamalı yüklenme: yük ya da tekrar ilerlemesi",
+        url="https://doi.org/10.7717/peerj.14142",
+        ozet="Antrenmanlı katılımcılarda her hafta ağırlık artıran grup ile aynı ağırlıkta tekrar artıran grup benzer "
+             "kas büyümesi elde etti; çift ilerleme (önce tekrar, sonra ağırlık) bu yüzden işe yarıyor."),
+    "schoenfeld2015_tempo": dict(
+        yazar="Schoenfeld, Ogborn, Krieger", yil=2015, dergi="Sports Medicine",
+        baslik="Tekrar süresinin hipertrofiye etkisi (meta-analiz)",
+        url="https://doi.org/10.1007/s40279-015-0304-0",
+        ozet="Bir tekrarın 0,5 ile 8 saniye arasında sürmesi benzer hipertrofi sağlıyor; çok yavaş tekrarlar avantaj getirmiyor."),
+    "wolf2023": dict(
+        yazar="Wolf, Androulakis-Korakakis, Fisher, Schoenfeld ve ark.", yil=2023,
+        dergi="International Journal of Strength and Conditioning",
+        baslik="Kısmi ve tam hareket açıklığı (meta-analiz)",
+        url="https://doaj.org/article/99e86b317bec40f5abc2f0008358737e",
+        ozet="Tam hareket açıklığının küçük bir üstünlüğü var; kısmi tekrar ise ancak kasın uzun boyda olduğu bölümde "
+             "yapılırsa tam açıklığa yakın sonuç veriyor."),
+    "zhang2025": dict(
+        yazar="Zhang, Weakley, Li, Li, García-Ramos", yil=2025, dergi="Sports Medicine",
+        baslik="Süperset ve geleneksel set: akut ve kronik etkiler (meta-analiz)",
+        url="https://doi.org/10.1007/s40279-025-02176-8",
+        ozet="Süpersetler toplam tekrarı ve yük hacmini düşürmeden seansı kısaltıyor; uzun vadede kuvvet ve "
+             "hipertrofide geleneksel setlerle benzer sonuç veriyor. Aynı kası çalıştıran hareketleri eşlemek hacmi düşürüyor."),
+    "pettersson2008": dict(
+        yazar="Pettersson, Hindorf, Persson ve ark.", yil=2008, dergi="British Journal of Clinical Pharmacology",
+        baslik="Kas egzersizi karaciğer testlerini belirgin biçimde yükseltebilir",
+        url="https://doi.org/10.1111/j.1365-2125.2007.03001.x",
+        ozet="Ağırlık çalışmaya alışkın olmayan sağlıklı erkeklerde 1 saatlik ağırlık antrenmanı AST, ALT ve CK'yı "
+             "yükseltti; değerler en az 7 gün yüksek kaldı."),
+    "kreider2017": dict(
+        yazar="Kreider, Kalman, Antonio ve ark.", yil=2017, dergi="Journal of the International Society of Sports Nutrition",
+        baslik="ISSN pozisyon bildirgesi: kreatin takviyesinin güvenliği ve etkinliği",
+        url="https://doi.org/10.1186/s12970-017-0173-z",
+        ozet="Kasta depolanan kreatinin bir kısmı her gün kreatinine dönüşüyor; kreatin kullananlarda serum kreatinin "
+             "yükselebilir ve bu tek başına böbrek hasarı anlamına gelmez."),
+    "iom2011": dict(
+        yazar="Ross, Manson, Abrams ve ark. (Institute of Medicine)", yil=2011,
+        dergi="Journal of Clinical Endocrinology & Metabolism",
+        baslik="Kalsiyum ve D vitamini için diyet referans değerleri: IOM 2011 raporu",
+        url="https://doi.org/10.1210/jc.2010-2704",
+        ozet="Kemik sağlığı için en az 20 ng/mL (50 nmol/L) serum 25(OH)D düzeyi nüfusun en az %97,5'inin ihtiyacını karşılıyor."),
+    "endo2024": dict(
+        yazar="Demay, Pittas, Bikle ve ark. (Endocrine Society)", yil=2024,
+        dergi="Journal of Clinical Endocrinology & Metabolism",
+        baslik="Hastalıkları önlemek için D vitamini: Endokrin Derneği klinik kılavuzu",
+        url="https://doi.org/10.1210/clinem/dgae290",
+        ozet="Sağlıklı genel yetişkin nüfusta rutin 25(OH)D ölçümü önerilmiyor; yetersizlik için kanıta dayalı bir "
+             "hedef düzey tanımlanmamış."),
+    "ada2025": dict(
+        yazar="American Diabetes Association", yil=2025, dergi="Diabetes Care",
+        baslik="Diyabetin tanı ve sınıflaması: Standards of Care 2025",
+        url="https://doi.org/10.2337/dc25-S002",
+        ozet="Prediyabet: HbA1c %5,7-6,4 ya da açlık glukozu 100-125 mg/dL. Diyabet: HbA1c %6,5 ya da açlık glukozu "
+             "126 mg/dL ve üstü, tanı için tekrar test gerekir."),
+    "leproult2011": dict(
+        yazar="Leproult, Van Cauter", yil=2011, dergi="JAMA",
+        baslik="Bir haftalık uyku kısıtlamasının genç erkeklerde testosterona etkisi",
+        url="https://doi.org/10.1001/jama.2011.710",
+        ozet="Bir hafta gecede 5 saat uyuyan sağlıklı genç erkeklerde gündüz testosteron düzeyi %10-15 düştü."),
+    "efsa2010_su": dict(
+        yazar="EFSA Beslenme Paneli", yil=2010, dergi="EFSA Journal",
+        baslik="Su için diyet referans değerleri",
+        url="https://doi.org/10.2903/j.efsa.2010.1459",
+        ozet="Orta sıcaklık ve orta fiziksel aktivitede yetişkin erkek için günde 2,5 L, kadın için 2,0 L toplam su "
+             "(yiyeceklerden gelen dahil) yeterli kabul ediliyor."),
+    "schoenfeld_aragon2018": dict(
+        yazar="Schoenfeld, Aragon", yil=2018, dergi="Journal of the International Society of Sports Nutrition",
+        baslik="Vücut tek öğünde ne kadar protein kullanabilir?",
+        url="https://doi.org/10.1186/s12970-018-0215-1",
+        ozet="Kas yapımını en üst düzeye çıkarmak için proteini en az 4 öğüne, öğün başına yaklaşık 0,4 g/kg olarak "
+             "dağıtmak öneriliyor; bu günlük en az 1,6 g/kg eder."),
+    "helms2023": dict(
+        yazar="Helms, Spence, Sousa ve ark.", yil=2023, dergi="Sports Medicine - Open",
+        baslik="Küçük ve büyük kalori fazlasının kuvvet, kas ve deri kıvrımına etkisi",
+        url="https://doi.org/10.1186/s40798-023-00651-y",
+        ozet="Antrenmanlı kişilerde %5-15 kalori fazlası aralığında daha hızlı kilo alımı kas ya da kuvvetten çok yağ "
+             "birikimini hızlandırdı."),
 }
 
+# ------------------------------------------------------------------ makalelerin sayıları (grafikler)
+# Her değer makalenin özetinde ya da yazarın kendi yayınında geçen sayıdır; tahmin ya da ara değer yoktur.
+# tur: cubuk = tek seri çubuk, cift = iki koşul yan yana, esik = sayı doğrusu, sayi = tek büyük sayı, zaman = zaman çizelgesi
+BULGULAR = [
+    dict(id="hacim", baslik="Haftalık set arttıkça kas daha çok büyüyor", tur="cubuk", birim="%",
+         eksen="Ortalama kas büyümesi", kaynak=["schoenfeld2017_hacim"],
+         veri=[["Haftada 5 setten az", 5.4], ["5-9 set", 6.6], ["10 set ve üstü", 9.8]],
+         sonuc="Haftada 10 ve üzeri set, 5'ten az sete göre yaklaşık 1,8 kat büyüme getirdi (15 çalışmanın meta-analizi).",
+         programda="Program her kasa seviyene göre haftada 6-20 set, öncelikli bölgene 24'e kadar set verir."),
+    dict(id="frekans", baslik="Bir kası haftada 2 gün çalışmak 1 günden iyi", tur="cubuk", birim="",
+         eksen="Büyüme etki büyüklüğü", kaynak=["schoenfeld2016_frekans"],
+         veri=[["Haftada 1 gün", 0.30], ["Haftada 2 gün ve üstü", 0.49]],
+         sonuc="Hacim eşitken haftada en az 2 gün çalışılan kas daha çok büyüdü (10 çalışmanın meta-analizi).",
+         programda="Programda her kas haftada en az 2 gün çalışır; denetim bunu her programda kontrol eder."),
+    dict(id="uzun", baslik="Kas uzunken yüklenen hareket daha çok büyütüyor", tur="cift", birim="%",
+         eksen="12 haftada kas hacmi artışı (MR)", seriler=["Uzun pozisyon", "Kısa pozisyon"],
+         kaynak=["maeo2023", "maeo2021", "kinoshita2023"],
+         veri=[["Arka kol: overhead ext. / pushdown", 19.9, 13.9],
+               ["Arka bacak: oturarak / yatarak leg curl", 14, 9],
+               ["Baldır: ayakta / oturarak calf raise", 5.6, 2.1]],
+         sonuc="Üç ayrı çalışmada da aynı kişinin bir kolu ya da bacağı uzun, diğeri kısa pozisyonda çalıştı; "
+               "uzun pozisyon her seferinde kazandı.",
+         programda="Programında overhead triceps extension, oturarak leg curl ve ayakta calf raise bu yüzden var."),
+    dict(id="dinlenme", baslik="Setler arası 60 saniyeden uzun dinlenmek biraz daha iyi", tur="cubuk", birim="",
+         eksen="Büyüme etki büyüklüğü", kaynak=["singer2024"],
+         veri=[["60 sn ve altı", 0.48], ["60 sn'den uzun", 0.56]],
+         sonuc="Fark küçük ama uzun dinlenme lehine; 90 saniyenin üstünde ek fark görülmedi (9 çalışmanın Bayes meta-analizi).",
+         programda="Programda çok eklemli hareketlerde 2-3 dk, izole hareketlerde 60-90 sn dinlenme var."),
+    dict(id="protein", baslik="Proteinin faydası günde 1,6 g/kg civarında doyuyor", tur="esik", birim="g/kg",
+         eksen="Günlük protein (vücut ağırlığının kg'ı başına)", kaynak=["morton2018"], aralik=[0, 2.4],
+         veri=[["Genel öneri", 0.8], ["Ek kazancın bittiği nokta", 1.62]],
+         sonuc="49 çalışma ve 1863 kişide günde 1,62 g/kg'ın üstündeki protein yağsız kütleye ek katkı yapmadı.",
+         programda="Kas kazanımı hedefinde protein hedefin 1,6-2,2 g/kg olarak hesaplanır."),
+    dict(id="uyku", baslik="Bir hafta kısa uyku testosteronu düşürüyor", tur="sayi", birim="",
+         eksen="", kaynak=["leproult2011"], veri=[["Gündüz testosteron düşüşü", "%10-15"]],
+         sonuc="10 genç ve sağlıklı erkek 8 gece yalnızca 5 saat yatakta kaldı; gündüz testosteron düzeyleri %10-15 düştü.",
+         programda="Testosteronun düşük çıkarsa rapor önce uyku ve kaloriyi düzeltip sabah tekrar ölçtürmeni söyler."),
+    dict(id="tahlil", baslik="Ağır antrenman karaciğer ve kas değerlerini en az 7 gün yükseltebiliyor", tur="zaman",
+         birim="gün", eksen="", kaynak=["pettersson2008"],
+         veri=[[0, "1 saatlik ağırlık antrenmanı"], [7, "AST, ALT ve CK hâlâ yüksek"], [11, "Kontrol ölçümü (10-12. gün)"]],
+         sonuc="Ağırlık çalışmaya alışkın olmayan 15 sağlıklı erkekte AST, ALT, CK ve miyoglobin en az 7 gün yüksek kaldı.",
+         programda="Rapor tahlilden önceki hafta ağır antrenman yapmamanı söyler; yüksek çıkan bu değerlerde tekrar ölçüm önerir."),
+]
+
 # ------------------------------------------------------------------ eşikler
-HACIM_ESIK = {"alt": 10, "ust": 20}            # kas başına haftalık doğrudan set
 HACIM_KAYNAK = ["schoenfeld2017_hacim", "baz2022_hacim", "pelland2026"]
-HACIM_BOLGELER = ["göğüs", "sırt", "omuz", "kol", "bacak", "kalça", "baldır", "karın"]
 
 # Haftalık antrenman günü -> fiziksel aktivite katsayısı (TDEE = REE x katsayı, yaklaşık)
 AKTIVITE = {2: 1.4, 3: 1.45, 4: 1.55, 5: 1.6, 6: 1.7}
@@ -162,7 +330,7 @@ BESLENME_HEDEF = {
     "yag_yakma":    dict(tur="acik", haftalik=(0.5, 1.0), protein=(2.3, 3.1), protein_taban="yagsiz",
                          kaynak=["helms2014", "issn2017_protein"]),
     "kas_kazanimi": dict(tur="fazla", fazla={1: (10, 20), 2: (10, 20), 3: (5, 10)}, haftalik=(0.25, 0.5),
-                         protein=(1.6, 2.2), protein_taban="kilo", kaynak=["iraki2019", "morton2018"]),
+                         protein=(1.6, 2.2), protein_taban="kilo", kaynak=["iraki2019", "helms2023", "morton2018"]),
     "kuvvet":       dict(tur="idame", protein=(1.6, 2.2), protein_taban="kilo", kaynak=["morton2018", "issn2017_protein"]),
     "genel_saglik": dict(tur="idame", protein=(1.4, 2.0), protein_taban="kilo", kaynak=["issn2017_protein"]),
 }
@@ -183,30 +351,20 @@ def _erkek(c):
 
 
 # ------------------------------------------------------------------ hacim
-def haftalik_hacim(gunler):
-    """gunler: [{"gun", "hareketler": [{"Bölge", "Set"}...]}] -> bölge başına haftalık doğrudan set ve sıklık."""
-    setler = {b: 0 for b in HACIM_BOLGELER}
-    siklik = {b: 0 for b in HACIM_BOLGELER}
-    for g in gunler:
-        o_gun = set()
-        for h in g["hareketler"]:
-            bolge = h["Bölge"].replace(" ⭐", "")
-            if bolge in setler:
-                setler[bolge] += h["Set"]
-                o_gun.add(bolge)
-        for b in o_gun:
-            siklik[b] += 1
+def haftalik_hacim(gunler, seviye, zayif_bolgeler=()):
+    """Kas başına haftalık fraksiyonel set (Pelland 2026), çalıştığı gün sayısı ve kişiye özel hedef aralığı."""
+    haftalik, gun_sayisi, _, _ = denetim.hacim_hesapla(gunler)
+    aralik = denetim.hedef_araligi(seviye, len(gunler), zayif_bolgeler)
     sonuc = []
-    for b in HACIM_BOLGELER:
-        s = setler[b]
-        if s < HACIM_ESIK["alt"]:
-            durum, yorum = "dusuk", (f"Haftada {s} set. Araştırmalarda kas başına 10 setin altı daha az büyümeyle ilişkili; "
-                                     f"büyütmek istiyorsan {HACIM_ESIK['alt'] - s} set ekleyebilirsin.")
-        elif s <= HACIM_ESIK["ust"]:
-            durum, yorum = "uygun", f"Haftada {s} set, araştırmalardaki 10-20 set aralığında."
+    for k in denetim.KASLAR:
+        s, (alt, ust) = denetim.yuvarla(haftalik[k], 0.5), aralik[k]
+        if s < alt:
+            durum, yorum = "dusuk", f"Haftada {s:g} set, hedefin {alt}. Bu kasta {alt - s:g} set eksik."
+        elif s <= ust:
+            durum, yorum = "uygun", f"Haftada {s:g} set, hedef aralığı {alt}-{ust}."
         else:
-            durum, yorum = "yuksek", f"Haftada {s} set. 20 setin üstünde ek faydaya dair kanıt zayıf; toparlanmanı izle."
-        sonuc.append({"bolge": b, "set": s, "siklik": siklik[b], "durum": durum, "yorum": yorum})
+            durum, yorum = "yuksek", f"Haftada {s:g} set, {ust} setin üstü. Toparlanmanı izle."
+        sonuc.append({"kas": k, "set": s, "siklik": gun_sayisi[k], "alt": alt, "ust": ust, "durum": durum, "yorum": yorum})
     return sonuc
 
 
@@ -250,8 +408,8 @@ def beslenme(cinsiyet, yas, kilo, boy_cm, yag_orani, hedef, haftalik_gun, seviye
         "idame": yuvarla(idame, 10), "kalori": [yuvarla(alt, 10), yuvarla(ust, 10)], "degisim": degisim,
         "protein_g": list(pr), "protein_kural": f"{p_alt:g}–{p_ust:g} g, {birim}",
         "yag_g": list(yag_g), "karbonhidrat_g": list(karb),
-        "ogun": f"Günde 3-6 öğün, her öğünde yaklaşık {yuvarla(kilo * 0.4)} g protein (0,4 g/kg)",
-        "kaynak": h["kaynak"] + ["tenhaaf2014", "oneill2023"],
+        "ogun": f"Günde en az 4 öğün, her öğünde yaklaşık {yuvarla(kilo * 0.4)} g protein (0,4 g/kg)",
+        "kaynak": h["kaynak"] + ["schoenfeld_aragon2018", "tenhaaf2014", "oneill2023"],
         "not": ("Enerji ihtiyacı tahminidir; 2-3 hafta tartılıp haftalık ortalamaya göre kaloriyi 100-200 kcal ayarla. "
                 "İdame kalori ten Haaf denklemi ile hesaplandı; genel nüfus denklemi (Mifflin-St Jeor) "
                 f"dinlenik enerjiyi {yuvarla(mifflin, 10)} kcal veriyor."),
@@ -259,9 +417,28 @@ def beslenme(cinsiyet, yas, kilo, boy_cm, yag_orani, hedef, haftalik_gun, seviye
 
 
 # ------------------------------------------------------------------ kaynaklı notlar
-def kanitlar(p, seviye, hacim, yag_kaynagi, kan_sonuclari=None):
+def kanitlar(p, seviye, hacim, yag_kaynagi, kan_sonuclari=None, program=None):
     hedef = p["hedef"]
     k = []
+    gunler = (program or {}).get("gunler", [])
+    adlar = {h["Hareket"] for g in gunler for h in g["hareketler"]}
+    if adlar & {"Oturarak leg curl", "Overhead triceps extension", "Ayakta calf raise"}:
+        k.append({"metin": "Oturarak leg curl, overhead triceps extension ve ayakta calf raise programda bilerek var: "
+                           "kas uzun boydayken yüklenince daha çok büyüyor.",
+                  "kaynak": ["maeo2021", "maeo2023", "kinoshita2023"]})
+    if any(h.get("Süperset") for g in gunler for h in g["hareketler"]):
+        k.append({"metin": "Aynı harfle eşlenen iki hareket süperset: birini bitirip dinlenmeden diğerine geç, "
+                           "sonra dinlen. Hacim düşmeden seans kısalıyor.",
+                  "kaynak": ["zhang2025"]})
+    if (program or {}).get("zayif_bolgeler"):
+        k.append({"metin": "Öncelikli bölgenin hareketi seansın başında: seansın ilk hareketleri en iyi uyarıyı alıyor.",
+                  "kaynak": ["simao2012", "nunes2021"]})
+    k.append({"metin": "Çift ilerleme: tekrar aralığının üstüne iki sette ulaşınca ağırlığı artır. Tekrar artırmak da "
+                       "ağırlık artırmak kadar kas büyütüyor.",
+              "kaynak": ["plotkin2022"]})
+    k.append({"metin": "İnişi kontrol et ve hareketi tam açıklıkta yap, özellikle kasın gerildiği alt bölümü kesme. "
+                       "Tekrarı yapay biçimde yavaşlatmanın ek faydası yok.",
+              "kaynak": ["schoenfeld2015_tempo", "wolf2023"]})
     dinlenme = p.get("dinlenme_sn")
     if dinlenme is not None and dinlenme < 60:
         k.append({"metin": "60 saniyeden kısa dinlenme, kas büyümesinde biraz daha az kazançla ilişkili; "
@@ -277,7 +454,7 @@ def kanitlar(p, seviye, hacim, yag_kaynagi, kan_sonuclari=None):
     k.append({"metin": "Tam tükenişe gitmek, 1-2 tekrar kala bitirmekten daha fazla büyüme sağlamıyor ama daha çok "
                        "yorgunluk biriktiriyor. Tükenişi son sete ya da izole hareketlere sakla.",
               "kaynak": ["refalo2023", "robinson2024"]})
-    tek = [h["bolge"] for h in hacim if h["siklik"] == 1 and h["set"] > 0]
+    tek = [h["kas"] for h in hacim if h["siklik"] == 1 and h["set"] > 0]
     if tek:
         k.append({"metin": f"Haftada tek gün çalışan bölgeler: {', '.join(tek)}. Hacim eşitken frekansın etkisi küçük; "
                            "ama aynı seti iki güne bölmek seans başına yorgunluğu azaltır.",
@@ -293,6 +470,12 @@ def kanitlar(p, seviye, hacim, yag_kaynagi, kan_sonuclari=None):
     k.append({"metin": "Uykusuz geçen tek bir gece bile ertesi gün kas protein sentezini düşürüyor. "
                        "Düzenli 7-9 saat uyku programın parçası.",
               "kaynak": ["lamon2021"]})
+    su = p.get("su")
+    su_alt = 2.0 if _erkek(p.get("cinsiyet", "")) else 1.6
+    if su is not None and su < su_alt:
+        k.append({"metin": f"Günde {su:g} L su içiyorsun. Yiyeceklerden gelenle birlikte önerilen toplam su "
+                           f"{'2,5' if su_alt == 2.0 else '2,0'} L; antrenman günlerinde terle kaybettiğini de ekle.",
+                  "kaynak": ["efsa2010_su"]})
     if yag_kaynagi.startswith("US Navy"):
         k.append({"metin": "Mezura yöntemi pratik ama yaklaşık ±3-4 puan hata payı taşır. Değişimi izlemek için "
                            "her ay aynı koşullarda ölç; mutlak değeri kesin sayma.",

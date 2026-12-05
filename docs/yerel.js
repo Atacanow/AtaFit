@@ -130,6 +130,103 @@
       return { senin: sn, onerilen: oneri, yorum };
     }
 
+
+    /* ---------- kanıta dayalı katman (atafit/bilim.py ile aynı) ---------- */
+    const B = K.bilim;
+    const yuvarla = (x, adim = 1) => Math.floor(x / adim + 0.5) * adim;
+    const kgYaz = x => yuvarla(x, 0.05).toFixed(2).replace(".", ",");
+    const sayiYaz = String;   // 1.6 -> "1.6", 2.0 -> "2" (Python {:g} ile aynı)
+
+    function haftalikHacim(gunler) {
+      const setler = {}, siklik = {};
+      B.hacim_bolgeler.forEach(b => { setler[b] = 0; siklik[b] = 0; });
+      for (const g of gunler) {
+        const oGun = new Set();
+        for (const h of g.hareketler) {
+          const bolge = h["Bölge"].replace(" ⭐", "");
+          if (bolge in setler) { setler[bolge] += h.Set; oGun.add(bolge); }
+        }
+        oGun.forEach(b => { siklik[b] += 1; });
+      }
+      const { alt, ust } = B.hacim_esik;
+      return B.hacim_bolgeler.map(b => {
+        const s = setler[b];
+        let durum, yorum;
+        if (s < alt) { durum = "dusuk"; yorum = `Haftada ${s} set. Araştırmalarda kas başına 10 setin altı daha az büyümeyle ilişkili; büyütmek istiyorsan ${alt - s} set ekleyebilirsin.`; }
+        else if (s <= ust) { durum = "uygun"; yorum = `Haftada ${s} set, araştırmalardaki 10-20 set aralığında.`; }
+        else { durum = "yuksek"; yorum = `Haftada ${s} set. 20 setin üstünde ek faydaya dair kanıt zayıf; toparlanmanı izle.`; }
+        return { bolge: b, set: s, siklik: siklik[b], durum, yorum };
+      });
+    }
+
+    function beslenme(cinsiyet, yas, kilo, boyCm, yag, hedef, haftalikGun, seviye) {
+      const erkek = erkekMi(cinsiyet) ? 1 : 0;
+      const ree = 11.936 * kilo + 587.728 * (boyCm / 100) - 8.129 * yas + 191.027 * erkek + 29.279;
+      const mifflin = 10 * kilo + 6.25 * boyCm - 5 * yas + (erkek ? 5 : -161);
+      const gun = Math.trunc(Math.min(Math.max(haftalikGun, 2), 6));
+      const katsayi = B.aktivite[gun], idame = ree * katsayi, h = B.hedef[hedef];
+      let alt, ust, degisim;
+      if (h.tur === "acik") {
+        const [a, b] = h.haftalik;
+        alt = idame - kilo * b / 100 * B.kcal_kg / 7; ust = idame - kilo * a / 100 * B.kcal_kg / 7;
+        degisim = `Haftada ${kgYaz(kilo * a / 100)}–${kgYaz(kilo * b / 100)} kg kayıp`;
+      } else if (h.tur === "fazla") {
+        const [fa, fb] = h.fazla[String(seviye)];
+        alt = idame * (1 + fa / 100); ust = idame * (1 + fb / 100);
+        const [a, b] = h.haftalik;
+        degisim = `Haftada ${kgYaz(kilo * a / 100)}–${kgYaz(kilo * b / 100)} kg artış`;
+      } else {
+        alt = idame * 0.95; ust = idame * 1.05;
+        degisim = "Kilonu koru (haftalık ortalaman ±0,2 kg içinde kalsın)";
+      }
+      const taban = h.protein_taban === "yagsiz" ? kilo * (1 - yag / 100) : kilo;
+      const [pAlt, pUst] = h.protein;
+      const pr = [yuvarla(taban * pAlt), yuvarla(taban * pUst)];
+      const orta = (alt + ust) / 2, [yo1, yo2] = B.yag_kalori_oran;
+      const yagG = [yuvarla(orta * yo1 / 100 / 9), yuvarla(orta * yo2 / 100 / 9)];
+      const karb = [yuvarla(Math.max(orta - pr[1] * 4 - yagG[1] * 9, 0) / 4), yuvarla(Math.max(orta - pr[0] * 4 - yagG[0] * 9, 0) / 4)];
+      const birim = h.protein_taban === "yagsiz" ? "yağsız kütlenin kg'ı başına" : "vücut ağırlığının kg'ı başına";
+      return {
+        dinlenik: yuvarla(ree, 10), mifflin: yuvarla(mifflin, 10), aktivite_katsayisi: katsayi,
+        idame: yuvarla(idame, 10), kalori: [yuvarla(alt, 10), yuvarla(ust, 10)], degisim,
+        protein_g: pr, protein_kural: `${sayiYaz(pAlt)}–${sayiYaz(pUst)} g, ${birim}`,
+        yag_g: yagG, karbonhidrat_g: karb,
+        ogun: `Günde 3-6 öğün, her öğünde yaklaşık ${yuvarla(kilo * 0.4)} g protein (0,4 g/kg)`,
+        kaynak: [...h.kaynak, "tenhaaf2014", "oneill2023"],
+        not: "Enerji ihtiyacı tahminidir; 2-3 hafta tartılıp haftalık ortalamaya göre kaloriyi 100-200 kcal ayarla. " +
+             "İdame kalori ten Haaf denklemi ile hesaplandı; genel nüfus denklemi (Mifflin-St Jeor) " +
+             `dinlenik enerjiyi ${yuvarla(mifflin, 10)} kcal veriyor.`,
+      };
+    }
+
+    function kanitlar(p, seviye, hacim, yagKaynagi, kanSonuclari) {
+      const hedef = p.hedef, k = [];
+      if (p.dinlenme_sn != null && p.dinlenme_sn < 60)
+        k.push({ metin: "60 saniyeden kısa dinlenme, kas büyümesinde biraz daha az kazançla ilişkili; 90 saniyenin üstünde ise fark kalmıyor. Ağır hareketlerde 2-3 dk dinlen.", kaynak: ["singer2024"] });
+      if (["kas_kazanimi", "yag_yakma", "genel_saglik"].includes(hedef))
+        k.push({ metin: "Kas büyümesi için ağır ya da hafif yük benzer sonuç verir, yeter ki setler tükenişe yakın bitsin. Bu yüzden programda tekrar aralığı hareketin rolüne göre değişiyor.", kaynak: ["schoenfeld2017_yuk"] });
+      else
+        k.push({ metin: "Maksimal kuvvet ağır yükle (düşük tekrar) daha çok artar; temel hareketlerde 3-5 tekrar bu yüzden.", kaynak: ["schoenfeld2017_yuk", "acsm2009"] });
+      k.push({ metin: "Tam tükenişe gitmek, 1-2 tekrar kala bitirmekten daha fazla büyüme sağlamıyor ama daha çok yorgunluk biriktiriyor. Tükenişi son sete ya da izole hareketlere sakla.", kaynak: ["refalo2023", "robinson2024"] });
+      const tek = hacim.filter(h => h.siklik === 1 && h.set > 0).map(h => h.bolge);
+      if (tek.length)
+        k.push({ metin: `Haftada tek gün çalışan bölgeler: ${tek.join(", ")}. Hacim eşitken frekansın etkisi küçük; ama aynı seti iki güne bölmek seans başına yorgunluğu azaltır.`, kaynak: ["schoenfeld2016_frekans", "pelland2026"] });
+      if (seviye >= 2)
+        k.push({ metin: "Her 4-6 haftada bir, yaklaşık 1 haftalık hafif hafta (deload) yap: set ve tekrar sayısını azalt, antrenman günlerini koru.", kaynak: ["bell2023", "rogerson2024"] });
+      if (hedef === "yag_yakma")
+        k.push({ metin: "Kardiyoda bisiklet, yürüyüş veya eliptik seç ve bacak gününden ayrı yap. Koşu ve uzun kardiyo kuvvet kazanımını daha çok baltalıyor.", kaynak: ["wilson2012", "schumann2022"] });
+      k.push({ metin: "Uykusuz geçen tek bir gece bile ertesi gün kas protein sentezini düşürüyor. Düzenli 7-9 saat uyku programın parçası.", kaynak: ["lamon2021"] });
+      if (yagKaynagi.startsWith("US Navy"))
+        k.push({ metin: "Mezura yöntemi pratik ama yaklaşık ±3-4 puan hata payı taşır. Değişimi izlemek için her ay aynı koşullarda ölç; mutlak değeri kesin sayma.", kaynak: ["potter2022"] });
+      for (const r of kanSonuclari || []) {
+        if (r.Test === "Ferritin") {
+          const deger = parseFloat(String(r["Değer"]).split(" ")[0]);
+          if (deger < 35) k.push({ metin: `Ferritinin ${deger} ng/mL. Sporcularda 35'in altı, hemoglobin normal olsa da demir deposu azalması olarak değerlendiriliyor. Bunu doktorunla konuş.`, kaynak: ["ais_demir"] });
+        }
+      }
+      return k;
+    }
+
     /* ---------- BANA YARDIM ET ---------- */
     function yardimEt(profil) {
       const p = { ...profil }, rapor = { uyari: K.uyari };
@@ -166,10 +263,16 @@
       const notlar = [dinlenme.yorum,
         "Set sayıları çalışma setleridir; her harekete 1-2 hafif ısınma setiyle başla.",
         "Tekrar aralığının üst sınırına iki sette de ulaştığında ağırlığı artır (ör. 4-6'da iki set 6 tekrar olunca)."];
-      if (s.seviye >= 2) notlar.push("Çalışma setlerini tükenişe 0-1 tekrar kala bitir; her 6-8 haftada bir hafif hafta (deload) yap.");
+      if (s.seviye >= 2) notlar.push("Çalışma setlerini tükenişe 0-1 tekrar kala bitir; her 4-6 haftada bir hafif hafta (deload) yap.");
       else notlar.push("Tükenişe gitme, 2 tekrar kala bitir: önce formu oturt.");
       if (kan && rapor.kan.sonuclar.some(r => ["Hemoglobin", "Ferritin"].includes(r.Test) && r.Durum.includes("Düşük")))
         notlar.push("Demir/hemoglobin değerin düşük görünüyor. Doktor kontrolüne kadar yorgunluk hissedersen yoğunluğu azalt.");
+      const hacim = haftalikHacim(program);
+      rapor.bilim = {
+        hacim, hacim_kaynak: B.hacim_kaynak,
+        beslenme: beslenme(p.cinsiyet, p.yas, p.kilo, p.boy_cm, p.yag_orani, p.hedef, p.haftalik_gun, s.seviye),
+        kanitlar: kanitlar(p, s.seviye, hacim, kaynak, rapor.kan.sonuclar),
+      };
       rapor.program = { hedef: ayar.ad, gun_sayisi: program.length, zayif_bolgeler: zayif, gunler: program,
                         kardiyo: ayar.kardiyo, dinlenme, notlar };
       return rapor;
@@ -177,6 +280,8 @@
 
     return {
       yardimEt, kanMetnindenOku, seviyeTahmin,
+      _hacim: haftalikHacim, _beslenme: beslenme,
+      kaynaklar: () => Object.entries(B.kaynaklar).map(([id, v]) => ({ id, ...v })),
       testler: () => Object.entries(K.kan_referans).map(([anahtar, r]) => ({ anahtar, ad: r.ad, birim: r.birim })),
       modelDurumu: () => ({ yayinda: M.bilgi, surum_gecmisi: M.surum_gecmisi }),
     };

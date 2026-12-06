@@ -4,37 +4,78 @@ const $ = (s, k = document) => k.querySelector(s);
 const $$ = (s, k = document) => [...k.querySelectorAll(s)];
 const form = $("#form");
 const BOLGELER = ["göğüs", "sırt", "omuz", "kol", "bacak", "kalça", "karın", "baldır"];
-const SEVIYE_RENK = { "1-Başlangıç": "var(--yesil)", "2-Orta": "var(--sari)", "3-İleri": "var(--kirmizi)" };
-// Her adım bara bir plaka takar: 25, 20, 15, 10, 5 ve 2,5 kg
-const PLAKALAR = [
-  { renk: "var(--kirmizi)", h: 92, w: 18 }, { renk: "var(--mavi)", h: 88, w: 17 }, { renk: "var(--sari)", h: 80, w: 15 },
-  { renk: "var(--yesil)", h: 72, w: 14 }, { renk: "#F7F7F4", h: 56, w: 12, kenar: true }, { renk: "var(--kirmizi)", h: 40, w: 10 },
-];
-const ADIM_SAYISI = 6;
+const SEVIYE_RENK = { "1-Başlangıç": "var(--sv1)", "2-Orta": "var(--sv2)", "3-İleri": "var(--sv3)" };
+const ADIMLAR = ["Seni tanıyalım", "Antrenman düzenin", "Yağ oranın", "Kan tahlilin", "Öncelikli bölgeler", "Hedefin"];
+const ADIM_SAYISI = ADIMLAR.length;
 let adim = 1, sonProfil = null, sonRapor = null;
 
 // Sunucu adresi: config.js'ten gelir. Boşsa sayfa ile aynı sunucu kullanılır (yerel çalışma).
 const API = (window.ATAFIT_API || "").replace(/\/$/, "");
 const api = (yol, ayar) => fetch(API + yol, ayar);
 // Sunucuya ulaşılamazsa (ör. GitHub Pages'te sunucu uyurken) rapor tarayıcıda, aynı modelle üretilir.
-let sunucuVar = false, yerel = null;
+let sunucuVar = false, yerel = null, paketHam = null;
 const yerelHazir = fetch("veri/atafit.json").then(r => r.json())
-  .then(paket => { yerel = AtaFitYerel.motor(paket); return yerel; })
+  .then(paket => { paketHam = paket; yerel = AtaFitYerel.motor(paket); return yerel; })
   .catch(() => null);
 const kacis = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const hareketAz = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const tr = v => String(v).replace(".", ",");
+const buyukHarf = s => s ? s[0].toLocaleUpperCase("tr-TR") + s.slice(1) : s;
 
-/* ------------------------------------------------ sayfa sekmeleri */
-$$(".sekme").forEach(b => b.addEventListener("click", () => {
-  $$(".sekme").forEach(x => x.classList.toggle("aktif", x === b));
-  $$(".sayfa").forEach(s => s.classList.toggle("gizli", s.id !== b.dataset.sayfa));
-  if (b.dataset.sayfa === "model") modelYukle();
-  if (b.dataset.sayfa === "bilim") bilimYukle();
-  if (b.dataset.sayfa === "dogrulama") dogrulamaYukle();
-  if (b.dataset.sayfa === "takip") takipCiz();
-  if (b.dataset.sayfa === "formlar") formSayfaCiz();
-}));
-const sayfaAc = ad => { $(`.sekme[data-sayfa="${ad}"]`).click(); window.scrollTo({ top: 0, behavior: hareketAz ? "auto" : "smooth" }); };
+/* ------------------------------------------------ sayfalar */
+const SAYFALAR = ["asistan", "takip", "formlar", "bilim", "yontem"];
+function sayfaGoster(ad, kaydir = true) {
+  if (!SAYFALAR.includes(ad)) ad = "asistan";
+  $$(".sekme").forEach(x => {
+    const aktif = x.dataset.sayfa === ad;
+    x.classList.toggle("aktif", aktif);
+    if (aktif) x.setAttribute("aria-current", "page"); else x.removeAttribute("aria-current");
+  });
+  $$(".sayfa").forEach(s => s.classList.toggle("gizli", s.id !== ad));
+  if (ad === "yontem") { modelYukle(); dogrulamaYukle(); }
+  if (ad === "bilim") bilimYukle();
+  if (ad === "takip") takipCiz();
+  if (ad === "formlar") formSayfaCiz();
+  const hedef = ad === "asistan" ? location.pathname + location.search : `#${ad}`;
+  if (location.hash !== (ad === "asistan" ? "" : `#${ad}`)) history.replaceState(null, "", hedef);
+  if (kaydir) window.scrollTo({ top: 0, behavior: "auto" });
+}
+const sayfaAc = ad => sayfaGoster(ad);
+$$(".sekme").forEach(b => b.addEventListener("click", () => sayfaGoster(b.dataset.sayfa)));
+document.addEventListener("click", e => {
+  const g = e.target.closest("[data-git]");
+  if (g) { e.preventDefault(); sayfaGoster(g.dataset.git); }
+});
+// Yöntem sayfasındaki içindekiler bağlantıları: sayfa açıkken yalnızca kaydır
+window.addEventListener("hashchange", () => {
+  const ad = location.hash.slice(1);
+  if (SAYFALAR.includes(ad)) sayfaGoster(ad);
+});
+
+/* ------------------------------------------------ tema */
+const temaDugme = $("#tema");
+const koyuMu = () => {
+  const t = document.documentElement.dataset.tema;
+  return t ? t === "koyu" : matchMedia("(prefers-color-scheme: dark)").matches;
+};
+function temaEtiket() { temaDugme.setAttribute("aria-label", koyuMu() ? "Açık temaya geç" : "Koyu temaya geç"); }
+temaDugme.addEventListener("click", () => {
+  const yeni = koyuMu() ? "acik" : "koyu";
+  document.documentElement.dataset.tema = yeni;
+  try { localStorage.setItem("atafit_tema", yeni); } catch {}
+  temaEtiket();
+});
+temaEtiket();
+
+/* ------------------------------------------------ karşılama sayıları */
+// Ana sayfadaki sayılar paketten okunur; HTML'deki değerler yalnızca yüklenene kadar görünür.
+yerelHazir.then(m => {
+  if (!m) return;
+  $("#sayi-kaynak").textContent = m.kaynaklar().length;
+  $("#sayi-hareket").textContent = m.formListe().length;
+  const eda = paketHam && paketHam.model.bilgi && paketHam.model.bilgi.eda;
+  if (eda) $("#sayi-veri").textContent = eda.ornek_sayisi.toLocaleString("tr-TR");
+});
 
 /* ------------------------------------------------ sihirbaz */
 $("#basla").addEventListener("click", () => {
@@ -43,17 +84,10 @@ $("#basla").addEventListener("click", () => {
   adimGoster(1, "ileri");
 });
 
-function plakalariCiz(kac) {
-  const g = $("#plakalar"), mevcut = g.children.length / 2;
-  if (kac < mevcut) { while (g.children.length > kac * 2) g.lastChild.remove(); return; }
-  for (let i = mevcut; i < kac; i++) {
-    let sag = 452, sol = 148;
-    for (let k = 0; k < i; k++) { sag += PLAKALAR[k].w + 3; sol -= PLAKALAR[k].w + 3; }
-    const p = PLAKALAR[i], y = 60 - p.h / 2, kenar = p.kenar ? 'stroke="#AEB4BB" stroke-width="1.5"' : "";
-    g.insertAdjacentHTML("beforeend",
-      `<rect class="plaka" x="${sag}" y="${y}" width="${p.w}" height="${p.h}" rx="3" fill="${p.renk}" ${kenar}/>` +
-      `<rect class="plaka sol-taraf" x="${sol - p.w}" y="${y}" width="${p.w}" height="${p.h}" rx="3" fill="${p.renk}" ${kenar}/>`);
-  }
+function ilerlemeCiz(n) {
+  const oran = Math.min(n, ADIM_SAYISI) / ADIM_SAYISI;
+  $("#ilerleme-dolgu").style.width = `${(oran * 100).toFixed(1)}%`;
+  $(".ilerleme-iz").setAttribute("aria-valuenow", Math.min(n, ADIM_SAYISI));
 }
 
 function adimGoster(n, yon) {
@@ -65,13 +99,14 @@ function adimGoster(n, yon) {
     if (aktif) { void f.offsetWidth; f.classList.add(yon === "geri" ? "giris-geri" : "giris-ileri"); }
   });
   $("#adim-no").textContent = n;
-  plakalariCiz(n - 1);
+  $("#adim-ad").textContent = ADIMLAR[n - 1];
+  ilerlemeCiz(n);
   $("#geri").style.visibility = n === 1 ? "hidden" : "visible";
   $("#atla").classList.toggle("gizli", n !== 4);
   $("#ileri").textContent = n === ADIM_SAYISI ? "Raporumu hazırla" : "Devam";
   $("#form-hata").textContent = "";
   const ilk = $(`.adim[data-adim="${n}"] input:not([type=radio]):not([type=file])`);
-  if (ilk && !matchMedia("(max-width: 520px)").matches) ilk.focus({ preventScroll: true });
+  if (ilk && !matchMedia("(max-width: 760px)").matches) ilk.focus({ preventScroll: true });
   window.scrollTo({ top: 0, behavior: hareketAz ? "auto" : "smooth" });
 }
 
@@ -160,18 +195,9 @@ $("#pdf").addEventListener("change", async e => {
   }
 });
 
-/* ------------------------------------------------ fotoğraflar ve bölgeler */
-$("#foto").addEventListener("change", e => {
-  const kutu = $("#foto-onizleme"); kutu.innerHTML = "";
-  [...e.target.files].slice(0, 3).forEach((f, i) => {
-    const img = document.createElement("img");
-    img.src = URL.createObjectURL(f); img.alt = `Yüklediğin fotoğraf ${i + 1}`;
-    img.style.animationDelay = `${i * 0.08}s`;
-    kutu.append(img);
-  });
-});
+/* ------------------------------------------------ öncelikli bölgeler */
 $("#bolgeler").innerHTML = BOLGELER.map(b =>
-  `<button type="button" class="bolge" aria-pressed="false" data-bolge="${b}">${b[0].toLocaleUpperCase("tr")}${b.slice(1)}</button>`).join("");
+  `<button type="button" class="bolge" aria-pressed="false" data-bolge="${b}">${buyukHarf(b)}</button>`).join("");
 $("#bolgeler").addEventListener("click", e => {
   const b = e.target.closest(".bolge");
   if (b) b.setAttribute("aria-pressed", b.getAttribute("aria-pressed") !== "true");
@@ -218,8 +244,8 @@ async function raporIste() {
       j = m.yardimEt(p);
     }
     sonProfil = p; sonRapor = j;
-    plakalariCiz(ADIM_SAYISI);
-    setTimeout(() => raporCiz(j, p), hareketAz ? 0 : 450);
+    ilerlemeCiz(ADIM_SAYISI);
+    raporCiz(j, p);
   } catch (err) {
     $("#form-hata").textContent = `Rapor hazırlanamadı: ${err.message}`;
   } finally {
@@ -228,22 +254,13 @@ async function raporIste() {
 }
 
 /* ------------------------------------------------ rapor çizimi */
-function kaldirmaBari(olas, secilen) {
-  // Plaka boyu modelin o seviyeye verdiği olasılığı gösterir; içten dışa ileri → orta → başlangıç
-  const sira = ["3-İleri", "2-Orta", "1-Başlangıç"];
-  let sag = 452, sol = 188, plakalar = "";
-  sira.forEach((ad, i) => {
-    const h = Math.max(16, 170 * (olas[ad] ?? 0)), w = 26, y = 100 - h / 2;
-    const kenar = ad === secilen ? 'stroke="#fff" stroke-width="3"' : "";
-    const gecikme = `style="animation-delay:${0.2 + i * 0.15}s"`;
-    plakalar += `<rect class="plaka" x="${sag}" y="${y}" width="${w}" height="${h}" rx="4" fill="${SEVIYE_RENK[ad]}" ${kenar} ${gecikme}/>`;
-    plakalar += `<rect class="plaka sol-taraf" x="${sol - w}" y="${y}" width="${w}" height="${h}" rx="4" fill="${SEVIYE_RENK[ad]}" ${kenar} ${gecikme}/>`;
-    sag += w + 4; sol -= w + 4;
-  });
-  return `<svg class="kaldir" viewBox="0 0 640 200" role="img" aria-label="Seviye olasılıkları"><g class="kaldir-grup">
-    <rect class="bar" x="10" y="95" width="620" height="10" rx="4"/>
-    <rect class="kol" x="196" y="88" width="248" height="24" rx="5"/>
-    ${plakalar}</g></svg>`;
+function olasilikBarlari(olas, secilen) {
+  return `<div class="olasiliklar" role="img" aria-label="Modelin seviye olasılıkları">${Object.entries(olas).map(([ad, v], i) => `
+    <div class="olasilik-satir ${ad === secilen ? "secili" : ""}">
+      <span>${kacis(ad.slice(2))}</span>
+      <span class="olasilik-iz"><i style="width:${(v * 100).toFixed(1)}%;animation-delay:${(0.15 + i * 0.1).toFixed(2)}s"></i></span>
+      <b>%${(v * 100).toFixed(0)}</b>
+    </div>`).join("")}</div>`;
 }
 
 function olcek(cins, yag) {
@@ -267,8 +284,8 @@ function kanBolumu(k) {
       <td class="durum ${tur}">${kacis(s.Durum)}</td><td class="not not-sutun">${kacis(s.Not)} ${atif(s.Kaynak || [])}</td></tr>`;
   }).join("");
   const branslar = Object.entries(k.gidilecek_branslar).map(([b, t]) => `<li><b>${kacis(b)}</b>: ${t.map(kacis).join(", ")}</li>`).join("");
-  return `<table class="kan-tablo"><thead><tr><th>Test</th><th>Sonuç</th><th>Referans</th><th>Durum</th><th class="not-sutun">Not</th></tr></thead>
-    <tbody>${satir}</tbody></table>
+  return `<div class="tablo-kaydir"><table class="kan-tablo"><thead><tr><th>Test</th><th>Sonuç</th><th>Referans</th><th>Durum</th><th class="not-sutun">Not</th></tr></thead>
+    <tbody>${satir}</tbody></table></div>
     ${branslar ? `<h3>Gitmen önerilen bölümler</h3><ul class="branslar">${branslar}</ul>` : `<p class="basari">Bütün değerlerin referans aralığında.</p>`}
     ${k.eksik_testler.length ? `<p class="ipucu">Tahlilinde olmayan, spor yapanlara önerilen testler: ${k.eksik_testler.join(", ")}.</p>` : ""}
     <p class="ipucu">${kacis(k.ipucu)}</p>${bulguAc("tahlil")}`;
@@ -293,19 +310,20 @@ function hacimBolumu(b) {
         <i class="hacim-bant" style="left:${yuzde(h.alt)};width:calc(${yuzde(h.ust)} - ${yuzde(h.alt)})"></i>
         <i class="hacim-dolgu" style="width:${yuzde(h.set)};animation-delay:${(i * 0.05).toFixed(2)}s"></i>
       </span>
-      <span class="hacim-sayi"><b>${h.set}</b> set, ${h.siklik} gün</span>
+      <span class="hacim-sayi"><b>${h.set}</b> set · ${h.siklik} gün</span>
     </div>`).join("");
   const dusuk = b.hacim.filter(h => h.durum === "dusuk");
   return `<h2>Kas başına haftalık set</h2>
-    <p class="kucuk">Doğrudan çalışan set 1, yardımcı olarak çalışan set 0,5 sayılır. Gri bant senin seviyen, gün sayın ve önceliklerine göre hedef aralık.</p>
+    <p class="kucuk">Doğrudan çalışan set 1, yardımcı olarak çalışan set 0,5 sayılır. Kesik çizgili bant; seviyen, gün sayın ve önceliklerine göre hedef aralık.</p>
     <div class="hacim">${satirlar}</div>
     ${dusuk.length ? `<p class="ipucu">Hedefin altında kalanlar: ${dusuk.map(h => `${kacis(h.kas)} (${h.set}/${h.alt})`).join(", ")}. Haftaya bir gün eklersen program bu açığı kapatır.</p>` : ""}
     <p class="kaynaklar-satir">Kaynak: ${atif(b.hacim_kaynak)}</p>${bulguAc("hacim")}`;
 }
 
 function denetimBolumu(d) {
-  return `<div class="denetim-bas"><h2>Program kalite denetimi</h2><b class="denetim-skor ${d.tamam ? "tam" : ""}">${d.gecen}/${d.toplam}</b></div>
-    <p class="kucuk">Programın araştırmalardan çıkarılan ölçütlerle sınandı. Aynı denetim 900 simüle kullanıcıda da çalıştırıldı (Doğrulama sayfası).</p>
+  return `<div class="denetim-bas"><div><h2>Program kalite denetimi</h2>
+      <p class="kucuk">Programın, araştırmalardan çıkarılan ölçütlerle sınandı. Aynı denetim 900 simüle kullanıcıda da çalıştırıldı.</p></div>
+      <b class="denetim-skor ${d.tamam ? "tam" : ""}">${d.gecen}/${d.toplam}</b></div>
     <ul class="denetim">${d.olcutler.map(o => `<li class="${o.gecti ? "gecti" : "kaldi"}">
       <span class="isaret" aria-hidden="true">${o.gecti ? "✓" : "✕"}</span>
       <span><b>${kacis(o.ad)}</b>${o.gecti ? "" : `<small>${kacis(o.detay)}</small>`} ${atif(o.kaynak)}</span></li>`).join("")}</ul>`;
@@ -337,7 +355,8 @@ function beslenmeBolumu(n) {
 function kanitBolumu(liste) {
   // Bir notun kaynağında sayısal bulgu varsa, makalenin sayıları notun altında açılır
   const bulgular = yerel ? yerel.bulgular() : [], kullanilan = new Set(["hacim", "protein", "tahlil"]);
-  return `<h2>Araştırmalar ne diyor</h2>
+  return `<h2>Programın arkasındaki araştırmalar</h2>
+    <p class="kucuk">Programındaki her kararın dayandığı bulgu ve kaynağı.</p>
     <ul class="kanitlar">${liste.map(k => {
       const b = bulgular.find(x => !kullanilan.has(x.id) && x.kaynak.some(id => k.kaynak.includes(id)));
       if (b) kullanilan.add(b.id);
@@ -358,10 +377,10 @@ function raporCiz(r, p) {
   const modelAd = Object.keys(s.olasiliklar).find(k => k.startsWith(String(s.model_seviye)));
   const seviyeNotu = s.model_seviye > s.seviye
     ? `Model ${modelAd.slice(2)} dedi; ${p.spor_yili} yıllık deneyimin için programı bir kademe hafif tutuyoruz.`
-    : `Lojistik regresyon modeli (${s.model_surumu}) vücut ve antrenman bilgilerinden hesapladı.`;
+    : `Lojistik regresyon modeli vücut ve antrenman bilgilerinden hesapladı. Model sürümü: ${s.model_surumu}.`;
   const gunler = r.program.gunler, d = r.program.dinlenme;
   let gecikme = 0;
-  const sira = () => `style="animation-delay:${(gecikme += 0.12).toFixed(2)}s"`;
+  const sira = () => `style="animation-delay:${(gecikme += 0.08).toFixed(2)}s"`;
 
   $("#sihirbaz").classList.add("gizli");
   const kutu = $("#rapor");
@@ -369,46 +388,45 @@ function raporCiz(r, p) {
   kutu.innerHTML = `
     <section class="rapor-bas">
       <div>
-        <p class="ust-yazi">Seviyen</p>
-        <div class="seviye-ad" style="color:${SEVIYE_RENK[seviyeAd]}">${seviyeAd.slice(2)}</div>
-        <p>${seviyeNotu}</p>
-        <div class="olasilik">${Object.entries(s.olasiliklar).map(([k, v]) =>
-          `<span><i style="background:${SEVIYE_RENK[k]}"></i>${k.slice(2)} <b>%${(v * 100).toFixed(0)}</b></span>`).join("")}</div>
+        <p class="ust-baslik">Tahmini antrenman seviyen</p>
+        <div class="seviye-ad">${kacis(seviyeAd.slice(2))}</div>
+        <p>${kacis(seviyeNotu)}</p>
       </div>
-      ${kaldirmaBari(s.olasiliklar, seviyeAd)}
+      ${olasilikBarlari(s.olasiliklar, seviyeAd)}
     </section>
     <div class="rapor-izgara">
-      <section class="blok ${r.kan.sonuclar ? "genis" : ""}" ${sira()}><h2>Kan değerlerin</h2>${kanBolumu(r.kan)}</section>
-      <section class="blok ${r.kan.sonuclar ? "genis yag-blok" : ""}" ${sira()}>
-        <div><h2>Yağ oranın</h2><div class="yag-buyuk">%${r.yag.oran}<small>${kacis(r.yag.kategori)}</small></div></div>
-        <div>${olcek(p.cinsiyet, r.yag.oran)}
-        <p class="ipucu">Kaynak: ${kacis(r.yag.kaynak)}. En kesin sonuç DEXA taramasıyla alınır.</p></div>
-      </section>
       <section class="blok genis" ${sira()}>
-        <h2>Haftalık programın</h2>
-        <p class="kucuk">${kacis(r.program.hedef)}, haftada ${r.program.gun_sayisi} gün.${r.program.zayif_bolgeler.length ? ` Sarı noktalı hareketler öncelikli bölgelerin için: ${r.program.zayif_bolgeler.join(", ")}.` : ""}</p>
+        <div class="blok-bas"><h2>Haftalık programın</h2><span class="etiket">${kacis(r.program.hedef)} · haftada ${r.program.gun_sayisi} gün</span></div>
+        <p class="kucuk">${r.program.zayif_bolgeler.length ? `<span class="oncelik-not">Turuncu çizgili hareketler öncelikli bölgelerin için: ${kacis(r.program.zayif_bolgeler.join(", "))}.</span>` : "Bir güne dokunarak o günün hareketlerini gör."}</p>
         <div class="dinlenme-kutu"><b>${kacis(d.onerilen)}</b><span>${kacis(d.yorum)}</span></div>
-        <div class="gun-sekmeleri" role="tablist">${gunler.map((g, i) =>
-          `<button type="button" class="gun-sekme" role="tab" aria-selected="${i === 0}" data-gun="${i}">${kacis(g.gun)} <small>${g.toplam_set} set, ${g.sure_dk} dk</small></button>`).join("")}</div>
+        <div class="gun-sekmeleri" role="tablist" aria-label="Antrenman günleri">${gunler.map((g, i) =>
+          `<button type="button" class="gun-sekme" role="tab" aria-selected="${i === 0}" data-gun="${i}">${kacis(g.gun)} <small>${g.toplam_set} set · ${g.sure_dk} dk</small></button>`).join("")}</div>
         <div id="gun-icerik"></div>
         ${yazdirmaProgrami(gunler)}
         ${r.program.mezosiklus ? mezoBolumu(r.program.mezosiklus) : ""}
+        <h3>Notlar</h3>
         <ul class="notlar"><li>${kacis(r.program.kardiyo)}</li>${r.program.notlar.slice(1).map(n => `<li>${kacis(n)}</li>`).join("")}</ul>
         <div class="program-butonlar">
           <button type="button" class="ana-buton" id="takibe-al">Bu programla takibe başla</button>
-          <button type="button" class="ikincil-buton yazdir-buton" id="yazdir">Programı yazdır veya PDF kaydet</button>
+          <button type="button" class="ikincil-buton" id="yazdir">PDF olarak kaydet</button>
         </div>
       </section>
+      <section class="blok ${r.kan.sonuclar ? "genis yag-blok" : ""}" ${sira()}>
+        <div><h2>Yağ oranın</h2><div class="yag-buyuk">%${tr(r.yag.oran)}<small>${kacis(r.yag.kategori)}</small></div></div>
+        <div>${olcek(p.cinsiyet, r.yag.oran)}
+        <p class="ipucu">Yöntem: ${kacis(r.yag.kaynak)}. En kesin sonuç DEXA taramasıyla alınır.</p></div>
+      </section>
+      <section class="blok ${r.kan.sonuclar ? "genis" : ""}" ${sira()}><h2>Kan değerlerin</h2>${kanBolumu(r.kan)}</section>
       ${r.bilim ? `
-      ${r.bilim.denetim ? `<section class="blok genis" ${sira()}>${denetimBolumu(r.bilim.denetim)}</section>` : ""}
-      <section class="blok" ${sira()}>${hacimBolumu(r.bilim)}</section>
       <section class="blok" ${sira()}>${beslenmeBolumu(r.bilim.beslenme)}</section>
+      <section class="blok" ${sira()}>${hacimBolumu(r.bilim)}</section>
+      ${r.bilim.denetim ? `<section class="blok genis" ${sira()}>${denetimBolumu(r.bilim.denetim)}</section>` : ""}
       <section class="blok genis" ${sira()}>${kanitBolumu(r.bilim.kanitlar)}</section>` : ""}
       <section class="blok genis katki" ${sira()}>
         <h2>Modeli birlikte geliştirelim</h2>
-        <p>Bench, squat veya deadlift ağırlıklarını girersen seviyeni kuvvetine göre de ölçeriz. İzin verirsen ölçümlerin modelin bir sonraki eğitiminde kullanılır.</p>
+        <p class="ipucu">Bench, squat veya deadlift ağırlıklarını girersen seviyeni kuvvetine göre de ölçeriz. İzin verirsen ölçümlerin modelin bir sonraki eğitiminde kullanılır. Bu bölüm isteğe bağlıdır.</p>
         <div class="izgara">${["bench", "squat", "deadlift"].map(h => `
-          <label>${h[0].toUpperCase() + h.slice(1)} (kg)<input type="number" min="0" step="2.5" data-kald="${h}_kg"></label>
+          <label>${buyukHarf(h)} (kg)<input type="number" min="0" step="2.5" data-kald="${h}_kg"></label>
           <label>Tekrar<input type="number" min="1" max="10" value="1" data-kald="${h}_tekrar"></label>`).join("")}</div>
         <div class="rizalar">
           <label><input type="checkbox" id="riza-egitim"> Ölçümlerimin model eğitiminde kullanılmasına izin veriyorum.</label>
@@ -426,12 +444,12 @@ function raporCiz(r, p) {
   const gunGoster = i => {
     $$(".gun-sekme").forEach(b => b.setAttribute("aria-selected", b.dataset.gun == i));
     const ss = gunler[i].hareketler;
-    $("#gun-icerik").innerHTML = `<table class="hareketler"><tbody>${ss.map((h, k) => `
+    $("#gun-icerik").innerHTML = `<div class="tablo-kaydir"><table class="hareketler"><tbody>${ss.map((h, k) => `
       <tr class="${[h["Bölge"].includes("⭐") ? "oncelik" : "", h["Süperset"] ? "superset" : "",
-                   h["Süperset"] && ss[k + 1] && ss[k + 1]["Süperset"] === h["Süperset"] ? "ss-ilk" : ""].join(" ")}" style="animation-delay:${k * 0.04}s"><td>${kacis(h.Hareket)}${formDugme(h.Hareket)}${h["Süperset"] ? ` <span class="ss-etiket" title="Süperset: iki hareketi dinlenmeden art arda yap">${kacis(h["Süperset"])}</span>` : ""}</td>
+                   h["Süperset"] && ss[k + 1] && ss[k + 1]["Süperset"] === h["Süperset"] ? "ss-ilk" : ""].join(" ")}" style="animation-delay:${k * 0.03}s"><td>${kacis(h.Hareket)}${h["Süperset"] ? ` <span class="ss-etiket" title="Süperset: iki hareketi dinlenmeden art arda yap">${kacis(h["Süperset"])}</span>` : ""}${formDugme(h.Hareket)}</td>
       <td class="not">${kacis(h["Bölge"].replace(" ⭐", ""))}</td>
       <td class="set">${h["Bölge"] === "kardiyo" ? kacis(h.Tekrar) : `${h.Set} × ${kacis(h.Tekrar)}`}</td>
-      <td class="not">${h.Dinlenme === "–" ? "" : `${kacis(h.Dinlenme)} dinlen`}</td></tr>`).join("")}</tbody></table>
+      <td class="not">${h.Dinlenme === "–" ? "" : `${kacis(h.Dinlenme)} dinlen`}</td></tr>`).join("")}</tbody></table></div>
       <p class="ipucu">Toplam ${gunler[i].toplam_set} çalışma seti, ısınmayla yaklaşık ${gunler[i].sure_dk} dakika. ${ss.some(h => h["Süperset"]) ? "Aynı S etiketli iki hareket süperset: arada dinlenme yok, turdan sonra dinlen." : ""}</p>`;
   };
   $(".gun-sekmeleri").addEventListener("click", e => { const b = e.target.closest(".gun-sekme"); if (b) gunGoster(b.dataset.gun); });
@@ -487,83 +505,213 @@ async function kaydet() {
   }
 }
 
-/* ------------------------------------------------ model sayfası */
+/* ------------------------------------------------ yöntem sayfası */
+const SINIF_AD = ["Başlangıç", "Orta", "İleri"];
+const OZELLIK_AD = { yas: "Yaş", kilo: "Kilo (kg)", boy: "Boy (m)", bmi: "Vücut kitle indeksi", yag_orani: "Yağ oranı (%)",
+  dinlenik_nabiz: "Dinlenik nabız", haftalik_gun: "Haftalık antrenman günü", su: "Günlük su (L)", cinsiyet: "Cinsiyet", cinsiyet_Male: "Cinsiyet: erkek" };
+const sayiTr = (v, k = 2) => tr(Number(v).toFixed(k));
+// Isı haritası rengi: vurgu renginin yoğunluğu değerle artar
+const yogunluk = (v, renk = "var(--vurgu)") => `background:color-mix(in srgb, ${renk} ${Math.round(8 + 82 * v)}%, transparent);color:${v > .55 ? "var(--vurgu-yazi)" : "inherit"}`;
+
+function matrisCiz(cm, caption = "", kucuk = false) {
+  const en = Math.max(...cm.flat());
+  return `<table class="matris ${kucuk ? "kucuk-matris" : ""}">${caption ? `<caption>${kacis(caption)}</caption>` : ""}
+    <tr><th></th>${SINIF_AD.map(a => `<th scope="col">${a}</th>`).join("")}</tr>
+    ${cm.map((satir, i) => `<tr><th scope="row">${SINIF_AD[i]}</th>${satir.map((v, k) => {
+      const oran = en ? v / en : 0;
+      return `<td style="${v === 0 ? "background:var(--yuzey-2);color:var(--murekkep-3)" : yogunluk(oran, i === k ? "var(--vurgu)" : "var(--sicak)")}">${v}</td>`;
+    }).join("")}</tr>`).join("")}</table>`;
+}
+
+function yontemBolum(id, no, baslik, aciklama, govde) {
+  return `<section class="yontem-bolum" id="${id}">
+    <header><span class="no">${no}</span><h2>${baslik}</h2>${aciklama ? `<p>${aciklama}</p>` : ""}</header>
+    <div class="yontem-govde">${govde}</div></section>`;
+}
+
+let katsayiSinif = "3-İleri";
+function katsayiCiz(kats) {
+  const satirlar = Object.entries(kats[katsayiSinif]).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]));
+  const en = Math.max(...Object.values(kats).flatMap(o => Object.values(o).map(Math.abs)));
+  return satirlar.map(([ad, v]) => {
+    const w = Math.abs(v) / en * 50;
+    return `<div class="katsayi-satir"><span>${kacis(OZELLIK_AD[ad] || ad)}</span>
+      <span class="katsayi-iz"><i class="${v < 0 ? "eksi" : ""}" style="${v < 0 ? `right:50%` : `left:50%`};width:${w.toFixed(1)}%"></i></span>
+      <b>${v > 0 ? "+" : ""}${sayiTr(v)}</b></div>`;
+  }).join("");
+}
+
 async function modelYukle() {
   const kutu = $("#model-icerik");
+  if (kutu.dataset.dolu) return;
   try {
-    const j = sunucuVar ? await (await api("/model")).json() : (await yerelHazir).modelDurumu();
+    const m = await yerelHazir;
+    let j = sunucuVar ? await (await api("/model")).json().catch(() => null) : null;
+    if (!j || !j.yayinda) j = m.modelDurumu();
     const y = j.yayinda;
-    if (!y) { kutu.innerHTML = `<p>Henüz yayında model yok. Sunucuda <b>python -m atafit.egitim</b> komutunu çalıştır.</p>`; return; }
-    const m = y.metrikler, cm = m.karisiklik_matrisi, ad = ["Başlangıç", "Orta", "İleri"];
-    const enBuyuk = Math.max(...cm.flat());
-    const matris = `<table class="matris"><tr><th></th>${ad.map(a => `<th>${a}</th>`).join("")}</tr>
-      ${cm.map((satir, i) => `<tr><th>${ad[i]}</th>${satir.map((v, k) => {
-        const a = 0.12 + 0.88 * v / enBuyuk;
-        const renk = i === k ? `rgba(46,158,91,${a})` : v ? `rgba(215,38,61,${a})` : "#F2F3F0";
-        return `<td style="background:${renk};color:${a > .55 ? "#fff" : "inherit"}">${v}</td>`;
-      }).join("")}</tr>`).join("")}</table>
-      <p class="ipucu">Satır gerçek seviye, sütun modelin tahmini. Köşegen doğru tahminler.</p>`;
-    kutu.innerHTML = `
-      <div class="kart"><h2>Yayındaki model: ${y.surum}</h2>
-        <p class="ipucu">${y.tur === "canli" ? "Kullanıcı verisiyle eğitildi" : "Kaggle Gym Members veri setiyle eğitildi"}, ${y.eda.ornek_sayisi} kişi, ${new Date(y.tarih).toLocaleString("tr-TR")}.</p>
-        <div class="metrikler">
-          <div class="metrik"><b>${m.macro_f1.toFixed(2)}</b><span>Macro F1 (baseline ${m.baseline_macro_f1.toFixed(2)})</span></div>
-          <div class="metrik"><b>%${(m.accuracy * 100).toFixed(0)}</b><span>Doğruluk</span></div>
-          <div class="metrik"><b>${m.roc_auc_ovr.toFixed(2)}</b><span>ROC-AUC</span></div>
-          <div class="metrik"><b>${m.cv5_macro_f1_ort.toFixed(2)}</b><span>5 katlı CV (± ${m.cv5_macro_f1_std.toFixed(3)})</span></div>
-        </div></div>
-      <div class="kart" style="animation-delay:.1s"><h2>Karışıklık matrisi</h2>${matris}</div>
-      <div class="kart" style="animation-delay:.2s"><h2>Yorum</h2><ul class="notlar">${y.yorum.map(t => `<li>${kacis(t)}</li>`).join("")}</ul></div>
-      <div class="kart" style="animation-delay:.3s"><h2>Sürüm geçmişi</h2><table class="surumler"><tr><th>Sürüm</th><th>Veri</th><th>Macro F1</th><th></th></tr>
-        ${j.surum_gecmisi.slice().reverse().map(s => `<tr><td>${s.surum}</td><td>${s.tur === "canli" ? "Kullanıcı" : "Kaggle"}</td>
-          <td>${s.macro_f1.toFixed(3)}</td><td>${s.surum === y.surum ? '<span class="etiket">Yayında</span>' : ""}</td></tr>`).join("")}</table></div>`;
+    if (!y) { kutu.innerHTML = `<p>Henüz yayında model yok.</p>`; return; }
+    const M = paketHam ? paketHam.model : null;
+    const mt = y.metrikler, eda = y.eda || {}, on = y.on_isleme || {};
+    const sinifRapor = mt.sinif_raporu || {};
+
+    // 1. Veri ve önişleme
+    const akis = on.giris ? `<ol class="akis">
+        <li><b>${on.giris}</b><span>satır okundu</span></li>
+        <li><b>${on.eksik_deger}</b><span>eksik değerli satır</span></li>
+        <li><b>${on.aralik_disi}</b><span>aralık dışı değer</span></li>
+        <li><b>${on.tekrar}</b><span>tekrarlanan satır</span></li>
+        <li><b>${on.cikis}</b><span>satır modele girdi</span></li></ol>` : "";
+    const veri = yontemBolum("y-veri", "1 · Veri seti ve önişleme", "Veri ve önişleme",
+      "Kaggle'daki Gym Members Exercise Dataset: 973 spor salonu üyesi, 15 sütun.",
+      `<div class="kart"><h3 style="margin-top:0">Temizlik adımları</h3>${akis}
+        <p class="ipucu" style="margin-top:14px">Eksik, aralık dışı ve tekrarlanan satırlar kontrol edildi. Sayısal değişkenler standartlaştırıldı (ortalama 0, standart sapma 1), cinsiyet tek sıcak kodlamayla sayıya çevrildi. Veri %80 eğitim, %20 test olarak katmanlı biçimde bölündü.</p></div>
+       <div class="kart"><h3 style="margin-top:0">Modelin kullandığı değişkenler</h3>
+        <p class="ipucu">${y.ozellikler.map(o => kacis(OZELLIK_AD[o] || o)).join(" · ")}</p>
+        <p class="ipucu">Hedef değişken: deneyim seviyesi (1 Başlangıç, 2 Orta, 3 İleri).</p></div>`);
+
+    // 2. EDA
+    const dagilim = eda.sinif_dagilimi || {}, toplam = Object.values(dagilim).reduce((a, b) => a + b, 0);
+    const enCok = Math.max(...Object.values(dagilim));
+    const dagilimHtml = Object.entries(dagilim).map(([ad, n], i) => `<div class="dagilim-satir"><span>${kacis(ad.slice(2))}</span>
+      <span class="dagilim-iz"><i style="width:${(n / enCok * 100).toFixed(1)}%;background:${SEVIYE_RENK[ad]};animation-delay:${i * 0.1}s"></i></span>
+      <b>${n}<small>%${Math.round(n / toplam * 100)}</small></b></div>`).join("");
+    const ozetTablo = M && M.sayisal ? `<div class="tablo-kaydir"><table class="ozellik-tablo"><thead><tr><th>Değişken</th><th>Ortalama</th><th>Standart sapma</th></tr></thead>
+      <tbody>${M.sayisal.map((o, i) => `<tr><td>${kacis(OZELLIK_AD[o] || o)}</td><td>${sayiTr(M.ortalama[i])}</td><td>${sayiTr(M.olcek[i])}</td></tr>`).join("")}</tbody></table></div>
+      <p class="ipucu">Eğitim bölümündeki değerler; standartlaştırmada bu ortalama ve sapmalar kullanılıyor.</p>` : "";
+    const edaHtml = yontemBolum("y-eda", "2 · EDA", "Keşifsel veri analizi",
+      "Sınıflar dengeli değil: İleri seviye, diğerlerinin yarısı kadar. Bu yüzden eğitimde sınıf ağırlıkları dengelendi.",
+      `<div class="kart"><h3 style="margin-top:0">Seviye dağılımı (${toplam} kişi)</h3><div class="dagilim">${dagilimHtml}</div></div>
+       ${ozetTablo ? `<div class="kart"><h3 style="margin-top:0">Sayısal değişkenlerin özeti</h3>${ozetTablo}</div>` : ""}`);
+
+    // 3. Eğitim
+    const p = mt.en_iyi_parametre || {};
+    const siniflar = Object.keys(y.katsayilar || {});
+    if (!siniflar.includes(katsayiSinif)) katsayiSinif = siniflar[0];
+    const egitim = yontemBolum("y-egitim", "3 · Model eğitimi", "Model eğitimi",
+      "Çok sınıflı lojistik regresyon; standartlaştırma ve kodlama ile aynı boru hattında.",
+      `<div class="kart"><h3 style="margin-top:0">Ayarlar</h3>
+         <table class="veri-tablo"><tbody>
+           <tr><th>Algoritma</th><td>Lojistik regresyon (3 sınıf)</td></tr>
+           <tr><th>Hiperparametre araması</th><td>5 katlı çapraz doğrulama</td></tr>
+           <tr><th>Seçilen düzenlileştirme (C)</th><td>${kacis(p.clf__C ?? "–")}</td></tr>
+           <tr><th>Sınıf ağırlığı</th><td>${p.clf__class_weight === "balanced" ? "Dengeli" : kacis(p.clf__class_weight ?? "Yok")}</td></tr>
+           ${mt.cv_macro_f1 ? `<tr><th>Arama sırasındaki en iyi macro F1</th><td>${sayiTr(mt.cv_macro_f1, 3)}</td></tr>` : ""}
+         </tbody></table></div>
+       ${siniflar.length ? `<div class="kart"><h3 style="margin-top:0">Değişkenlerin etkisi</h3>
+         <p class="ipucu">Standartlaştırılmış katsayılar. Sağa uzanan çubuk o sınıfın olasılığını artırır, sola uzanan azaltır.</p>
+         <div class="katsayi-sekmeler" role="tablist">${siniflar.map(s => `<button type="button" class="filtre" data-katsayi="${kacis(s)}" aria-pressed="${s === katsayiSinif}">${kacis(s.slice(2))}</button>`).join("")}</div>
+         <div class="katsayilar" id="katsayilar">${katsayiCiz(y.katsayilar)}</div></div>` : ""}`);
+
+    // 4. Değerlendirme
+    const sinifSatir = ["1", "2", "3"].filter(k => sinifRapor[k]).map((k, i) => `<tr><td>${SINIF_AD[i]}</td>
+      <td>${sayiTr(sinifRapor[k].precision)}</td><td>${sayiTr(sinifRapor[k].recall)}</td><td>${sayiTr(sinifRapor[k]["f1-score"])}</td><td>${sinifRapor[k].support}</td></tr>`).join("");
+    const degerlendirme = yontemBolum("y-degerlendirme", "4 · Değerlendirme", "Değerlendirme ve yorum",
+      `Test bölümünde (${on.cikis ? Math.round(on.cikis * 0.2) : "%20"} kişi) ölçüldü. Dengesiz sınıflar nedeniyle ana ölçüt macro F1.`,
+      `<div class="metrikler">
+         <div class="metrik"><b>${sayiTr(mt.macro_f1)}</b><span>Macro F1 · her zaman en sık sınıfı söyleyen tahmin ${sayiTr(mt.baseline_macro_f1)}</span></div>
+         <div class="metrik"><b>%${Math.round(mt.accuracy * 100)}</b><span>Doğruluk · dengeli doğruluk %${Math.round((mt.balanced_accuracy || mt.accuracy) * 100)}</span></div>
+         <div class="metrik"><b>${sayiTr(mt.roc_auc_ovr)}</b><span>ROC-AUC (biri diğerlerine karşı)</span></div>
+         <div class="metrik"><b>${sayiTr(mt.cv5_macro_f1_ort)}</b><span>5 katlı çapraz doğrulama, ± ${sayiTr(mt.cv5_macro_f1_std, 3)}</span></div>
+       </div>
+       <div class="kart"><h3 style="margin-top:0">Karışıklık matrisi</h3><div class="tablo-kaydir">${matrisCiz(mt.karisiklik_matrisi)}</div>
+         <p class="ipucu">Satır gerçek seviye, sütun modelin tahmini. Köşegen doğru tahminler; turuncu hücreler hatalar.</p></div>
+       ${sinifSatir ? `<div class="kart"><h3 style="margin-top:0">Sınıf bazında</h3><div class="tablo-kaydir"><table class="sinif-tablo"><thead><tr><th>Sınıf</th><th>Kesinlik</th><th>Duyarlılık</th><th>F1</th><th>Kişi</th></tr></thead><tbody>${sinifSatir}</tbody></table></div></div>` : ""}
+       <div class="kart"><h3 style="margin-top:0">Yorum</h3><ul class="notlar">${y.yorum.map(t => `<li>${kacis(t)}</li>`).join("")}</ul>
+         <p class="ipucu" style="margin-top:14px">Model yaşa, kiloya ve haftalık güne bakıyor ama kaldırdığın ağırlığı bilmiyor. Bu yüzden rapor, kaç yıldır spor yaptığını güvenlik amaçlı üst sınır olarak kullanıyor ve kullanıcılar kaldırış ağırlıklarını girdikçe yeni modeller eğitiliyor.</p></div>
+       <div class="kart"><h3 style="margin-top:0">Sürüm geçmişi</h3><div class="tablo-kaydir"><table class="surumler"><thead><tr><th>Sürüm</th><th>Veri</th><th>Macro F1</th><th>Tarih</th><th></th></tr></thead><tbody>
+         ${j.surum_gecmisi.slice().reverse().map(s => `<tr><td>${kacis(s.surum)}</td><td>${s.tur === "canli" ? "Kullanıcı" : "Kaggle"}</td>
+           <td>${sayiTr(s.macro_f1, 3)}</td><td>${new Date(s.tarih).toLocaleDateString("tr-TR")}</td><td>${s.surum === y.surum ? '<span class="etiket">Yayında</span>' : ""}</td></tr>`).join("")}</tbody></table></div>
+         <p class="ipucu" style="margin-top:12px">Yeni bir model yalnızca yayındakinden kötü değilse yayına alınır.</p></div>`);
+
+    kutu.innerHTML = veri + edaHtml + egitim + degerlendirme;
+    kutu.addEventListener("click", e => {
+      const b = e.target.closest("[data-katsayi]");
+      if (!b) return;
+      katsayiSinif = b.dataset.katsayi;
+      $$("[data-katsayi]", kutu).forEach(x => x.setAttribute("aria-pressed", x === b));
+      $("#katsayilar").innerHTML = katsayiCiz(y.katsayilar);
+    });
+    kutu.dataset.dolu = "1";
   } catch (err) {
     kutu.innerHTML = `<p class="hata">Model bilgisi alınamadı: ${kacis(err.message)}</p>`;
   }
 }
-
+// İçindekiler bağlantıları sayfa değiştirmesin, yalnızca kaydırsın
+$(".sayfa-ici").addEventListener("click", e => {
+  const a = e.target.closest("a"); if (!a) return;
+  e.preventDefault();
+  $(a.getAttribute("href"))?.scrollIntoView({ behavior: hareketAz ? "auto" : "smooth" });
+});
 
 /* ------------------------------------------------ bilim sayfası */
 const BILIM_GRUPLAR = [
-  ["Hacim ve sıklık", "Kas başına haftada kaç set, kaç gün ve bir seansta ne kadar.",
-    ["schoenfeld2017_hacim", "baz2022_hacim", "pelland2026", "remmert2025", "schoenfeld2016_frekans", "acsm2009"]],
-  ["Hareket seçimi ve sıra", "Hangi hareket, hangi sırayla, süperset ile mi.",
-    ["maeo2021", "maeo2023", "kinoshita2023", "wolf2023", "simao2012", "nunes2021", "zhang2025"]],
-  ["Yük, tükeniş, dinlenme ve ilerleme", "Ne kadar ağır, tükenişe ne kadar yakın, setler arası ne kadar, nasıl ilerlenir.",
-    ["schoenfeld2017_yuk", "schoenfeld2021_yuk", "refalo2023", "robinson2024", "schoenfeld2016_dinlenme", "singer2024",
-     "plotkin2022", "schoenfeld2015_tempo"]],
-  ["Beslenme ve su", "Kalori, protein, öğün dağılımı, kilo değişim hızı ve su.",
-    ["morton2018", "issn2017_protein", "schoenfeld_aragon2018", "helms2014", "iraki2019", "helms2023", "tenhaaf2014",
-     "oneill2023", "frankenfield2005", "efsa2010_su"]],
-  ["Toparlanma ve kardiyo", "Deload, uyku ve kardiyonun kas kazanımıyla etkileşimi.",
-    ["bell2023", "rogerson2024", "lamon2021", "leproult2011", "wilson2012", "schumann2022"]],
-  ["Kan değerleri ve ölçüm", "Antrenmanın tahlile etkisi, eşikler ve yağ ölçümünün hata payı.",
-    ["pettersson2008", "kreider2017", "iom2011", "endo2024", "ada2025", "ais_demir", "potter2022"]],
+  ["Hacim ve sıklık", ["schoenfeld2017_hacim", "baz2022_hacim", "pelland2026", "remmert2025", "schoenfeld2016_frekans", "acsm2009"]],
+  ["Hareket seçimi", ["maeo2021", "maeo2023", "kinoshita2023", "wolf2023", "simao2012", "nunes2021", "zhang2025",
+    "fry2003", "noteboom2024", "madsen1984", "kubo2019", "plotkin2023_kalca", "green2007",
+    "schoenfeld_grgic2020", "escamilla2001_diz", "hartmann2013", "edington2018"]],
+  ["Yük ve dinlenme", ["schoenfeld2017_yuk", "schoenfeld2021_yuk", "refalo2023", "robinson2024", "schoenfeld2016_dinlenme", "singer2024",
+    "plotkin2022", "schoenfeld2015_tempo"]],
+  ["Beslenme", ["morton2018", "issn2017_protein", "schoenfeld_aragon2018", "helms2014", "iraki2019", "helms2023", "tenhaaf2014",
+    "oneill2023", "frankenfield2005", "efsa2010_su"]],
+  ["Toparlanma", ["bell2023", "rogerson2024", "lamon2021", "leproult2011", "wilson2012", "schumann2022"]],
+  ["Tahlil ve ölçüm", ["pettersson2008", "kreider2017", "iom2011", "endo2024", "ada2025", "ais_demir", "potter2022"]],
 ];
+const BULGU_KONU = { hacim: "Hacim", frekans: "Sıklık", uzun: "Hareket seçimi", dinlenme: "Dinlenme", protein: "Beslenme", uyku: "Toparlanma", tahlil: "Tahlil" };
+let bilimFiltre = "Tümü", bilimArama = "";
+
 async function bilimYukle() {
   const kutu = $("#bilim-icerik");
   if (kutu.dataset.dolu) return;
   const m = await yerelHazir;
-  if (!m) { kutu.innerHTML = `<p class="hata">Kaynak listesi yüklenemedi.</p>`; return; }
-  const hepsi = Object.fromEntries(m.kaynaklar().map(k => [k.id, k]));
-  $("#bulgular").innerHTML = `<header class="bulgular-bas"><h2>Sayılarla</h2>
-      <p>Mavi, programın uyguladığı seçenek. Değerler makalelerin kendi sayılarıdır; ara değer ya da tahmin yok.</p></header>
-    <div class="bulgu-izgara">${m.bulgular().map(b => bulguKart(b)).join("")}</div>`;
-  kutu.innerHTML = BILIM_GRUPLAR.map(([baslik, alt, ids], gi) => `
-    <section class="bilim-grup" style="animation-delay:${(gi * 0.08).toFixed(2)}s">
-      <header><h2>${baslik}</h2><p>${alt}</p></header>
-      <ol class="kaynak-liste">${ids.map(id => hepsi[id]).filter(Boolean).map(k => `
-        <li id="k-${k.id}">
-          <h3><a href="${kacis(k.url)}" target="_blank" rel="noopener">${kacis(k.baslik)}</a></h3>
-          <p class="kaynak-kunye">${kacis(k.yazar)} (${k.yil}). <i>${kacis(k.dergi)}</i></p>
-          <p>${kacis(k.ozet)}</p>
-        </li>`).join("")}</ol>
-    </section>`).join("");
+  if (!m) { kutu.innerHTML = `<p class="hata">Kaynak listesi yüklenemedi. Sayfayı yenile.</p>`; return; }
+  const hepsi = m.kaynaklar();
+  const grubu = {};
+  BILIM_GRUPLAR.forEach(([ad, ids]) => ids.forEach(id => { grubu[id] ||= ad; }));
+  hepsi.forEach(k => { k._grup = grubu[k.id] || "Diğer"; });
+  const gruplar = ["Tümü", ...BILIM_GRUPLAR.map(g => g[0]), ...(hepsi.some(k => k._grup === "Diğer") ? ["Diğer"] : [])];
+
+  $("#bulgular").innerHTML = `<header class="bolum-bas"><div><h2>Öne çıkan bulgular</h2>
+      <p>Programı en çok şekillendiren ${m.bulgular().length} sonuç, makalelerin kendi sayılarıyla. Yeşil çubuk, programın uyguladığı seçenek.</p></div></header>
+    <div class="bulgu-izgara">${m.bulgular().map((b, i) => bulguKart(b, false, i)).join("")}</div>`;
+
+  kutu.innerHTML = `<header class="bolum-bas"><div><h2>Kaynak kütüphanesi</h2><p>${hepsi.length} hakemli makale ve kılavuz. Başlığa tıklayınca makalenin kendisi açılır.</p></div></header>
+    <div class="kutuphane-arac">
+      <label class="arama"><span class="gizli-etiket">Kaynaklarda ara</span>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
+        <input type="search" id="kaynak-ara" placeholder="Yazar, konu ya da dergi ara" autocomplete="off"></label>
+      <div class="filtreler" role="group" aria-label="Konuya göre süz">${gruplar.map(g => {
+        const n = g === "Tümü" ? hepsi.length : hepsi.filter(k => k._grup === g).length;
+        return `<button type="button" class="filtre" data-filtre="${kacis(g)}" aria-pressed="${g === bilimFiltre}">${kacis(g)}<small>${n}</small></button>`;
+      }).join("")}</div>
+    </div>
+    <ol class="kaynak-liste" id="kaynak-liste"></ol>`;
+
+  const listeCiz = () => {
+    const q = bilimArama.toLocaleLowerCase("tr-TR");
+    const liste = hepsi.filter(k => (bilimFiltre === "Tümü" || k._grup === bilimFiltre)
+      && (!q || `${k.baslik} ${k.yazar} ${k.dergi} ${k.ozet} ${k.yil}`.toLocaleLowerCase("tr-TR").includes(q)))
+      .sort((a, b) => b.yil - a.yil);
+    $("#kaynak-liste").innerHTML = liste.length ? liste.map(k => `
+      <li id="k-${k.id}">
+        <span class="kaynak-yil">${k.yil}</span>
+        <div><span class="kaynak-grup">${kacis(k._grup)}</span>
+        <h3><a href="${kacis(k.url)}" target="_blank" rel="noopener">${kacis(k.baslik)}</a></h3>
+        <p class="kaynak-kunye">${kacis(k.yazar)} · <i>${kacis(k.dergi)}</i></p>
+        <p>${kacis(k.ozet)}</p></div>
+      </li>`).join("") : `<li class="bos-sonuc">“${kacis(bilimArama)}” için kaynak bulunamadı.</li>`;
+  };
+  listeCiz();
+  $("#kaynak-ara").addEventListener("input", e => { bilimArama = e.target.value.trim(); listeCiz(); });
+  $(".filtreler", kutu).addEventListener("click", e => {
+    const b = e.target.closest("[data-filtre]"); if (!b) return;
+    bilimFiltre = b.dataset.filtre;
+    $$("[data-filtre]", kutu).forEach(x => x.setAttribute("aria-pressed", x === b));
+    listeCiz();
+  });
   kutu.dataset.dolu = "1";
 }
 
-
-/* ------------------------------------------------ doğrulama sayfası */
+/* ------------------------------------------------ doğrulama (yöntem sayfasının sonu) */
 function cizgiGrafik(turlar, deger, baslik, G = 720, birim = "%") {
   const Y = Math.round(G * 0.36), sol = 44, alt = 34, ust = 22, sag = 20;
   const x = i => sol + (turlar.length === 1 ? 0 : i * (G - sol - sag) / (turlar.length - 1));
@@ -571,7 +719,7 @@ function cizgiGrafik(turlar, deger, baslik, G = 720, birim = "%") {
   const yol = turlar.map((t, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(deger(t)).toFixed(1)}`).join("");
   const izgara = [0, 25, 50, 75, 100].map(v => `<line x1="${sol}" x2="${G - sag}" y1="${y(v)}" y2="${y(v)}" class="izgara"/>
       <text x="${sol - 8}" y="${y(v) + 4}" text-anchor="end" class="eksen">${v}</text>`).join("");
-  const noktalar = turlar.map((t, i) => `<g class="nokta" tabindex="0"><circle cx="${x(i)}" cy="${y(deger(t))}" r="6"/>
+  const noktalar = turlar.map((t, i) => `<g class="nokta" tabindex="0"><circle cx="${x(i)}" cy="${y(deger(t))}" r="5"/>
       <circle cx="${x(i)}" cy="${y(deger(t))}" r="16" class="vurgu-alan"><title>${kacis(t.tur)}: ${birim}${deger(t).toFixed(1)}\n${kacis(t.aciklama || "")}</title></circle>
       <text x="${x(i)}" y="${y(deger(t)) - 12}" text-anchor="middle" class="deger">${birim}${Math.round(deger(t))}</text>
       <text x="${x(i)}" y="${Y - 10}" text-anchor="middle" class="eksen">${kacis(t.tur)}</text></g>`).join("");
@@ -580,21 +728,11 @@ function cizgiGrafik(turlar, deger, baslik, G = 720, birim = "%") {
 }
 
 function isiTablo(turlar, olcutler) {
-  const renk = v => `rgba(31,95,191,${(0.08 + 0.92 * v).toFixed(2)})`;
   return `<div class="tablo-kaydir"><table class="isi"><thead><tr><th class="sol">Ölçüt</th>${turlar.map(t => `<th>${kacis(t.tur)}</th>`).join("")}</tr></thead>
     <tbody>${olcutler.map(o => `<tr><th>${kacis(o.ad)}</th>${turlar.map(t => {
       const v = t.olcutler[o.id] ?? 0;
-      return `<td style="background:${renk(v)};color:${v > .55 ? "#fff" : "inherit"}" title="${kacis(t.tur)}: %${(v * 100).toFixed(1)}">${Math.round(v * 100)}</td>`;
+      return `<td style="${yogunluk(v)}" title="${kacis(t.tur)}: %${(v * 100).toFixed(1)}">${Math.round(v * 100)}</td>`;
     }).join("")}</tr>`).join("")}</tbody></table></div>`;
-}
-
-function karisiklik(m, ad) {
-  const en = Math.max(...m.flat()), etiket = ["Başlangıç", "Orta", "İleri"];
-  return `<table class="matris kucuk-matris"><caption>${kacis(ad)}</caption><tr><th></th>${etiket.map(e => `<th>${e}</th>`).join("")}</tr>
-    ${m.map((satir, i) => `<tr><th>${etiket[i]}</th>${satir.map((v, k) => {
-      const a = 0.1 + 0.9 * v / en;
-      return `<td style="background:${i === k ? `rgba(46,158,91,${a})` : v ? `rgba(215,38,61,${a})` : "#F2F3F0"};color:${a > .55 ? "#fff" : "inherit"}">${v}</td>`;
-    }).join("")}</tr>`).join("")}</table>`;
 }
 
 const STRATEJI = { atafit: "AtaFit kuralı", sabit: "Ağırlığı hiç değiştirmemek", dogrusal: "Her seans ağırlık eklemek" };
@@ -621,42 +759,42 @@ async function dogrulamaYukle() {
     const pSon = p[p.length - 1], kSon = k[k.length - 1], tSon = t[t.length - 1];
     const qYeni = q ? q.turlar.filter(x => x.yeni !== null) : [];
     const gunler = Object.entries(pSon.gun).map(([g, x]) => `<li><b>%${Math.round(x.tamam * 100)}</b><span>${g} gün seçen ${x.n} kişi</span></li>`).join("");
-    kutu.innerHTML = `
+    const govde = `
       <div class="ozet-sayilar">
         <div><b>%${Math.round(pSon.genel * 100)}</b><span>programın 12 ölçütün tamamını geçti (ilk tur %${Math.round(p[0].genel * 100)})</span></div>
         <div><b>%${tr((kSon.rapor_tam * 100).toFixed(1))}</b><span>tahlil raporu hatasız okundu (ilk tur %${tr((k[0].rapor_tam * 100).toFixed(1))})</span></div>
-        <div><b>${s.simule_canli_model.macro_f1.toFixed(2)}</b><span>canlı veriyle eğitilen modelin macro F1'i (Kaggle modeli ${s.kaggle_model.macro_f1.toFixed(2)})</span></div>
+        <div><b>${tr(s.simule_canli_model.macro_f1.toFixed(2))}</b><span>canlı veriyle eğitilen modelin macro F1'i (Kaggle modeli ${tr(s.kaggle_model.macro_f1.toFixed(2))})</span></div>
         ${qYeni.length ? `<div><b>%${Math.round(qYeni[qYeni.length - 1].yeni * 100)}</b><span>soru motorunun ilk kez gördüğü sorularda doğru cevap (ilk ölçüm %${Math.round(qYeni[0].yeni * 100)})</span></div>` : ""}
       </div>
-      <section class="kart genis-kart"><h2>Program kalitesi, tur tur</h2>
+      <div class="kart"><h3 style="margin-top:0">Program kalitesi, tur tur</h3>
         <p class="ipucu">${v.n} simüle kas kazanımı profili (yaş, cinsiyet, seviye, haftalık gün, öncelikli bölge rastgele). Her tur bir düzeltmeden sonraki ölçüm; noktanın üstüne gelince ne değiştiği görünür.</p>
         ${cizgiGrafik(p, t => t.genel * 100, "Tüm ölçütleri geçen program yüzdesi")}
-        <ol class="tur-listesi">${p.map(t => `<li><b>${kacis(t.tur)}</b> ${kacis(t.aciklama)}</li>`).join("")}</ol></section>
-      <section class="kart genis-kart"><h2>Ölçüt başına geçme oranı (%)</h2>${isiTablo(p, olcutler)}</section>
-      <section class="kart"><h2>Son turda gün sayısına göre</h2><ul class="gun-kirilim">${gunler}</ul>
-        <p class="ipucu">Kalan hatalar haftada 2-3 gün çalışıp bacak ya da sırta öncelik verenlerde: 80 dakikalık seansa hedef set sığmıyor. Rapor bu kişilere bir gün eklemeyi önerir.</p></section>
-      <section class="kart"><h2>Tahlil okuyucu</h2>${cizgiGrafik(k, t => t.rapor_tam * 100, "Hatasız okunan rapor yüzdesi", 400)}
+        <ol class="tur-listesi">${p.map(t => `<li><b>${kacis(t.tur)}</b> ${kacis(t.aciklama)}</li>`).join("")}</ol></div>
+      <div class="kart"><h3 style="margin-top:0">Ölçüt başına geçme oranı (%)</h3>${isiTablo(p, olcutler)}</div>
+      <div class="kart"><h3 style="margin-top:0">Son turda gün sayısına göre</h3><ul class="gun-kirilim">${gunler}</ul>
+        <p class="ipucu" style="margin-top:12px">Kalan hatalar haftada 2-3 gün çalışıp bacak ya da sırta öncelik verenlerde: 80 dakikalık seansa hedef set sığmıyor. Rapor bu kişilere bir gün eklemeyi önerir.</p></div>
+      <div class="kart"><h3 style="margin-top:0">Tahlil okuyucu</h3>${cizgiGrafik(k, t => t.rapor_tam * 100, "Hatasız okunan rapor yüzdesi", 560)}
         <ol class="tur-listesi">${k.map(t => `<li><b>${kacis(t.tur)}</b> ${kacis(t.aciklama)}</li>`).join("")}</ol>
-        <p class="ipucu">Kalan hata: birimi kaybolmuş D vitamini satırlarında değerin nmol/L mi ng/mL mi olduğu anlaşılamıyor.</p></section>
-      ${tSon ? `<section class="kart genis-kart"><h2>İdman takibi: ilerleme kuralı</h2>
+        <p class="ipucu" style="margin-top:12px">Kalan hata: birimi kaybolmuş D vitamini satırlarında değerin nmol/L mi ng/mL mi olduğu anlaşılamıyor.</p></div>
+      ${tSon ? `<div class="kart"><h3 style="margin-top:0">İdman takibi: ilerleme kuralı</h3>
         <p class="ipucu">${v.n} simüle sporcu programından bir hareketi 10 hafta, haftada 2 kez kaydetti. Sporcunun gerçek gücü her hafta seviyesine göre artıyor, günlük formu %3 oynuyor ve tekrar-yük ilişkisi kişiden kişiye %20'ye kadar farklı. Aynı sporcular üç farklı stratejiyle denendi.</p>
         ${stratejiTablo(tSon)}
-        <h3>AtaFit kuralı, tur tur: bütün setleri aralıkta olan seans yüzdesi</h3>
+        <h3>AtaFit kuralı, tur tur</h3>
         ${cizgiGrafik(t, x => x.stratejiler.atafit.aralik * 100, "İlerleme kuralı: bütün setleri tekrar aralığında olan seans yüzdesi")}
-        <ol class="tur-listesi">${t.map(x => `<li><b>${kacis(x.tur)}</b> ${kacis(x.aciklama)} Aralığın altında kalan seans: %${Math.round(x.stratejiler.atafit.alt_alti * 100)}.</li>`).join("")}</ol>
-        <p class="ipucu">Program 2 tekrarlık dar aralıklar kullandığı ve tükenişe kalan tekrar her hafta azaldığı için seansların bir kısmının aralığın üstüne çıkması beklenir; kural bunu bir sonraki seansta ağırlığı artırarak düzeltir.</p></section>` : ""}
-      ${q ? `<section class="kart genis-kart"><h2>Soru motoru: ${q.cevap_sayisi} hazır cevap</h2>
-        <p class="ipucu">Her turda önce o ana kadar hiç denenmemiş yeni bir soru seti yazıldı ve ölçüldü, sonra hataları düzeltildi. Mavi çizgi bu ilk ölçümler: motorun daha önce görmediği sorulardaki başarısı.</p>
+        <ol class="tur-listesi">${t.map(x => `<li><b>${kacis(x.tur)}</b> ${kacis(x.aciklama)} Aralığın altında kalan seans: %${Math.round(x.stratejiler.atafit.alt_alti * 100)}.</li>`).join("")}</ol></div>` : ""}
+      ${q ? `<div class="kart"><h3 style="margin-top:0">Soru motoru: ${q.cevap_sayisi} hazır cevap</h3>
+        <p class="ipucu">Her turda önce o ana kadar hiç denenmemiş yeni bir soru seti yazıldı ve ölçüldü, sonra hataları düzeltildi. Çizgi bu ilk ölçümler: motorun daha önce görmediği sorulardaki başarısı.</p>
         ${cizgiGrafik(qYeni, x => x.yeni * 100, "Soru motoru: ilk kez görülen sorularda doğru cevap yüzdesi")}
-        <ol class="tur-listesi">${q.turlar.map(x => `<li><b>${kacis(x.tur)}</b> ${kacis(x.aciklama)}${x.yeni !== null ? ` Yeni ${x.n_yeni} soruda %${Math.round(x.yeni * 100)}.` : ""}</li>`).join("")}</ol>
-        <p class="ipucu">Şu an ${q.n} deneme sorusunun %${Math.round(q.simdi * 100)}'ü doğru cevaba gidiyor. Bu sorular motorun geliştirilmesinde kullanıldığı için bu oran iyimser; gerçek kullanımda beklenen başarı mavi çizginin son noktasına yakın.</p></section>` : ""}
-      <section class="kart genis-kart"><h2>Seviye tahmini: ${s.n} simüle sporcu</h2>
+        <p class="ipucu">Şu an ${q.n} deneme sorusunun %${Math.round(q.simdi * 100)}'ü doğru cevaba gidiyor. Bu sorular geliştirmede kullanıldığı için oran iyimser; gerçek kullanımda beklenen başarı çizginin son noktasına yakın.</p></div>` : ""}
+      <div class="kart"><h3 style="margin-top:0">Seviye tahmini: ${s.n} simüle sporcu</h3>
         <p class="ipucu">Gerçek seviye kaldırış ağırlıklarından (bench, squat, deadlift) hesaplandı. Satır gerçek seviye, sütun tahmin.</p>
-        <div class="matrisler">${karisiklik(s.kaggle_model.karisiklik, `Kaggle modeli: macro F1 ${s.kaggle_model.macro_f1.toFixed(2)}`)}
-          ${karisiklik(s.kaggle_model_deneyim_tavani.karisiklik, `Deneyim tavanıyla: ${s.kaggle_model_deneyim_tavani.macro_f1.toFixed(2)}`)}
-          ${karisiklik(s.simule_canli_model.karisiklik, `Canlı veriyle eğitilen: ${s.simule_canli_model.macro_f1.toFixed(2)}`)}</div>
-        <p class="ipucu">Kaggle verisi kaldırış ağırlığı içermediği için model gerçek kuvvet seviyesini zayıf tahmin ediyor. Kullanıcılar ölçüm girdikçe yeniden eğitim bu açığı kapatıyor; yayındaki model yine de yalnızca gerçek veriyle güncellenir.</p></section>
-      <p class="ipucu kaynak-not">Veriler simülasyondur, gerçek kullanıcı değildir. Betik: scripts/simulasyon_testi.py, son güncelleme ${new Date(v.guncelleme).toLocaleString("tr-TR")}.</p>`;
+        <div class="matrisler">${matrisCiz(s.kaggle_model.karisiklik, `Kaggle modeli: macro F1 ${tr(s.kaggle_model.macro_f1.toFixed(2))}`, true)}
+          ${matrisCiz(s.kaggle_model_deneyim_tavani.karisiklik, `Deneyim tavanıyla: ${tr(s.kaggle_model_deneyim_tavani.macro_f1.toFixed(2))}`, true)}
+          ${matrisCiz(s.simule_canli_model.karisiklik, `Canlı veriyle eğitilen: ${tr(s.simule_canli_model.macro_f1.toFixed(2))}`, true)}</div>
+        <p class="ipucu" style="margin-top:12px">Kaggle verisi kaldırış ağırlığı içermediği için model gerçek kuvvet seviyesini zayıf tahmin ediyor. Kullanıcılar ölçüm girdikçe yeniden eğitim bu açığı kapatıyor; yayındaki model yine de yalnızca gerçek veriyle güncellenir.</p></div>
+      <p class="ipucu kaynak-not">Veriler simülasyondur, gerçek kullanıcı değildir. Betik: scripts/simulasyon_testi.py, son güncelleme ${new Date(v.guncelleme).toLocaleDateString("tr-TR")}.</p>`;
+    kutu.innerHTML = yontemBolum("y-dogrulama", "Ek · Doğrulama", "900 simüle kullanıcıyla test",
+      "Programlar, tahlil okuyucu, seviye modeli ve ilerleme kuralı 900'er sahte kullanıcıyla, soru motoru deneme sorularıyla sınandı. Her düzeltmeden sonra test yeniden çalıştırıldı.", govde);
     kutu.dataset.dolu = "1";
   } catch (err) {
     kutu.innerHTML = `<p class="hata">Doğrulama sonuçları yüklenemedi: ${kacis(err.message)}</p>`;
@@ -664,7 +802,6 @@ async function dogrulamaYukle() {
 }
 
 /* ------------------------------------------------ makale grafikleri */
-const tr = v => String(v).replace(".", ",");
 const degerYaz = (v, birim) => birim === "%" ? `%${tr(v)}` : birim ? `${tr(v)} ${birim}` : tr(typeof v === "number" ? v.toFixed(2) : v);
 
 function bulguGrafik(b) {
@@ -725,12 +862,12 @@ function bulguAc(id) {
   return b ? `<details class="kanit-grafik"><summary>Makalenin sayıları</summary>${bulguKart(b, true)}</details>` : "";
 }
 
-function bulguKart(b, kisa = false) {
-  return `<article class="bulgu"${kisa ? "" : ` id="b-${b.id}"`}>
-    ${kisa ? "" : `<h3>${kacis(b.baslik)}</h3>`}
+function bulguKart(b, kisa = false, sira = 0) {
+  return `<article class="bulgu"${kisa ? "" : ` id="b-${b.id}" style="animation-delay:${(sira * 0.06).toFixed(2)}s"`}>
+    ${kisa ? "" : `<p class="bulgu-konu">${kacis(BULGU_KONU[b.id] || "Bulgu")}</p><h3>${kacis(b.baslik)}</h3>`}
     ${bulguGrafik(b)}
     <p>${kacis(b.sonuc)}</p>
-    ${kisa ? "" : `<p class="bulgu-program">${kacis(b.programda)}</p>`}
+    ${kisa ? "" : `<p class="bulgu-program"><b>Programda:</b> ${kacis(b.programda)}</p>`}
     <p class="kaynaklar-satir">Kaynak: ${atif(b.kaynak)}</p></article>`;
 }
 
@@ -738,9 +875,9 @@ function bulguKart(b, kisa = false) {
 // Hareketin yandan (bazılarında önden) çubuk figür animasyonu, nasıl yapılır ipuçları ve sık yapılan hatalar.
 const formKutu = $("#form-kutu");
 const formDugme = ad => yerel && yerel.form(ad)
-  ? `<button type="button" class="form-dugme" data-form="${kacis(ad)}" aria-label="${kacis(ad)} formunu göster">Formu göster</button>` : "";
+  ? `<button type="button" class="form-dugme" data-form="${kacis(ad)}" aria-label="${kacis(ad)} nasıl yapılır">Nasıl yapılır</button>` : "";
 
-// Bir hareketin oynatıcı, ipuçları, hatalar ve kaynaklarından oluşan içeriği (pencere ve Form sayfası ortak)
+// Bir hareketin oynatıcı, ipuçları, hatalar ve kaynaklarından oluşan içeriği (pencere ve Hareketler sayfası ortak)
 function formIcerik(v, meta) {
   return `
     <div class="form-oynatici">
@@ -771,7 +908,7 @@ async function formAc(ad) {
   AtaFitForm.oynatici($(".form-oynatici", formKutu), v, ad, hareketAz);
 }
 
-/* ------------------------------------------------ form sayfası */
+/* ------------------------------------------------ hareketler sayfası */
 // Programdaki bütün hareketlerin gösterimi tek sayfada: soldan hareketi seç, sağda animasyon ve notlar.
 const BOLGE_SIRA = ["göğüs", "omuz", "sırt", "kol", "bacak", "kalça", "baldır", "karın"];
 let formSecili = "bench";
@@ -784,16 +921,18 @@ async function formSayfaCiz(anahtar) {
     const gruplar = BOLGE_SIRA.map(b => [b, liste.filter(h => h.bolge === b)]).filter(([, l]) => l.length);
     kutu.innerHTML = `
       <nav class="form-liste" aria-label="Hareketler">${gruplar.map(([b, l]) => `
-        <h3>${kacis(b[0].toLocaleUpperCase("tr-TR") + b.slice(1))}</h3>
+        <h3>${kacis(buyukHarf(b))}</h3>
         <ul>${l.map(h => `<li><button type="button" class="form-sec" data-anahtar="${h.anahtar}">${kacis(h.ad)}</button></li>`).join("")}</ul>`).join("")}
       </nav>
       <article class="form-detay" aria-live="polite"></article>`;
     $(".form-liste", kutu).addEventListener("click", e => {
       const b = e.target.closest(".form-sec");
-      if (b) { formSayfaCiz(b.dataset.anahtar); if (matchMedia("(max-width: 760px)").matches) $(".form-detay").scrollIntoView({ behavior: hareketAz ? "auto" : "smooth" }); }
+      if (b) formSayfaCiz(b.dataset.anahtar);
     });
   }
   $$(".form-sec", kutu).forEach(b => b.setAttribute("aria-current", b.dataset.anahtar === formSecili ? "true" : "false"));
+  const secili = $(".form-sec[aria-current=true]", kutu);
+  if (secili && matchMedia("(max-width: 760px)").matches) secili.scrollIntoView({ block: "nearest", inline: "center" });
   const h = liste.find(x => x.anahtar === formSecili), v = m.formAnahtar(formSecili), detay = $(".form-detay", kutu);
   detay.innerHTML = `<h2>${kacis(h.ad)}</h2>` + formIcerik(v, m.formMeta());
   AtaFitForm.oynatici($(".form-oynatici", detay), v, h.ad, hareketAz);
@@ -853,16 +992,17 @@ function yzMetin(metin) {
   return bloklar.join("");
 }
 
+// Yapay zekâ isteğe bağlı ve gelişmiş bir ayardır: kullanıcı kendi Gemini anahtarını girerse açılır.
 function yzAyarCiz() {
   const kutu = $("#yz-ayar"), var_ = window.AtaFitYZ && AtaFitYZ.anahtarVar();
   kutu.innerHTML = var_
-    ? `<p class="yz-durum"><span class="yz-nokta" aria-hidden="true"></span>Yapay zekâ açık: cevapları Gemini, sitedeki kaynaklara dayanarak yazar.
-        <button type="button" class="metin-buton" id="yz-sil">Anahtarı sil</button></p>`
-    : `<details class="yz-kur"><summary>Yapay zekâ cevaplarını aç (Gemini)</summary>
-        <p><a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a> adresinden ücretsiz bir anahtar al ve buraya yapıştır.</p>
+    ? `<p class="yz-durum"><span class="yz-nokta" aria-hidden="true"></span>Yapay zekâ cevapları açık (Gemini, yalnızca sitedeki kaynaklara dayanarak yazar).
+        <button type="button" class="metin-buton" id="yz-sil">Kapat ve anahtarı sil</button></p>`
+    : `<details class="yz-kur"><summary>Gelişmiş: yapay zekâ cevapları (kendi Gemini anahtarınla)</summary>
+        <p class="ipucu"><a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a> adresinden ücretsiz bir anahtar alıp buraya yapıştırırsan hazır cevabı olmayan soruları da cevaplar.</p>
         <form id="yz-form" class="soru-form"><label for="yz-anahtar" class="gizli-etiket">Gemini API anahtarı</label>
           <input id="yz-anahtar" type="password" autocomplete="off" spellcheck="false" placeholder="Gemini API anahtarı">
-          <button type="submit" class="ana-buton">Kaydet</button></form>
+          <button type="submit" class="ikincil-buton">Kaydet</button></form>
         <p class="ipucu">Anahtar yalnızca bu tarayıcıda saklanır. Soruların ve rapor özetin (hedef, program, kalori ve protein hedefi; tahlil değerlerin hariç) cevap için Google'a gönderilir. Ücretsiz katmanda Google bu verileri ürünlerini geliştirmek için kullanabilir; adını ya da sağlık bilgini yazma.</p>
       </details>`;
 }
@@ -916,9 +1056,9 @@ async function soruSor() {
     const govde = `${soru}\n\n(AtaFit sitesindeki Soru sor kutusundan gönderildi.)`;
     const url = `https://github.com/Atacanow/AtaFit/issues/new?title=${encodeURIComponent("Soru: " + soru.slice(0, 90))}&body=${encodeURIComponent(govde)}`;
     kutu.innerHTML = `<article class="cevap bos"><h3>Bu soruya hazır bir cevabım yok</h3>
-        <p>Yukarıdan yapay zekâ cevaplarını açarsan bu soruyu da cevaplar. Ya da soruyu geliştiriciye gönderebilir, aşağıdaki listeden benzer bir soru seçebilirsin.</p>
-        <a class="ikincil-buton" href="${url}" target="_blank" rel="noopener">Soruyu GitHub'da gönder</a>
-        <p class="ipucu">GitHub hesabı gerekir ve soru herkese açık görünür. Adını, tahlil değerlerini ya da başka kişisel bilgini yazma.</p></article>
+        <p>Aşağıdaki listeden benzer bir soru seçebilir ya da soruyu geliştiriciye gönderebilirsin.</p>
+        <a class="ikincil-buton kucuk-buton" href="${url}" target="_blank" rel="noopener">Soruyu GitHub'da gönder</a>
+        <p class="ipucu" style="margin-top:10px">GitHub hesabı gerekir ve soru herkese açık görünür. Adını, tahlil değerlerini ya da başka kişisel bilgini yazma.</p></article>
       ${konuListesi(m)}`;
     return;
   }
@@ -966,9 +1106,9 @@ const hareketGecmisi = (v, ad) => v.seanslar.filter(s => !s.deload).slice().reve
 
 function takipBos() {
   return `<div class="takip-bos kart">
-      <h2>Önce programını al</h2>
-      <p>Asistan'da raporunu hazırla, program bölümündeki <b>Bu programla takibe başla</b> düğmesine bas. Program buraya gelir; her seansta setlerini yazarsın.</p>
-      <div class="takip-butonlar"><button type="button" class="ana-buton" id="takip-git">Asistan'a git</button>
+      <h2>Önce programını oluştur</h2>
+      <p>Programını hazırla ve raporun altındaki <b>Bu programla takibe başla</b> düğmesine bas. Program buraya gelir; her seansta setlerini yazarsın, bir sonraki ağırlığını biz söyleriz.</p>
+      <div class="takip-butonlar"><button type="button" class="ana-buton" id="takip-git">Programımı oluştur</button>
       <label class="ikincil-buton dosya-buton">Yedekten yükle<input type="file" accept="application/json,.json" id="takip-ice"></label></div>
       <p class="hata" id="takip-ice-sonuc" role="status"></p>
     </div>`;
@@ -1025,7 +1165,7 @@ async function takipCiz(durum = "") {
     const sonYazi = ham ? ham.setler.map(s => `${tr(s.kg)} × ${s.tekrar}`).join(", ") : "";
     return `<article class="hareket-kart durum-${o.durum}">
       <header><h3>${kacis(h.ad)}${h.superset ? ` <span class="ss-etiket" title="Süperset: aynı etiketli hareketle dinlenmeden art arda">${kacis(h.superset)}</span>` : ""}</h3>
-        <span class="hedef">${setSay} × ${kacis(h.tekrar)}${h.dinlenme && h.dinlenme !== "–" ? `, ${kacis(h.dinlenme)} dinlen` : ""}</span></header>
+        <span class="hedef">${setSay} × ${kacis(h.tekrar)}${h.dinlenme && h.dinlenme !== "–" ? ` · ${kacis(h.dinlenme)}` : ""}</span></header>
       ${formDugme(h.ad)}
       <p class="oneri">${kacis(o.mesaj)}</p>
       ${sonYazi ? `<p class="gecen">Geçen sefer: ${sonYazi}</p>` : ""}
@@ -1070,8 +1210,8 @@ async function takipCiz(durum = "") {
     <section class="kart"><h2>Son seanslar</h2>
       ${gecmisListe ? `<ol class="seans-listesi">${gecmisListe}</ol>
         <button type="button" class="ikincil-buton kucuk-buton" id="son-sil">Son seansı sil</button>` : `<p class="ipucu">Henüz kayıt yok.</p>`}
-      <h3>Kayıtların</h3>
-      <p class="ipucu">Kayıtlar yalnızca bu tarayıcıda tutulur. Tarayıcı verisini silersen ya da başka cihaza geçersen kaybolur; yedek al.</p>
+      <h3>Yedekleme</h3>
+      <p class="ipucu">Kayıtlar yalnızca bu tarayıcıda tutulur. Tarayıcı verisini silersen ya da başka cihaza geçersen kaybolur; ara sıra yedek al.</p>
       <div class="takip-butonlar">
         <button type="button" class="ikincil-buton kucuk-buton" id="takip-disa">Yedeği indir</button>
         <label class="ikincil-buton kucuk-buton dosya-buton">Yedekten yükle<input type="file" accept="application/json,.json" id="takip-ice"></label>
@@ -1157,6 +1297,22 @@ async function iceAktar(e) {
   }
 }
 
+/* ------------------------------------------------ uygulama olarak yükleme (PWA) */
+if ("serviceWorker" in navigator && location.protocol !== "file:") {
+  window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
+}
+let kurulumIstegi = null;
+window.addEventListener("beforeinstallprompt", e => {
+  e.preventDefault(); kurulumIstegi = e; $("#kur").hidden = false;
+});
+$("#kur").addEventListener("click", async () => {
+  if (!kurulumIstegi) return;
+  kurulumIstegi.prompt();
+  await kurulumIstegi.userChoice.catch(() => null);
+  kurulumIstegi = null; $("#kur").hidden = true;
+});
+window.addEventListener("appinstalled", () => { $("#kur").hidden = true; });
+
 /* ------------------------------------------------ sunucu kontrolü */
 // Ücretsiz sunucu uyuyorsa ilk istek bir dakika sürebilir; bu sırada site tarayıcı motoruyla çalışır.
 async function sunucuyuDene(bekle = 4000) {
@@ -1168,4 +1324,6 @@ async function sunucuyuDene(bekle = 4000) {
 }
 
 yagModu();
+ilerlemeCiz(1);
+sayfaGoster(location.hash.slice(1) || "asistan", false);
 sunucuyuDene(60000);

@@ -1,0 +1,21 @@
+{
+  "name": "AtaFit · Kanıta dayalı antrenman asistanı",
+  "short_name": "AtaFit",
+  "description": "Seviyeni tahmin eden, sana özel program çıkaran ve her önerisini bir araştırmaya dayandıran antrenman asistanı.",
+  "lang": "tr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#F6F5F1",
+  "theme_color": "#12664B",
+  "icons": [
+    { "src": "ikon/ikon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "ikon/ikon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "ikon/ikon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "ikon/ikon.svg", "sizes": "any", "type": "image/svg+xml" }
+  ],
+  "shortcuts": [
+    { "name": "İdman defteri", "url": "./#takip" },
+    { "name": "Hareketler", "url": "./#formlar" }
+  ]
+}

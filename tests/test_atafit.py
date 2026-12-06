@@ -1,5 +1,6 @@
 import importlib
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -445,13 +446,14 @@ def test_hareket_gosterimi_verisi():
     eksik = {k for k in program.HAREKETLER if k not in form.FORM} - GOSTERIMSIZ
     assert not eksik, f"gösterimi olmayan hareket: {eksik}"
     assert not (set(form.FORM) - set(program.HAREKETLER)), "programda olmayan hareket için gösterim yazılmış"
+    from atafit.poz3d import POZ3D
+    assert set(POZ3D) == set(form.FORM), "her gösterimin 3B pozu olmalı"
     for k, h in form.FORM.items():
-        assert not form.kontrol(k), form.kontrol(k)                 # pozlar fiziksel olarak mümkün, tuval içinde
         assert len(h["ipucu"]) >= 3 and len(h["hata"]) >= 2, k
         for metin, kaynaklar in h["ipucu"]:
             assert len(metin) > 20
             assert all(i in bilim.KAYNAKLAR for i in kaynaklar), (k, kaynaklar)
-        assert h["baslangic"] != h["bitis"], f"{k}: iki poz aynı"
+        assert POZ3D[k]["baslangic"] != POZ3D[k]["bitis"], f"{k}: iki poz aynı"
     # görünen ad eşlemesi: eşlenen her ad bir gösterime gidiyor, takipteki hareket adları bulunuyor
     harita = form.ad_anahtar()
     assert all(a in form.FORM for a in harita.values())
@@ -470,33 +472,83 @@ def test_gosterim_bilim_kaynaklari_dogru():
         assert k["url"].startswith("https://doi.org/") and k["yil"] >= 2000 and len(k["ozet"]) > 60
 
 
+# Ayak tabanı yere basan hareketler (oturarak ya da yatarak yapılanlar dahil); diğerlerinde ayak askıda ya da platformda
+AYAK_YERDE = {"bench", "incline", "incline_db", "fly", "military", "omuz_press", "lateral", "delt_fly", "deadlift", "rdl",
+              "lat", "lat_dar", "row", "barbell_curl", "hammer", "incline_curl", "preacher", "wrist", "skull", "overhead",
+              "pushdown", "squat", "hack", "bulgarian", "hip_thrust", "calf", "karin"}
+
+
+def _poz3d_olc(tmp_path):
+    """3B pozları gerçek iskeletle (docs/3d/insan.glb, docs/poz3d.js) her evrede kurar ve ölçüleri döndürür."""
+    from atafit.poz3d import POZ3D
+    dosya = tmp_path / "poz.json"
+    dosya.write_text(json.dumps(POZ3D), encoding="utf8")
+    cikti = subprocess.run(["node", str(KOK / "tests" / "poz3d_kontrol.mjs")], capture_output=True, text=True,
+                           encoding="utf8", check=True, env={**os.environ, "AF_POZ": str(dosya)})
+    return json.loads(cikti.stdout)["sonuc"]
+
+
 @pytest.mark.skipif(shutil.which("node") is None, reason="node yok")
-def test_gosterim_iskeleti_tarayicida_ayni():
-    """docs/form.js'in eklem noktaları, Python'daki hesapla her poz ve ara değerde aynı olmalı."""
-    from atafit import form
-    betik = ("const F=require(process.argv[1]);const P=JSON.parse(process.argv[2]);const o={};"
-             "for(const [k,h] of Object.entries(P)){o[k]=[0,0.37,1].map(u=>{const p=F.karistir(h.baslangic,h.bitis,u);"
-             "const n=(h.baslangic.on?F.onIskelet:F.iskelet)(p);const s={};"
-             "for(const [a,v] of Object.entries(n)) if(Array.isArray(v)) s[a]=v; return s;});}"
-             "console.log(JSON.stringify(o))")
-    js = json.loads(subprocess.run(["node", "-e", betik, str(KOK / "docs" / "form.js"), json.dumps(form.FORM)],
-                                   capture_output=True, text=True, check=True).stdout)
-    for k, h in form.FORM.items():
-        for i, u in enumerate((0, 0.37, 1)):
-            poz = {a: (b if isinstance(b, str) else (b if a in ("kb", "eb", "kb2", "duz") else
-                   [x + (y - x) * u for x, y in zip(b, h["bitis"][a])] if isinstance(b, list) else b + (h["bitis"][a] - b) * u))
-                   for a, b in h["baslangic"].items()}
-            py = (form.iskelet_on if poz.get("on") else form.iskelet)(poz)
-            for nokta, deger in js[k][i].items():
-                assert nokta in py, (k, nokta)
-                assert max(abs(a - b) for a, b in zip(deger, py[nokta])) < 1e-6, (k, u, nokta)
+def test_3b_pozlar_fiziksel_olarak_mumkun(tmp_path):
+    """Her hareketin her evresinde: eller ve ayaklar hedefe yetişiyor, eklemler doğal sınırda, vücut zeminin üstünde,
+    yere basan ayak tabanı zeminde."""
+    sonuc = _poz3d_olc(tmp_path)
+    for k, kareler in sonuc.items():
+        for o in kareler:
+            yer = f"{k} u={o['u']}"
+            assert all(v < 0.03 for v in o["fark"].values()), (yer, o["fark"])          # hedefe 3 cm'den yakın
+            a = o["acilar"]
+            assert all(-2 <= a[f"diz_{y}"] <= 150 for y in "lr"), (yer, a)
+            assert all(-2 <= a[f"dirsek_{y}"] <= 155 for y in "lr"), (yer, a)
+            assert o["en_alt"] > -0.03, (yer, o["en_alt"])                                # zeminin altına girmiyor
+            if k in AYAK_YERDE:
+                assert -0.01 <= o["taban_alt"] <= 0.02, (yer, o["taban_alt"])
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node yok")
+def test_3b_deadlift_squat_formu(tmp_path):
+    """Deadlift ve RDL'de bar orta ayağın üstünde dikey yükselir, kollar düz kalır, kaval bara takılmaz; deadlift
+    başlangıcında kalça dizden yüksek ve omuzlar barın biraz önünde. Squat'ın altında bar orta ayağın üstünde ve kalça
+    diz hizasının altında; üstte bar ayak tabanının üstünde (denge)."""
+    s = _poz3d_olc(tmp_path)
+
+    def kaval_z(o, y):                     # kaval kemiği çizgisinin verilen yükseklikteki z'si
+        b, d = o["bilek_l"], o["diz_l"]
+        return b[2] + (d[2] - b[2]) * (y - b[1]) / (d[1] - b[1])
+
+    for k in ("deadlift", "rdl"):
+        for o in s[k]:
+            bar = o["eller"]
+            assert abs(bar[2] - o["orta_ayak"]) < 0.03, (k, o["u"], bar, o["orta_ayak"])
+            assert o["acilar"]["dirsek_l"] < 10, (k, o["u"])
+            if bar[1] < o["diz_l"][1]:
+                assert bar[2] - kaval_z(o, bar[1]) > 0.03, (k, o["u"], "bar kavalın içinden geçiyor")
+    bas = s["deadlift"][0]
+    assert abs(bas["eller"][1] - 0.225) < 0.01                    # plakalar yerde (45 cm çap)
+    assert bas["kalca_l"][1] > bas["diz_l"][1] + 0.08              # kalça dizden yüksek
+    assert 0 < bas["omuz_l"][2] - bas["eller"][2] < 0.1            # omuzlar barın biraz önünde
+    assert s["deadlift"][-1]["acilar"]["kalca_l"] > 170            # tepede kalça tam açık
+    assert max(o["acilar"]["diz_l"] for o in s["rdl"]) < 35       # RDL'de diz hafif bükülü kalır
+
+    alt, ust = s["squat"][-1], s["squat"][0]
+    assert abs(alt["sirt"][2] - alt["orta_ayak"]) < 0.03
+    assert alt["kalca_l"][1] < alt["diz_l"][1]                     # kalça diz hizasının altında
+    for o in s["squat"]:
+        assert o["topuk_z"] < o["sirt"][2] < o["parmak_ucu_z"], (o["u"], "bar ayak tabanının dışında")
+    assert abs(s["row"][0]["eller"][2] - s["row"][0]["orta_ayak"]) < 0.03
 
 
 def test_gosterim_paketi_tarayiciya_gidiyor():
     from atafit import web_paketi
     paket = web_paketi.kurallar()["form"]
-    assert paket["hareketler"] and paket["ad_anahtar"] and paket["uyari"] and paket["olculer"]["govde"] == 34
+    assert paket["hareketler"] and paket["ad_anahtar"] and paket["uyari"]
+    assert all("poz3d" in h and h["poz3d"]["ekipman"] is not None for h in paket["hareketler"].values())
+    assert paket["model"]["lisans"] == "CC0 1.0"
     assert json.loads(json.dumps(paket, ensure_ascii=False))["hareketler"].keys() == paket["hareketler"].keys()
+    # 3B dosyaları ve lisansları yerinde
+    for d in ("docs/3d/insan.glb", "docs/3d/LISANS.txt", "docs/vendor/three-paket.js", "docs/vendor/THREE-LICENSE.txt",
+              "docs/poz3d.js", "docs/hareket3d.js"):
+        assert (KOK / d).exists(), d
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="node yok")

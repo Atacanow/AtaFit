@@ -994,7 +994,7 @@ function bulguKart(b, kisa = false, sira = 0) {
 }
 
 /* ------------------------------------------------ hareket gösterimi */
-// Hareketin yandan (bazılarında önden) çubuk figür animasyonu, nasıl yapılır ipuçları ve sık yapılan hatalar.
+// Hareketin 3B animasyonu (gerçek oranlı insan modeli, döndürülebilir), nasıl yapılır ipuçları ve sık yapılan hatalar.
 const formKutu = $("#form-kutu");
 const formDugme = ad => yerel && yerel.form(ad)
   ? `<button type="button" class="form-dugme" data-form="${kacis(ad)}" aria-label="${kacis(ad)} nasıl yapılır">Nasıl yapılır</button>` : "";
@@ -1003,8 +1003,16 @@ const formDugme = ad => yerel && yerel.form(ad)
 function formIcerik(v, meta) {
   return `
     <div class="form-oynatici">
-      <div class="form-sahne"></div>
-      <p class="form-gorunus">${v.baslangic.on ? "Önden görünüş" : "Yandan görünüş"}. Soluk çizgiler hareketin iki ucunu gösterir.</p>
+      <div class="form-sahne"><p class="yukleniyor">3B gösterim yükleniyor…</p></div>
+      <div class="uc-dugmeler" role="group" aria-label="Bakış açısı">
+        <button type="button" class="uc-gorunus" data-gorunus="yan" aria-label="Yandan bak">Yan</button>
+        <button type="button" class="uc-gorunus" data-gorunus="on" aria-label="Önden bak">Ön</button>
+        <button type="button" class="uc-gorunus" data-gorunus="capraz" aria-label="Çapraz bak">Çapraz</button>
+        <span class="uc-ayrac" aria-hidden="true"></span>
+        <button type="button" class="uc-hiz" data-hiz="0.5" aria-pressed="false" aria-label="Yarı hızda oynat">0,5×</button>
+        <button type="button" class="uc-hiz" data-hiz="1" aria-pressed="true" aria-label="Normal hızda oynat">1×</button>
+      </div>
+      <p class="form-gorunus">Sürükleyerek döndür, tekerlek ya da iki parmakla yakınlaştır.</p>
       <div class="form-kontrol">
         <button type="button" class="ikincil-buton kucuk-buton form-oyna" aria-pressed="false">Durdur</button>
         <label class="form-kay-etiket"><span>Başlangıç</span>
@@ -1018,7 +1026,22 @@ function formIcerik(v, meta) {
       <ul class="form-hata">${v.hata.map(t => `<li>${kacis(t)}</li>`).join("")}</ul>
       <p class="ipucu">${kacis(meta.uyari)}</p>
       <p class="ipucu">${kacis(meta.kaynaksiz_not)}</p>
+      ${meta.model ? `<p class="ipucu">3B model: <a href="${kacis(meta.model.adres)}" target="_blank" rel="noopener">${kacis(meta.model.ad)}</a> (${kacis(meta.model.lisans)}).</p>` : ""}
     </div>`;
+}
+
+// 3B oynatıcı modülü yalnızca gerektiğinde yüklenir; WebGL yoksa yalnızca metin kalır
+let uc3dSoz = null;
+async function uc3dAc(kutu, v, ad) {
+  try {
+    uc3dSoz = uc3dSoz || import("./hareket3d.js?v=20261209");
+    const M = await uc3dSoz;
+    if (!M.destekli()) throw new Error("WebGL yok");
+    await M.oynatici(kutu, v, ad, hareketAz);
+  } catch (e) {
+    console.warn("3B gösterim açılamadı", e);
+    kutu.innerHTML = `<p class="uyari-not">Bu tarayıcıda 3B gösterim açılamadı (WebGL gerekli). Hareketin anlatımı aşağıda.</p>`;
+  }
 }
 
 async function formAc(ad) {
@@ -1027,7 +1050,7 @@ async function formAc(ad) {
   $("#form-baslik").textContent = ad;
   $("#form-icerik").innerHTML = formIcerik(v, m.formMeta());
   if (typeof formKutu.showModal === "function") formKutu.showModal(); else formKutu.setAttribute("open", "");
-  AtaFitForm.oynatici($(".form-oynatici", formKutu), v, ad, hareketAz);
+  uc3dAc($(".form-oynatici", formKutu), v, ad);
 }
 
 /* ------------------------------------------------ hareketler sayfası */
@@ -1057,7 +1080,7 @@ async function formSayfaCiz(anahtar) {
   if (secili && matchMedia("(max-width: 760px)").matches) secili.scrollIntoView({ block: "nearest", inline: "center" });
   const h = liste.find(x => x.anahtar === formSecili), v = m.formAnahtar(formSecili), detay = $(".form-detay", kutu);
   detay.innerHTML = `<h2>${kacis(h.ad)}</h2>` + formIcerik(v, m.formMeta());
-  AtaFitForm.oynatici($(".form-oynatici", detay), v, h.ad, hareketAz);
+  uc3dAc($(".form-oynatici", detay), v, h.ad);
 }
 
 document.addEventListener("click", e => {

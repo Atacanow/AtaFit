@@ -631,7 +631,15 @@ details.kanit-grafik .bulgu { margin-top: 12px; padding: 18px; border-radius: va
 .form-detay > h2 { grid-column: 1 / -1; font-size: 1.9rem; }
 .form-oynatici { display: grid; gap: 12px; }
 .form-sahne { border-radius: var(--r-2); overflow: hidden; background: var(--yuzey-2); }
-.form-svg { width: 100%; height: auto; }
+.form-sahne { position: relative; aspect-ratio: 25 / 18; touch-action: none; }
+.form-sahne .yukleniyor { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; font-size: .85rem; color: var(--murekkep-3); }
+.uc-tuval { display: block; width: 100%; height: 100%; cursor: grab; }
+.uc-tuval:active { cursor: grabbing; }
+.uc-dugmeler { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.uc-gorunus, .uc-hiz { font: inherit; font-size: .78rem; font-weight: 500; padding: 6px 12px; border-radius: 99px; border: 1px solid var(--cizgi); background: var(--yuzey); color: var(--murekkep-2); cursor: pointer; }
+.uc-gorunus:hover, .uc-hiz:hover { color: var(--murekkep); border-color: var(--cizgi-guclu); }
+.uc-gorunus[aria-pressed="true"], .uc-hiz[aria-pressed="true"] { background: var(--vurgu-acik, var(--yuzey-2)); color: var(--vurgu); border-color: var(--vurgu); }
+.uc-ayrac { width: 1px; height: 18px; background: var(--cizgi); margin: 0 4px; }
 .form-gorunus { font-size: .78rem; color: var(--murekkep-3); margin: 0; }
 .form-kontrol { display: flex; align-items: center; gap: 14px; }
 .form-kay-etiket { flex: 1; display: flex; align-items: center; gap: 10px; font-size: .78rem; color: var(--murekkep-3); }
@@ -644,25 +652,6 @@ details.kanit-grafik .bulgu { margin-top: 12px; padding: 18px; border-radius: va
 ul.form-hata li::before { content: "✕"; position: absolute; left: 0; top: 1px; width: 18px; height: 18px; border-radius: 99px; display: grid; place-items: center; background: var(--kotu-acik); color: var(--kotu); font-size: .62rem; font-weight: 700; }
 ul.form-hata li { color: var(--murekkep); font-weight: 400; }
 .form-metin .ipucu { font-size: .8rem; color: var(--murekkep-3); }
-
-.f-uzuv { stroke: var(--murekkep); stroke-width: 5; stroke-linecap: round; fill: none; }
-.f-govde { stroke-width: 7; }
-.f-bas { fill: var(--murekkep); stroke: none; }
-.f-kol { stroke: var(--vurgu); }
-.f-arka { stroke: var(--murekkep-3); }
-.f-hay { stroke: var(--murekkep-3); stroke-width: 2.5; stroke-linecap: round; fill: none; opacity: .28; }
-.f-hay.f-kol { stroke: var(--murekkep-3); }
-.f-hay.f-bas { fill: none; stroke: var(--murekkep-3); stroke-width: 2; }
-.f-zemin { stroke: var(--cizgi-guclu); stroke-width: 1.5; }
-.f-mobilya { stroke: var(--murekkep-3); stroke-width: 2.5; fill: none; stroke-linecap: round; }
-.f-bosluk { fill: var(--yuzey-2); }
-.f-minder { fill: var(--cizgi-guclu); }
-.f-minder-cizgi { stroke: var(--cizgi-guclu); stroke-width: 7; stroke-linecap: round; }
-.f-plaka, .f-dambil, .f-ez { fill: var(--sicak); }
-.f-bar { fill: var(--murekkep); }
-.f-tutamak { fill: var(--yuzey); stroke: var(--sicak); stroke-width: 2; }
-.f-kablo { stroke: var(--murekkep-3); stroke-width: 1.2; }
-.f-ayaklik { stroke: var(--murekkep-3); stroke-width: 4; stroke-linecap: round; }
 
 /* ------------------------------------------------------------- pencereler */
 .pencere { width: min(680px, calc(100vw - 24px)); max-height: min(86vh, 900px); padding: 0; border: 1px solid var(--cizgi); border-radius: var(--r-3); background: var(--yuzey); color: var(--murekkep); box-shadow: var(--golge-3); overflow: auto; }

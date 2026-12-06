@@ -791,7 +791,7 @@
       bulgular: () => B.bulgular, sss: () => SSS,
       // Hareket gösterimi: görünen adı verilen hareketin pozları, ipuçları ve hataları (yoksa null)
       form: ad => { const F = K.form, a = F.ad_anahtar[ad]; return a ? { anahtar: a, ...F.hareketler[a] } : null; },
-      formMeta: () => ({ uyari: K.form.uyari, kaynaksiz_not: K.form.kaynaksiz_not }),
+      formMeta: () => ({ uyari: K.form.uyari, kaynaksiz_not: K.form.kaynaksiz_not, model: K.form.model }),
       // Form sayfası için gösterimi olan bütün hareketler, programdaki sırayla: anahtar, görünen ad, bölge
       formListe: () => Object.entries(K.hareketler).filter(([a]) => a in K.form.hareketler)
         .map(([a, v]) => ({ anahtar: a, ad: v[0], bolge: v[1] })),

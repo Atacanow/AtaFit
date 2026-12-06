@@ -347,6 +347,17 @@
       return liste;
     }
 
+    // Hareket çıkarılırsa bir kas döngüde hiç doğrudan çalışmıyor ya da uzun pozisyon hareketi kalmıyorsa true
+    function vazgecilmez(gunler, h) {
+      const kayit = D.kas_katki[h.Hareket];
+      if (!kayit) return false;
+      const digerleri = gunler.flatMap(([, l]) => l).filter(x => x !== h);
+      for (const [kas, c] of Object.entries(kayit[1])) {
+        if (c >= 1 && !digerleri.some(x => ((D.kas_katki[x.Hareket] || ["", {}])[1][kas] || 0) >= 1)) return true;
+      }
+      return Object.values(D.uzun_pozisyon).some(adlar => adlar.includes(h.Hareket) && !digerleri.some(x => adlar.includes(x.Hareket)));
+    }
+
     function durum(gunler) {
       const haftalik = Object.fromEntries(D.kaslar.map(k => [k, 0]));
       const seanslar = gunler.map(([, l]) => seansHacmi(l));
@@ -371,7 +382,7 @@
             let asama;
             if (h.Set > 2) asama = 0;
             else if (kisiselVar && h.Set === 2) asama = 1;
-            else if (kisiselVar && kayit[0] === "tek") asama = 2;
+            else if (kisiselVar && kayit[0] === "tek" && !vazgecilmez(gunler, h)) asama = 2;
             else return;
             const aday = [asama, h["Bölge"].includes("⭐") ? 1 : 0, kayit[0] === "cok" ? 1 : 0, -h.Set, -hi, gi, hi];
             if (!en || kucukMu(aday, en)) en = aday;
@@ -393,14 +404,21 @@
         if (ad.startsWith("Kardiyo") || liste.some(h => h.Hareket === yeni.Hareket)) return;
         const yabanci = !(K.gun_kaslari[ad] || [kas]).includes(kas);
         if (yabanci && !K.her_gune.includes(kas)) return;
-        if (katki.some(([m, c]) => haftalik[m] + c * yeni.Set > aralik[m][1] || seanslar[gi][m] + c * yeni.Set > D.seans_ust)) return;
-        const deneme = [...liste.map(h => ({ ...h })), { ...yeni }];
-        supersetAta(deneme);
-        const sure = seansSuresi(deneme);
-        const a = [yabanci ? 1 : 0, sure, gi];
-        if (sure <= sureUst(kisisel) && (!en || kucukMu(a, en))) en = a;
+        // Varsayılan set sayısı haftalık ya da seans sınırını aşıyorsa daha az setle dene (en az 1)
+        for (let n = yeni.Set; n > 0; n--) {
+          if (katki.some(([m, c]) => haftalik[m] + c * n > aralik[m][1] || seanslar[gi][m] + c * n > D.seans_ust)) continue;
+          const deneme = [...liste.map(h => ({ ...h })), { ...yeni, Set: n }];
+          supersetAta(deneme);
+          const sure = seansSuresi(deneme);
+          if (sure <= sureUst(kisisel)) {
+            const a = [yabanci ? 1 : 0, sure, gi, n];
+            if (!en || kucukMu(a, en)) en = a;
+            break;
+          }
+        }
       });
       if (!en) return false;
+      yeni.Set = en[3];
       const liste = gunler[en[2]][1];
       if (cokMu(anahtar)) {
         let yer = liste.findIndex(h => (D.kas_katki[h.Hareket] || ["cok"])[0] === "tek" && !h["Bölge"].includes("⭐"));
@@ -431,9 +449,42 @@
           }));
           if (aday) { gunler[aday[2]][1][aday[3]].Set += 1; eklendi = true; break; }
           if (hareketEkle(gunler, kas, yap, haftalik, aralik, seanslar, kisisel)) { eklendi = true; break; }
+          if (setAktar(gunler, kas, haftalik, aralik, seanslar, sinir)) { eklendi = true; break; }
         }
         if (!eklendi) return gunler;
       }
+    }
+
+    // Süre dolduğu için eksik kasa set eklenemiyorsa aynı seansta hedefinin üstünde kalan kastan set alır (program.py _set_aktar)
+    function setAktar(gunler, kas, haftalik, aralik, seanslar, sinir) {
+      const eps = 1e-9, acik = aralik[kas][0] - haftalik[kas];
+      let en = null;
+      gunler.forEach(([, liste], gi) => liste.forEach((h, hi) => {
+        const kayit = D.kas_katki[h.Hareket];
+        const k = kayit ? (kayit[1][kas] || 0) : 0;
+        if (!kayit || k < Math.min(1, acik) - eps || k === 0 || h.Set >= K.en_fazla_set) return;
+        const katki = Object.entries(kayit[1]).filter(([m]) => m in haftalik);
+        if (katki.some(([m, c]) => haftalik[m] + c > aralik[m][1] || seanslar[gi][m] + c > D.seans_ust)) return;
+        liste.forEach((d, di) => {
+          const dk = D.kas_katki[d.Hareket];
+          if (di === hi || !dk || d["Bölge"].includes("⭐") || (dk[1][kas] || 0) > 0) return;
+          if (d.Set < 2 && (dk[0] !== "tek" || vazgecilmez(gunler, d))) return;
+          const verir = Object.entries(dk[1]).filter(([m]) => m in haftalik);
+          if (verir.some(([m, c]) => haftalik[m] - c < aralik[m][0] - eps)) return;
+          let deneme = liste.map(x => ({ ...x }));
+          deneme[hi].Set += 1; deneme[di].Set -= 1;
+          if (deneme[di].Set === 0) { deneme.splice(di, 1); supersetAta(deneme); }
+          if (seansSuresi(deneme) > sinir) return;
+          const fazla = verir.length ? Math.min(...verir.map(([m]) => haftalik[m] - aralik[m][0])) : 0;
+          const a = [-fazla, h.Set, gi, hi, di];
+          if (!en || kucukMu(a, en)) en = a;
+        });
+      }));
+      if (!en) return false;
+      const [, , gi, hi, di] = en, liste = gunler[gi][1];
+      liste[hi].Set += 1; liste[di].Set -= 1;
+      if (liste[di].Set === 0) { liste.splice(di, 1); supersetAta(liste); }
+      return true;
     }
 
     const toplamSet = hareketler => hareketler.filter(h => h["Bölge"] !== "kardiyo").reduce((t, h) => t + h.Set, 0);
@@ -468,6 +519,38 @@
       });
     }
 
+    const gorunenAd = (anahtar, seviye) => { const [ad, , , kolay] = K.hareketler[anahtar]; return seviye === 1 && kolay ? kolay : ad; };
+    // Aynı gün aynı hareket iki kez çıkmasın (program.py tekrarsiz)
+    function tekrarsiz(gunler, seviye, kacinilan) {
+      return gunler.map(([ad, liste]) => {
+        const cikti = [], adlar = [];
+        for (const o of liste) {
+          const [a, s] = oge(o);
+          if (!adlar.includes(gorunenAd(a, seviye))) { cikti.push(o); adlar.push(gorunenAd(a, seviye)); continue; }
+          const b = (K.alternatif[a] || []).find(x => !kacinilan.has(x) && !adlar.includes(gorunenAd(x, seviye)));
+          if (b) { cikti.push(s ? [b, s] : b); adlar.push(gorunenAd(b, seviye)); }
+        }
+        return [ad, cikti];
+      });
+    }
+    // 5 haftalık döngü bitince bir sonraki döngünün profili (program.py dongu_profili)
+    function donguProfili(profil, gecenHafta, oncelikVerilen) {
+      const p = { ...profil };
+      p.spor_yili = Math.floor((Number(profil.spor_yili || 0) + gecenHafta / 52) * 100 + 0.5) / 100;
+      const istenen = [...(profil.zayif_bolgeler || [])];
+      const verilen = istenen.filter(b => oncelikVerilen.includes(b));
+      if (verilen.length && verilen.length < istenen.length) p.zayif_bolgeler = [...istenen.filter(b => !verilen.includes(b)), ...verilen];
+      return p;
+    }
+    function seansNotu(istenen, verilen, seviye) {
+      if (istenen === verilen) return null;
+      if (istenen < verilen)
+        return `Haftada ${istenen} gün seçtin; program haftada ${verilen} gün. İtiş-Çekiş-Bacak döngüsünde haftada ${istenen} günle bir kas ancak ${Math.floor(3 / istenen)} haftada bir çalışırdı. ${verilen} gün ayıramadığın haftalarda da günleri sırayla sürdür, atlama.`;
+      if (seviye === 1)
+        return `Haftada ${istenen} gün seçtin; yeni başlayan için program haftada ${verilen} gün (ACSM 2009: yeni başlayanlara haftada 2-3 gün). Deneyimin arttıkça Takip sayfası yeni döngüde gün sayısını artırır.`;
+      return `Haftada ${istenen} gün seçtin; program haftada ${verilen} gün, en az bir gün dinlen.`;
+    }
+
     function programOlustur(seviye, hedef, haftalikGun, zayifBolgeler, kisiselHam = null) {
       const kisisel = kisiselDuzenle(kisiselHam), kacinilan = new Set(kisisel.kacinilan);
       const gun = haftalikSeans(seviye, haftalikGun);
@@ -487,7 +570,7 @@
           } else if (ek) hedefGun.push(ek);
         }
       }
-      gunler = oncelikSirasi(gunler, zayif);
+      gunler = oncelikSirasi(tekrarsiz(gunler, seviye, kacinilan), zayif);
       const yap = (anahtar, setSayisi = null) => satir(anahtar, seviye, hedef, zayif, setSayisi);
       const satirlar = gunler.map(([ad, liste]) => [ad, liste.map(o => yap(...oge(o)))]);
       satirlar.forEach(([, l]) => supersetAta(l));
@@ -670,10 +753,12 @@
         `Program İtiş, Çekiş ve Bacak günlerinden oluşan tek bir döngü. Haftada ${ayar.seans} gün çalış ve her seansta sıradaki günü yap.`,
         "Set sayıları çalışma setleridir; her harekete 1-2 hafif ısınma setiyle başla.",
         "Tekrar aralığının üst sınırına iki sette de ulaştığında ağırlığı artır (ör. 4-6'da iki set 6 tekrar olunca)."];
+      const gunNotu = seansNotu(p.haftalik_gun, ayar.seans, s.seviye);
+      if (gunNotu) notlar.push(gunNotu);
       if (s.seviye >= 2) notlar.push("Çalışma setlerini tükenişe 0-1 tekrar kala bitir; her 4-6 haftada bir hafif hafta (deload) yap.");
       else notlar.push("Tükenişe gitme, 2 tekrar kala bitir: önce formu oturt.");
       if (ayar.ertelenen.length)
-        notlar.push(`Haftada ${ayar.seans} gün antrenmanda aynı anda en fazla ${ayar.oncelik.length} bölgeye öncelik verilir. Şimdilik ${ayar.oncelik.join(", ")}; ${ayar.ertelenen.join(", ")} için bu 5 haftalık döngü bitince öncelik değiştir.`);
+        notlar.push(`Haftada ${ayar.seans} gün antrenmanda aynı anda en fazla ${ayar.oncelik.length} bölgeye öncelik verilir. Şimdilik ${ayar.oncelik.join(", ")}; ${ayar.ertelenen.join(", ")} sırada: Takip sayfası 5 haftalık döngü bitince öncelikleri sırayla değiştirerek programını yeniler.`);
       if (kisisel.set_tavani)
         notlar.push(`Bir kas için haftada en fazla ${kisisel.set_tavani} set kaldırabildiğini söyledin; program bu sınırı aşmıyor. Toparlanman iyiyse bir sonraki döngüde tavanı 2 set artırmayı dene.`);
       if (kisisel.kacinilan.length)
@@ -814,7 +899,7 @@
     }
 
     return {
-      yardimEt, kanMetnindenOku, seviyeTahmin, soruCevapla, ilerlemeOner, e1rm, aralikCoz,
+      yardimEt, kanMetnindenOku, seviyeTahmin, soruCevapla, ilerlemeOner, e1rm, aralikCoz, donguProfili,
       bulgular: () => B.bulgular, sss: () => SSS,
       // Hareket gösterimi: görünen adı verilen hareketin pozları, ipuçları ve hataları (yoksa null)
       form: ad => { const F = K.form, a = F.ad_anahtar[ad]; return a ? { anahtar: a, ...F.hareketler[a] } : null; },

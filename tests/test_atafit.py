@@ -99,6 +99,20 @@ def test_program_kurallari():
     # 2-3 günde aynı anda tek öncelikli bölge
     _, ayar = program_olustur(2, "kas_kazanimi", 3, ["kol", "omuz"])
     assert ayar["oncelik"] == ["kol"] and ayar["ertelenen"] == ["omuz"]
+    # döngü bitince ertelenen bölge öne geçer, deneyim geçen süre kadar artar (1 yıllık simülasyon)
+    from atafit.program import dongu_profili
+    y = dongu_profili({"spor_yili": 0.9, "zayif_bolgeler": ["kol", "omuz"]}, 5, ["kol"])
+    assert y["zayif_bolgeler"] == ["omuz", "kol"] and y["spor_yili"] == 1.0
+    # başlangıçta barfiks ve lat pulldown aynı ada (Lat pulldown) düşmesin
+    program, _ = program_olustur(1, "kas_kazanimi", 3, [])
+    cekis = list(dict(program)["Çekiş"]["Hareket"])
+    assert len(cekis) == len(set(cekis)), cekis
+    # eksik kasa eklenen hareket, haftalık tavana sığacak kadar setle eklenir (simülasyonda baldır/karın açığı)
+    gunler = [{"gun": g, "hareketler": t.to_dict("records")} for g, t in
+              program_olustur(2, "kas_kazanimi", 5, ["kalça"], {"set_tavani": 10})[0]]
+    d = denetim.denetle({"gunler": gunler, "gun_sayisi": 5, "mezosiklus": [{"deload": True}],
+                         "kisisel": {"set_tavani": 10}}, 2, ["kalça"])
+    assert all(o["gecti"] for o in d["olcutler"] if o["id"] in ("hacim_alt", "hacim_ust")), d["olcutler"]
 
 
 def test_denetim_ve_simulasyon_olcutleri():
@@ -273,6 +287,34 @@ def test_tarayici_motoru_python_ile_ayni(ortam):
     for p, js in zip(profiller, js3):
         py = json.loads(json.dumps(a.yardim_et(p), ensure_ascii=False))
         assert py["program"] == js["program"] and py["bilim"] == js["bilim"]
+
+    # 900 kullanıcılık veri seti (kişisel sınırlar, kaçınılan hareketler, öncelikler) ve döngü yenilemesi:
+    # program birebir aynı, bir günde aynı hareket iki kez yok
+    import pandas as pd
+    import yillik_simulasyon as Y
+    from atafit.program import dongu_profili
+    veri = []
+    for _, r in pd.read_csv(Y.CSV).iterrows():
+        p, _, _ = Y.profil_cevir(r)
+        js_p = {k: v for k, v in p.items() if k != "olculer"}
+        js_p.update(p.get("olculer") or {})
+        veri.append((p, js_p))
+    (ortam / "veri900.json").write_text(json.dumps([j for _, j in veri], ensure_ascii=False))
+    betik6 = ("const {motor}=require(process.argv[1]);const fs=require('fs');"
+              "const m=motor(JSON.parse(fs.readFileSync(process.argv[2])));"
+              "console.log(JSON.stringify(JSON.parse(fs.readFileSync(process.argv[3])).map(p=>{const r=m.yardimEt(p);"
+              "const y=m.donguProfili(p,10,r.program.zayif_bolgeler);return [r.program,y,m.yardimEt(y).program];})))")
+    js6 = json.loads(subprocess.run(["node", "-e", betik6, str(KOK / "docs" / "yerel.js"), str(paket),
+                                     str(ortam / "veri900.json")], capture_output=True, text=True, check=True).stdout)
+    for (p, _), (js_prog, js_y, js_prog2) in zip(veri, js6):
+        py = json.loads(json.dumps(a.yardim_et(p), ensure_ascii=False))["program"]
+        assert py == js_prog
+        for g in py["gunler"]:
+            adlar = [h["Hareket"] for h in g["hareketler"]]
+            assert len(adlar) == len(set(adlar)), (g["gun"], adlar)
+        y = dongu_profili(p, 10, py["zayif_bolgeler"])
+        assert y["spor_yili"] == js_y["spor_yili"] and y["zayif_bolgeler"] == js_y["zayif_bolgeler"]
+        assert json.loads(json.dumps(a.yardim_et(y), ensure_ascii=False))["program"] == js_prog2
 
     # Tahlil okuyucu: 300 sahte raporda aynı sonuç
     from atafit.kan import kan_metninden_oku

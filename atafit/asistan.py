@@ -35,6 +35,20 @@ def dinlenme_yorumu(dinlenme_sn, hedef):
     return {"senin": dinlenme_sn, "onerilen": oneri, "yorum": yorum}
 
 
+def seans_notu(istenen, verilen, seviye):
+    """Program, kullanıcının seçtiği gün sayısından farklıysa nedeni (1 yıllık simülasyonda 211 kişide görüldü)."""
+    if istenen == verilen:
+        return None
+    if istenen < verilen:
+        return (f"Haftada {istenen} gün seçtin; program haftada {verilen} gün. İtiş-Çekiş-Bacak döngüsünde haftada "
+                f"{istenen} günle bir kas ancak {3 // istenen} haftada bir çalışırdı. {verilen} gün ayıramadığın "
+                "haftalarda da günleri sırayla sürdür, atlama.")
+    if seviye == 1:
+        return (f"Haftada {istenen} gün seçtin; yeni başlayan için program haftada {verilen} gün (ACSM 2009: "
+                "yeni başlayanlara haftada 2-3 gün). Deneyimin arttıkça Takip sayfası yeni döngüde gün sayısını artırır.")
+    return f"Haftada {istenen} gün seçtin; program haftada {verilen} gün, en az bir gün dinlen."
+
+
 class Asistan:
     def __init__(self, surum=None):
         self.yenile(surum)
@@ -102,6 +116,9 @@ class Asistan:
                   "çalış ve her seansta sıradaki günü yap.",
                   "Set sayıları çalışma setleridir; her harekete 1-2 hafif ısınma setiyle başla.",
                   "Tekrar aralığının üst sınırına iki sette de ulaştığında ağırlığı artır (ör. 4-6'da iki set 6 tekrar olunca)."]
+        gun_notu = seans_notu(p["haftalik_gun"], ayar["seans"], s["seviye"])
+        if gun_notu:
+            notlar.append(gun_notu)
         if s["seviye"] >= 2:
             notlar.append("Çalışma setlerini tükenişe 0-1 tekrar kala bitir; her 4-6 haftada bir hafif hafta (deload) yap.")
         else:
@@ -109,7 +126,8 @@ class Asistan:
         if ayar["ertelenen"]:
             notlar.append(f"Haftada {ayar['seans']} gün antrenmanda aynı anda en fazla {len(ayar['oncelik'])} bölgeye "
                           f"öncelik verilir. Şimdilik {', '.join(ayar['oncelik'])}; "
-                          f"{', '.join(ayar['ertelenen'])} için bu 5 haftalık döngü bitince öncelik değiştir.")
+                          f"{', '.join(ayar['ertelenen'])} sırada: Takip sayfası 5 haftalık döngü bitince öncelikleri "
+                          "sırayla değiştirerek programını yeniler.")
         if kisisel["set_tavani"]:
             notlar.append(f"Bir kas için haftada en fazla {kisisel['set_tavani']} set kaldırabildiğini söyledin; program bu "
                           "sınırı aşmıyor. Toparlanman iyiyse bir sonraki döngüde tavanı 2 set artırmayı dene.")

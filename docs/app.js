@@ -862,6 +862,32 @@ function stratejiTablo(t) {
     <p class="ipucu">Son sütunda 1, ağırlığın gerçek güç kadar arttığı anlamına gelir. Her seans ağırlık eklemek gücün neredeyse iki katı hızla yüklüyor; sporcu setlerin çoğunda aralığın altına düşüyor.</p>`;
 }
 
+// 1 yıllık simülasyon (scripts/yillik_simulasyon.py): ilk ve son tur, son turda sabit ve yenilenen program
+function yillikKart(y) {
+  if (!y || !y.length) return "";
+  const ilk = y[0], son = y[y.length - 1], sa = son.senaryo.sabit, ye = son.senaryo.yenile;
+  const yuzde = v => v == null ? "–" : `%${tr((v * 100).toFixed(1))}`;
+  const desteksiz = o => Object.values(o.desteksiz || {}).reduce((t, x) => t + x, 0);
+  const satirlar = [
+    ["İstenen öncelikli bölgelerin yıl içinde öncelik alması", sa.oncelik_kapsam, ye.oncelik_kapsam],
+    ["Yıl sonunda program seviyesi kaldırışlara göre ölçülen seviyeyle aynı", sa.seviye_son_dogru, ye.seviye_son_dogru],
+    ["4+ gün isteyen yeni başlayanın yıl sonunda hâlâ 3 seansta kalması", sa.baslangic_4gun_ustu_kisitli, ye.baslangic_4gun_ustu_kisitli],
+    ["Yıl boyunca bütün programlar 12 ölçütü geçti", sa.denetim_yil_boyu, ye.denetim_yil_boyu],
+    ["Bench press: bir set tekrar aralığının altında kaldı", sa.gogus_alti, ye.gogus_alti],
+    ["Barbell row: bir set tekrar aralığının altında kaldı", sa.sirt_alti, ye.sirt_alti],
+  ];
+  return `<div class="kart"><h3 style="margin-top:0">1 yıllık simülasyon: ${son.n} kişilik veri seti</h3>
+    <p class="ipucu">Sihirbazın bütün sorularına verilmiş cevaplar, kan değerleri ve bench press ile barbell row setlerinden oluşan, test için hazırlanmış bir veri seti (gerçek kişiler değil). Her kişiye program kuruldu, sonra 52 hafta boyunca 5 haftalık döngülerle antrenman yapıldı. Bench ve row'da her seans Takip sayfasının ilerleme kuralı ağırlığı önerdi.</p>
+    <div class="ozet-sayilar">
+      <div><b>${yuzde(son.tamam0)}</b><span>ilk program 12 ölçütün tamamını geçti (${kacis(ilk.tur)}: ${yuzde(ilk.tamam0)})</span></div>
+      <div><b>${desteksiz(son)}</b><span>kişinin seçtiği sınır sitede yoktu (${kacis(ilk.tur)}: ${desteksiz(ilk)}; 14-18-22 set ve 30-75 dk eklendi)</span></div>
+    </div>
+    <div class="tablo-kaydir"><table class="strateji"><thead><tr><th>${kacis(son.tur)}, 52 hafta</th><th>Program bütün yıl aynı</th><th>Takip her döngüde yeniliyor</th></tr></thead>
+      <tbody>${satirlar.map(([ad, a, b]) => `<tr><th>${kacis(ad)}</th><td><b>${yuzde(a)}</b></td><td><b>${yuzde(b)}</b></td></tr>`).join("")}</tbody></table></div>
+    <ol class="tur-listesi">${y.map(t => `<li><b>${kacis(t.tur)}</b> ${kacis(t.aciklama)}</li>`).join("")}</ol>
+    <p class="ipucu">Takip sayfası bu yüzden her 5 haftalık döngü bitince programı yeniliyor: deneyim geçen süre kadar artar, sıradaki öncelikli bölgeler öne geçer. Kalan açıklar 30-45 dakikalık seanslarda yarım setlik hacim farkları ve deadlift ile romanian deadlift'i birlikte yapamayanlarda kalça menteşesi hareketinin olmaması. Kuvvet artışı simülasyonda bir varsayım (seviyeye göre haftada %0,15-1); bu bir tahmin değil, kuralların bir yıl boyunca tutarlı kaldığının sınaması. Betik: scripts/yillik_simulasyon.py.</p></div>`;
+}
+
 async function dogrulamaYukle() {
   const kutu = $("#dogrulama-icerik");
   if (kutu.dataset.dolu) return;
@@ -886,7 +912,9 @@ async function dogrulamaYukle() {
         <ol class="tur-listesi">${p.map(t => `<li><b>${kacis(t.tur)}</b> ${kacis(t.aciklama)}</li>`).join("")}</ol></div>
       <div class="kart"><h3 style="margin-top:0">Ölçüt başına geçme oranı (%)</h3>${isiTablo(p, olcutler)}</div>
       <div class="kart"><h3 style="margin-top:0">Son turda gün sayısına göre</h3><ul class="gun-kirilim">${gunler}</ul>
-        <p class="ipucu" style="margin-top:12px">Kalan hatalar haftada 2-3 gün çalışıp bacak ya da sırta öncelik verenlerde: 80 dakikalık seansa hedef set sığmıyor. Rapor bu kişilere bir gün eklemeyi önerir.</p></div>
+        <p class="ipucu" style="margin-top:12px">${(() => { const [g, x] = Object.entries(pSon.gun).filter(([, x]) => x.n).sort((a, b) => a[1].tamam - b[1].tamam)[0];
+          return `En düşük oran haftada ${g} gün seçenlerde (%${Math.round(x.tamam * 100)}): az günde bir kasın haftalık hedef seti, seans süresine ve bir seansta 11 set sınırına sığmıyor. Rapor bu kişilere gün sayısının nedenini yazar.`; })()}</p></div>
+      ${yillikKart(v.bolumler.yillik)}
       <div class="kart"><h3 style="margin-top:0">Tahlil okuyucu</h3>${cizgiGrafik(k, t => t.rapor_tam * 100, "Hatasız okunan rapor yüzdesi", 560)}
         <ol class="tur-listesi">${k.map(t => `<li><b>${kacis(t.tur)}</b> ${kacis(t.aciklama)}</li>`).join("")}</ol>
         <p class="ipucu" style="margin-top:12px">Kalan hata: birimi kaybolmuş D vitamini satırlarında değerin nmol/L mi ng/mL mi olduğu anlaşılamıyor.</p></div>
@@ -1223,15 +1251,45 @@ function takipYaz(v) {
   try { localStorage.setItem(TAKIP_ANAHTAR, JSON.stringify(v)); return true; } catch { return false; }
 }
 
-function takibeAl(r) {
-  const v = takipOku();
-  v.program = {
-    hedef: r.program.hedef, seviye: r.seviye.seviye, mezosiklus: r.program.mezosiklus, baslangic: yerelTarih(),
-    seans: r.program.gun_sayisi,
+// Takip programı. profil (kan değerleri hariç) ve dongu, 5 haftalık döngü bitince programı yenilemek için saklanır.
+function takipProgrami(r, profil, baslangic, dongu) {
+  const temiz = profil ? { ...profil } : null;
+  if (temiz) delete temiz.kan;
+  return {
+    hedef: r.program.hedef, seviye: r.seviye.seviye, mezosiklus: r.program.mezosiklus, baslangic,
+    seans: r.program.gun_sayisi, profil: temiz, dongu, oncelik: r.program.zayif_bolgeler || [],
     gunler: r.program.gunler.map(g => ({ gun: g.gun, hareketler: g.hareketler.filter(h => h["Bölge"] !== "kardiyo").map(h => ({
       ad: h.Hareket, set: h.Set, tekrar: h.Tekrar, dinlenme: h.Dinlenme, superset: h["Süperset"] || "" })) })),
   };
+}
+function takibeAl(r) {
+  const v = takipOku();
+  v.program = takipProgrami(r, sonProfil, yerelTarih(), 1);
   takipYaz(v);
+}
+
+// Döngü bitti: deneyim geçen süre kadar artar, öncelikler sırayla değişir, program aynı kurallarla yeniden kurulur.
+function yeniDonguHazirla(m, p, hb) {
+  if (!p.profil || !p.dongu || hb.dongu <= p.dongu) return null;
+  const profil = m.donguProfili(p.profil, (hb.dongu - p.dongu) * 5, p.oncelik || []);
+  const r = m.yardimEt(profil);
+  const farklar = [];
+  if (r.program.gun_sayisi !== p.seans) farklar.push(`haftada ${p.seans} yerine ${r.program.gun_sayisi} gün`);
+  if (r.seviye.seviye !== p.seviye) farklar.push(`seviye: ${({ 1: "Başlangıç", 2: "Orta", 3: "İleri" })[r.seviye.seviye]}`);
+  const yeniOncelik = r.program.zayif_bolgeler || [];
+  if (yeniOncelik.join() !== (p.oncelik || []).join()) farklar.push(`öncelik: ${yeniOncelik.join(", ") || "yok"}`);
+  const eski = new Set(p.gunler.flatMap(g => g.hareketler.map(h => `${g.gun}|${h.ad}|${h.set}|${h.tekrar}`)));
+  const yeni = r.program.gunler.flatMap(g => g.hareketler.filter(h => h["Bölge"] !== "kardiyo").map(h => `${g.gun}|${h.Hareket}|${h.Set}|${h.Tekrar}`));
+  const degisen = yeni.filter(x => !eski.has(x)).length + [...eski].filter(x => !yeni.includes(x)).length;
+  return { r, profil, farklar, degisen };
+}
+function yeniDonguKart(y, hb) {
+  const ozet = y.farklar.length ? `Değişenler: ${y.farklar.join("; ")}.` : (y.degisen ? "Set ve hareket dağılımı güncellendi." : "Program aynı kalıyor.");
+  return `<section class="kart genis-kart takip-eski takip-dongu">
+      <h2>${hb.dongu}. döngü başladı</h2>
+      <p>Önceki 5 haftalık döngü bitti. Yeni döngünün programı deneyimine eklenen süreyle${y.farklar.some(f => f.startsWith("öncelik")) ? " ve sıradaki öncelikli bölgelerle" : ""} yeniden kuruldu. ${kacis(ozet)} Kayıtların silinmez; aynı hareketlerin geçmişi korunur.</p>
+      <div class="takip-butonlar"><button type="button" class="ana-buton" id="dongu-yenile">Yeni döngünün programına geç</button>
+        <button type="button" class="ikincil-buton" id="dongu-ayni">Aynı programla devam et</button></div></section>`;
 }
 
 const haftaNo = (p, tarih) => Math.max(0, Math.floor((Date.parse(tarih) - Date.parse(p.baslangic)) / 864e5 / 7));
@@ -1294,6 +1352,8 @@ async function takipCiz(durum = "") {
   if (takipGun == null || takipGun >= p.gunler.length) takipGun = sonSeans ? (sonSeans.gun + 1) % p.gunler.length : 0;
   const g = p.gunler[takipGun];
   const eskiProgram = p.gunler.map(x => x.gun).join("|") !== "İtiş|Çekiş|Bacak";
+  let yeniDongu = null;
+  if (!eskiProgram) { try { yeniDongu = yeniDonguHazirla(m, p, hb); } catch { yeniDongu = null; } }
   const buHafta = v.seanslar.filter(s => haftaNo(p, s.tarih) === hb.no).length;
   const kartlar = g.hareketler.map((h, i) => {
     const gecmis = hareketGecmisi(v, h.ad);
@@ -1342,6 +1402,7 @@ async function takipCiz(durum = "") {
       <h2>Program güncellendi</h2>
       <p>Bu takip eski bölünmüş programına ait. Program artık tek bir İtiş · Çekiş · Bacak döngüsü. Programını yeniden oluşturup <b>Bu programla takibe başla</b>'ya bas; kayıtların silinmez, aynı hareketlerin geçmişi korunur.</p>
       <button type="button" class="ana-buton" id="takip-yeni">Programımı yeniden oluştur</button></section>` : ""}
+    ${yeniDongu ? yeniDonguKart(yeniDongu, hb) : ""}
     <section class="kart genis-kart takip-seans">
       <div class="gun-sekmeleri" role="tablist" aria-label="Antrenman günü">${p.gunler.map((x, i) =>
         `<button type="button" class="gun-sekme" role="tab" aria-selected="${i === takipGun}" data-tgun="${i}">${kacis(x.gun)}</button>`).join("")}</div>
@@ -1370,6 +1431,20 @@ async function takipCiz(durum = "") {
   });
   $("#seans-form").addEventListener("submit", e => { e.preventDefault(); seansKaydet(hb); });
   if (eskiProgram) $("#takip-yeni").addEventListener("click", () => sayfaAc("asistan"));
+  if (yeniDongu) {
+    $("#dongu-yenile").addEventListener("click", () => {
+      const x = takipOku();
+      x.program = takipProgrami(yeniDongu.r, yeniDongu.profil, x.program.baslangic, hb.dongu);
+      takipYaz(x); takipGun = null;
+      takipCiz(`${hb.dongu}. döngünün programı hazır.`);
+    });
+    $("#dongu-ayni").addEventListener("click", () => {
+      // geçen süre deneyime yine eklenir; öncelik sırası değişmez
+      const x = takipOku();
+      x.program.profil = { ...yeniDongu.profil, zayif_bolgeler: x.program.profil.zayif_bolgeler };
+      x.program.dongu = hb.dongu; takipYaz(x); takipCiz();
+    });
+  }
   $("#takip-hafta").addEventListener("change", e => {
     const d = new Date(); d.setDate(d.getDate() - (Number(e.target.value) - 1) * 7);
     const x = takipOku(); x.program.baslangic = yerelTarih(d); takipYaz(x); takipCiz();

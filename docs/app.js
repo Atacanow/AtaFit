@@ -885,7 +885,7 @@ function yillikKart(y) {
     <div class="tablo-kaydir"><table class="strateji"><thead><tr><th>${kacis(son.tur)}, 52 hafta</th><th>Program bütün yıl aynı</th><th>Takip her döngüde yeniliyor</th></tr></thead>
       <tbody>${satirlar.map(([ad, a, b]) => `<tr><th>${kacis(ad)}</th><td><b>${yuzde(a)}</b></td><td><b>${yuzde(b)}</b></td></tr>`).join("")}</tbody></table></div>
     <ol class="tur-listesi">${y.map(t => `<li><b>${kacis(t.tur)}</b> ${kacis(t.aciklama)}</li>`).join("")}</ol>
-    <p class="ipucu">Takip sayfası bu yüzden her 5 haftalık döngü bitince programı yeniliyor: deneyim geçen süre kadar artar, sıradaki öncelikli bölgeler öne geçer. Kalan açıklar 30-45 dakikalık seanslarda yarım setlik hacim farkları ve deadlift ile romanian deadlift'i birlikte yapamayanlarda kalça menteşesi hareketinin olmaması. Kuvvet artışı simülasyonda bir varsayım (seviyeye göre haftada %0,15-1); bu bir tahmin değil, kuralların bir yıl boyunca tutarlı kaldığının sınaması. Betik: scripts/yillik_simulasyon.py.</p></div>`;
+    <p class="ipucu">Takip sayfası bu yüzden her 5 haftalık döngü bitince programı yeniliyor: deneyime yalnızca yapılan seanslar kadar süre eklenir, sıradaki öncelikli bölgeler öne geçer. Kalan açıklar çoğunlukla haftada 2 gün, 45 dakika çalışan yeni başlayanlarda süreye bağlı hacim farkları ve deadlift ile romanian deadlift'i birlikte yapamayanlarda kalça menteşesi hareketinin olmaması. Kuvvet artışı simülasyonda bir varsayım (seviyeye göre haftada %0,15-1); bu bir tahmin değil, kuralların bir yıl boyunca tutarlı kaldığının sınaması. Betik: scripts/yillik_simulasyon.py.</p></div>`;
 }
 
 async function dogrulamaYukle() {

@@ -95,14 +95,17 @@ KALIPLAR = {"squat": "squat kalıbı", "itis_yatay": "yatay itiş", "itis_dikey"
             "cekis": "çekiş", "kalca_mentese": "kalça menteşesi"}
 
 HEDEF_HACIM = {1: (6, 16), 2: (10, 20), 3: (12, 20)}   # kas başına haftalık fraksiyonel set
-# Süre kısıtı: haftada 2-3 gün antrenmanda 80 dakikalık seanslara sığabilecek en yüksek alt hedef.
-# 2 gün: Schoenfeld 2017'deki "orta doz" (5-9 set); 3 gün: 10 set. Rapor bu kullanıcıya gün eklemeyi önerir.
-GUN_KISITI = {2: 6, 3: 10}
-KARIN_ALT = 6
-ZAYIF_EK = 4            # öncelikli bölgede seviye hedefinin üstüne en az bu kadar set
+# Seans kısıtı: seans başına en fazla 17 çalışma seti (SEANS_SET_UST) ve 80 dakikayla, haftalık seans sayısına
+# göre bütün kasların aynı anda ulaşabileceği en yüksek alt hedef, öncelikli bölgenin ek seti ve karın hedefi.
+# Değerler 900 kullanıcılık simülasyonda her seviye ve öncelik birleşimi denenerek bulundu. Haftada 5 setin altı
+# da kas büyütüyor, yalnızca daha az (Schoenfeld 2017); gün eklendikçe hedef yükselir.
+GUN_KISITI = {2: 3, 3: 5, 4: 7, 5: 8, 6: 10}
+KARIN_ALT = {2: 3, 3: 4, 4: 3, 5: 4, 6: 5}
+ZAYIF_EK = {2: 2, 3: 2, 4: 2, 5: 2, 6: 3}   # öncelikli bölgede seviye hedefinin üstüne en az bu kadar set
 ZAYIF_UST = 24
 SEANS_UST = 11          # Remmert ve ark. 2025: seans başına ~11 fraksiyonel set sonrası getiri azalıyor
 SURE_UST = 80           # dakika (pratik sınır)
+SEANS_SET_UST = 17      # bir seansta en fazla çalışma seti (pratik sınır: kaliteyi düşüren uzun seans olmasın)
 DONGU_GUN = 3           # İtiş, Çekiş, Bacak (tüm vücut programında döngü tek gün)
 
 OLCUTLER = [
@@ -114,12 +117,13 @@ OLCUTLER = [
     ("seans_hacmi", "Bir seansta bir kasa en fazla 11 set", ["remmert2025"]),
     ("uzun_pozisyon", "Arka kol, arka bacak ve baldırda uzun pozisyon hareketi var",
      ["maeo2023", "maeo2021", "kinoshita2023"]),
-    ("siralama", "Çok eklemli hareketler tek eklemlilerden önce", ["simao2012"]),
+    ("siralama", "Sinir sistemi tazeyken ağır çok eklemli hareketler önce, tek eklemliler ve küçük kaslar sonra",
+     ["simao2012", "nunes2021", "thomas2018"]),
     ("dinlenme", "Çok eklemlilerde en az 2 dk, tüm hareketlerde en az 60 sn dinlenme",
      ["schoenfeld2016_dinlenme", "singer2024"]),
     ("oncelik", "Öncelikli bölge fazladan set alıyor ve seansın başında", ["simao2012", "pelland2026"]),
     ("temel", "Beş temel hareket kalıbı haftada en az bir kez", ["acsm2009"]),
-    ("sure", "Seans seçtiğin süreyi aşmıyor (seçmediysen 80 dakika)", []),
+    ("sure", "Seans seçtiğin süreyi (seçmediysen 80 dakika) ve 17 çalışma setini aşmıyor", []),
     ("deload", "Deload haftası olan bir mezosiklus planı var", ["bell2023", "rogerson2024"]),
     ("baslangic", "Başlangıçta haftada en fazla 3 seans, tükenişe gitme yok", ["acsm2009", "refalo2023"]),
 ]
@@ -159,13 +163,14 @@ def hedef_araligi(seviye, gun_sayisi, zayif_bolgeler=(), kisisel=None, dongu_gun
     """
     alt, ust = HEDEF_HACIM[seviye]
     alt = min(alt, GUN_KISITI.get(gun_sayisi, alt))
-    karin, zayif_ek = KARIN_ALT, ZAYIF_EK
+    karin_alt, zayif_ek_alt = KARIN_ALT.get(gun_sayisi, 5), ZAYIF_EK.get(gun_sayisi, 2)
+    karin, zayif_ek = karin_alt, zayif_ek_alt
     k = kisisel or {}
     dk, tavan = k.get("seans_dk"), k.get("set_tavani")
     if dk and dk < SURE_UST:
         alt = min(alt, int(alt * dk / SURE_UST))
-        karin = int(KARIN_ALT * dk / SURE_UST)
-        zayif_ek = int(ZAYIF_EK * dk / SURE_UST)
+        karin = int(karin_alt * dk / SURE_UST)
+        zayif_ek = int(zayif_ek_alt * dk / SURE_UST)
     zayif = _kas_listesi(zayif_bolgeler)
     # Her kas her döngüde bir seans çalışır; seansta 11 setten sonrası getiri sağlamadığı için (Remmert 2025)
     # alt hedef, haftalık seans sayısının izin verdiği kadar olabilir.
@@ -240,6 +245,11 @@ def _dongu_hacmi(gunler):
 def set_suresi(h):
     """Bir çalışma setinin dakikası: dinlenme aralığının ortası + 40 sn set."""
     return (_orta_sn(h["Dinlenme"]) + 40) / 60
+
+
+def seans_seti(hareketler):
+    """Seanstaki çalışma seti (kardiyo hariç)."""
+    return sum(h["Set"] for h in hareketler if h["Bölge"] != "kardiyo")
 
 
 def seans_suresi(hareketler):
@@ -340,6 +350,8 @@ def denetle(program, seviye, zayif_bolgeler=()):
 
     sureler = [(g["gun"], seans_suresi(g["hareketler"])) for g in gunler]
     uzun = [f"{ad} {yuvarla(dk):g} dk" for ad, dk in sureler if dk > sure_ust(kisisel)]
+    uzun += [f"{g['gun']} {seans_seti(g['hareketler'])} set" for g in gunler
+             if seans_seti(g["hareketler"]) > SEANS_SET_UST]
     sonuc["sure"] = (not uzun, "; ".join(uzun))
 
     mezo = program.get("mezosiklus") or []

@@ -130,12 +130,13 @@
     function hedefAraligi(seviye, gunSayisi, zayif, kisisel = null, donguGun = D.dongu_gun) {
       let [alt, ust] = D.hedef_hacim[String(seviye)];
       if (String(gunSayisi) in D.gun_kisiti) alt = Math.min(alt, D.gun_kisiti[String(gunSayisi)]);
-      let karin = D.karin_alt, zayifEk = D.zayif_ek;
+      const karinAlt = D.karin_alt[String(gunSayisi)] ?? 5, zayifEkAlt = D.zayif_ek[String(gunSayisi)] ?? 2;
+      let karin = karinAlt, zayifEk = zayifEkAlt;
       const dk = (kisisel || {}).seans_dk, tavan = (kisisel || {}).set_tavani;
       if (dk && dk < D.sure_ust) {
         alt = Math.min(alt, Math.trunc(alt * dk / D.sure_ust));
-        karin = Math.trunc(D.karin_alt * dk / D.sure_ust);
-        zayifEk = Math.trunc(D.zayif_ek * dk / D.sure_ust);
+        karin = Math.trunc(karinAlt * dk / D.sure_ust);
+        zayifEk = Math.trunc(zayifEkAlt * dk / D.sure_ust);
       }
       const zk = kasListesi(zayif), sonuc = {};
       const sigan = Math.floor(D.seans_ust * gunSayisi / donguGun);
@@ -182,6 +183,7 @@
       return [haftalik, gunSayisi, seansEn, bilinmeyen];
     }
     const setSuresi = h => (ortaSn(h.Dinlenme) + 40) / 60;
+    const seansSeti = hareketler => hareketler.filter(h => h["Bölge"] !== "kardiyo").reduce((t, h) => t + h.Set, 0);
     function seansSuresi(hareketler) {
       let dk = 8.0;
       const isinan = new Set(), gruplar = new Map();
@@ -262,6 +264,7 @@
       s.temel = [!eksikKalip.length, eksikKalip.join(", ")];
       const sureler = gunler.map(g => [g.gun, seansSuresi(g.hareketler)]);
       const uzun = sureler.filter(([, dk]) => dk > sureUst(kisisel)).map(([ad, dk]) => `${ad} ${yuvarla(dk)} dk`);
+      gunler.forEach(g => { if (seansSeti(g.hareketler) > D.seans_set_ust) uzun.push(`${g.gun} ${seansSeti(g.hareketler)} set`); });
       s.sure = [!uzun.length, uzun.join("; ")];
       const mezo = program.mezosiklus || [];
       s.deload = [mezo.some(h => h.deload), mezo.length ? "" : "mezosiklus yok"];
@@ -347,6 +350,20 @@
       return liste;
     }
 
+    // Sinir sistemi yükü: öncelikli (⭐) hareketler yerinde kalır, diğerleri yükü yüksekten düşüğe dizilir
+    function yuk(h) {
+      const ad = Object.keys(K.hareketler).find(a => K.hareketler[a][0] === h.Hareket)
+        ?? Object.keys(K.hareketler).find(a => K.hareketler[a][3] === h.Hareket);
+      return K.sinir_yuku[ad] ?? 2;
+    }
+    function sinirSirala(liste) {
+      const yerler = liste.map((h, i) => i).filter(i => !liste[i]["Bölge"].includes("⭐"));
+      const sirali = yerler.map(i => liste[i]).map((h, i) => [-yuk(h), i, h]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map(x => x[2]);
+      yerler.forEach((i, j) => { liste[i] = sirali[j]; });
+      supersetAta(liste);
+      return liste;
+    }
+
     // Hareket çıkarılırsa bir kas döngüde hiç doğrudan çalışmıyor ya da uzun pozisyon hareketi kalmıyorsa true
     function vazgecilmez(gunler, h) {
       const kayit = D.kas_katki[h.Hareket];
@@ -374,15 +391,16 @@
         let en = null;
         gunler.forEach(([, liste], gi) => {
           const asan = D.kaslar.filter(k => seanslar[gi][k] > D.seans_ust || haftalik[k] > aralik[k][1]);
-          const uzun = sureler[gi] > sinir;
+          const cokSet = seansSeti(liste) > D.seans_set_ust;
+          const uzun = sureler[gi] > sinir || cokSet, zorunlu = kisiselVar || cokSet;
           if (!asan.length && !uzun) return;
           liste.forEach((h, hi) => {
             const kayit = D.kas_katki[h.Hareket];
             if (!kayit || !(uzun || asan.some(k => (kayit[1][k] || 0) > 0))) return;
             let asama;
             if (h.Set > 2) asama = 0;
-            else if (kisiselVar && h.Set === 2) asama = 1;
-            else if (kisiselVar && kayit[0] === "tek" && !vazgecilmez(gunler, h)) asama = 2;
+            else if (zorunlu && h.Set === 2) asama = 1;
+            else if (zorunlu && kayit[0] === "tek" && !vazgecilmez(gunler, h)) asama = 2;
             else return;
             const aday = [asama, h["Bölge"].includes("⭐") ? 1 : 0, kayit[0] === "cok" ? 1 : 0, -h.Set, -hi, gi, hi];
             if (!en || kucukMu(aday, en)) en = aday;
@@ -408,6 +426,7 @@
         for (let n = yeni.Set; n > 0; n--) {
           if (katki.some(([m, c]) => haftalik[m] + c * n > aralik[m][1] || seanslar[gi][m] + c * n > D.seans_ust)) continue;
           const deneme = [...liste.map(h => ({ ...h })), { ...yeni, Set: n }];
+          if (seansSeti(deneme) > D.seans_set_ust) continue;
           supersetAta(deneme);
           const sure = seansSuresi(deneme);
           if (sure <= sureUst(kisisel)) {
@@ -443,7 +462,7 @@
             if (!kayit || (kayit[1][kas] || 0) < 1 || h.Set >= K.en_fazla_set) return;
             const katki = Object.entries(kayit[1]).filter(([m]) => m in haftalik);
             if (katki.some(([m, c]) => haftalik[m] + c > aralik[m][1] || seanslar[gi][m] + c > D.seans_ust)) return;
-            if (sureler[gi] + setSuresi(h) > sinir) return;
+            if (sureler[gi] + setSuresi(h) > sinir || seansSeti(liste) + 1 > D.seans_set_ust) return;
             const a = [h.Set, sureler[gi], gi, hi];
             if (!aday || kucukMu(a, aday)) aday = a;
           }));
@@ -595,6 +614,7 @@
       satirlar.forEach(([, l]) => supersetAta(l));
       tasmaDuzelt(satirlar, seviye, zayif, kisisel, gun);
       hacimDengele(satirlar, seviye, zayif, yap, kisisel, gun);
+      satirlar.forEach(([, l]) => sinirSirala(l));
       const program = satirlar.map(([ad, liste]) => ({
         gun: ad, toplam_set: toplamSet(liste), sure_dk: yuvarla(seansSuresi(liste), 5), hareketler: liste,
       }));
@@ -696,6 +716,7 @@
         k.push({ metin: "Aynı harfle eşlenen iki hareket süperset: birini bitirip dinlenmeden diğerine geç, sonra dinlen. Hacim düşmeden seans kısalıyor.", kaynak: ["zhang2025"] });
       if (((program || {}).kisisel || {}).set_tavani)
         k.push({ metin: "Haftalık set sayısı senin söylediğin tavanla sınırlandı. Hacme verilen yanıt kişiden kişiye değişiyor; hacmi kişinin kendi toparlanmasına göre ayarlamak herkese aynı hacmi vermekten daha iyi sonuç veriyor.", kaynak: ["scarpelli2022", "hammarstrom2020"] });
+      k.push({ metin: "Hareketler sinir sistemi yüküne göre sıralı: önce squat ve deadlift gibi ağır, çok eklemli hareketler, sonra makine ve tek eklemliler, en son baldır ve karın. Ağır çok eklemli hareket en uzun toparlanmayı isteyen yüklenme; seansın başındaki hareket kuvvette daha çok gelişiyor. Bir seans en fazla 17 çalışma seti.", kaynak: ["thomas2018", "simao2012", "nunes2021"] });
       if (((program || {}).zayif_bolgeler || []).length)
         k.push({ metin: "Öncelikli bölgenin hareketi seansın başında: seansın ilk hareketleri en iyi uyarıyı alıyor.", kaynak: ["simao2012", "nunes2021"] });
       k.push({ metin: "Çift ilerleme: tekrar aralığının üstüne iki sette ulaşınca ağırlığı artır. Tekrar artırmak da ağırlık artırmak kadar kas büyütüyor.", kaynak: ["plotkin2022"] });

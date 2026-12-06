@@ -760,7 +760,7 @@ $(".sayfa-ici").addEventListener("click", e => {
 /* ------------------------------------------------ bilim sayfası */
 const BILIM_GRUPLAR = [
   ["Hacim ve sıklık", ["schoenfeld2017_hacim", "baz2022_hacim", "pelland2026", "remmert2025", "scarpelli2022", "hammarstrom2020", "schoenfeld2016_frekans", "ramos_campo2024", "acsm2009"]],
-  ["Hareket seçimi", ["maeo2021", "maeo2023", "kinoshita2023", "wolf2023", "simao2012", "nunes2021", "zhang2025",
+  ["Hareket seçimi", ["maeo2021", "maeo2023", "kinoshita2023", "wolf2023", "simao2012", "nunes2021", "thomas2018", "zhang2025",
     "fry2003", "noteboom2024", "madsen1984", "kubo2019", "plotkin2023_kalca", "green2007",
     "schoenfeld_grgic2020", "escamilla2001_diz", "hartmann2013", "edington2018"]],
   ["Yük ve dinlenme", ["schoenfeld2017_yuk", "schoenfeld2021_yuk", "refalo2023", "robinson2024", "schoenfeld2016_dinlenme", "singer2024",
@@ -885,7 +885,7 @@ function yillikKart(y) {
     <div class="tablo-kaydir"><table class="strateji"><thead><tr><th>${kacis(son.tur)}, 52 hafta</th><th>Program bütün yıl aynı</th><th>Takip her döngüde yeniliyor</th></tr></thead>
       <tbody>${satirlar.map(([ad, a, b]) => `<tr><th>${kacis(ad)}</th><td><b>${yuzde(a)}</b></td><td><b>${yuzde(b)}</b></td></tr>`).join("")}</tbody></table></div>
     <ol class="tur-listesi">${y.map(t => `<li><b>${kacis(t.tur)}</b> ${kacis(t.aciklama)}</li>`).join("")}</ol>
-    <p class="ipucu">Takip sayfası bu yüzden her 5 haftalık döngü bitince programı yeniliyor: deneyime yalnızca yapılan seanslar kadar süre eklenir, sıradaki öncelikli bölgeler öne geçer. Kalan açıklar çoğunlukla haftada 2 gün, 45 dakika çalışan yeni başlayanlarda süreye bağlı hacim farkları ve deadlift ile romanian deadlift'i birlikte yapamayanlarda kalça menteşesi hareketinin olmaması. Kuvvet artışı simülasyonda bir varsayım (seviyeye göre haftada %0,15-1); bu bir tahmin değil, kuralların bir yıl boyunca tutarlı kaldığının sınaması. Betik: scripts/yillik_simulasyon.py.</p></div>`;
+    <p class="ipucu">Takip sayfası bu yüzden her 5 haftalık döngü bitince programı yeniliyor: deneyime yalnızca yapılan seanslar kadar süre eklenir, sıradaki öncelikli bölgeler öne geçer. Kalan açıklar çoğunlukla seans 17 sete dolduğunda baldır ve karında yarım setlik hacim farkları, kısa seçilen sürelerde süre aşımı ve deadlift ile romanian deadlift'i birlikte yapamayanlarda kalça menteşesi hareketinin olmaması. Kuvvet artışı simülasyonda bir varsayım (seviyeye göre haftada %0,15-1); bu bir tahmin değil, kuralların bir yıl boyunca tutarlı kaldığının sınaması. Betik: scripts/yillik_simulasyon.py.</p></div>`;
 }
 
 async function dogrulamaYukle() {

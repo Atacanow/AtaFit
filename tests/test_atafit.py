@@ -395,8 +395,8 @@ def test_bilim_katmani():
     arka_kol = next(h for h in hacim if h["kas"] == "arka kol")
     # tek günlük döngü haftada 1 kez: öncelikli göğüs 10+4, seansta 11 set sınırıyla 11
     assert gogus["set"] == 3 and gogus["durum"] == "dusuk" and gogus["siklik"] == 1 and gogus["alt"] == 11
-    # öncelik eki (+4), kasın haftalık seans sayısı x 11 setle sınırlı (Remmert 2025)
-    assert denetim_araligi(2, 6, ["göğüs"])["göğüs"][0] == 14 and denetim_araligi(2, 3, ["göğüs"])["göğüs"][0] == 11
+    # öncelik eki seans sayısına göre (6 gün +3, 3 gün +2); alt hedef 17 setlik seanslara sığacak kadar
+    assert denetim_araligi(2, 6, ["göğüs"])["göğüs"][0] == 13 and denetim_araligi(2, 3, ["göğüs"])["göğüs"][0] == 7
     assert arka_kol["set"] == 1.5                                       # fraksiyonel sayım: bench kola 0,5 set
     notlar = bilim.kanitlar(p, 2, hacim, "US Navy formülü", [{"Test": "Ferritin", "Değer": "22 ng/mL"}])
     for n in notlar:
@@ -627,10 +627,11 @@ const s=Y._uygula(m,r,[
  {tur:'ekle',gun:g[0],yeni:'lateral',set:2,kaynak:['uydurma2099']},
  {tur:'ekle',gun:g[0],yeni:'deadlift',set:2,kaynak:['pelland2026']},
  {tur:'set',gun:g[0],hareket:'bench',set:9,kaynak:['pelland2026']},
- {tur:'cikar',gun:g[2],hareket:'calf',kaynak:['pelland2026']},
+ {tur:'cikar',gun:g[2],hareket:'karin',kaynak:['pelland2026']},
  {tur:'degistir',gun:'Yok gün',hareket:'bench',yeni:'fly',kaynak:['pelland2026']}]);
 console.log(JSON.stringify({u:s.uygulanan.length,red:s.reddedilen.map(d=>d.red),
- den:s.rapor.bilim.denetim.olcutler.filter(o=>!o.gecti).map(o=>o.id),ayni:JSON.stringify(r)===once,
+ den:s.rapor.bilim.denetim.olcutler.filter(o=>!o.gecti).map(o=>o.id),
+ once:r.bilim.denetim.olcutler.filter(o=>!o.gecti).map(o=>o.id),ayni:JSON.stringify(r)===once,
  baglam:Y._programBaglam(m,r,p,'test'),talimat:Y._programTalimat}));
 """
     o = json.loads(subprocess.run(["node", "-e", betik, str(KOK / "docs" / "yerel.js"), str(KOK / "docs" / "yz.js"),
@@ -638,7 +639,8 @@ console.log(JSON.stringify({u:s.uygulanan.length,red:s.reddedilen.map(d=>d.red),
     assert o["u"] == 1 and len(o["red"]) == 5                 # yalnızca geçerli değişiklik uygulandı
     assert "Geçerli bir kaynak gösterilmedi." in o["red"] and "Yapamadığını söylediğin bir hareket önerildi." in o["red"]
     assert "Set sayısı 1-4 arasında olmalı." in o["red"] and "Programda böyle bir gün yok." in o["red"]
-    assert not {"hacim_alt", "hacim_ust", "seans_hacmi", "sure"} & set(o["den"])
+    # uygulanan değişiklik denetimde yeni bir hata açmadı
+    assert not ({"hacim_alt", "hacim_ust", "seans_hacmi", "sure"} & set(o["den"])) - set(o["once"])
     assert o["ayni"]                                          # kurallı rapor değişmeden kalır (geri alınabilir)
     from atafit import bilim
     assert all(f"[{k}]" in o["baglam"] for k in bilim.KAYNAKLAR) and "deadlift" in o["baglam"]

@@ -197,6 +197,12 @@ KAYNAKLAR = {
         url="https://doi.org/10.2165/11597240-000000000-00000",
         ozet="Seansın başında yapılan hareket, tek ya da çok eklemli olsun, daha fazla tekrar ve daha iyi kazanım "
              "sağlıyor; öncelik verilen kas seansın başında çalıştırılmalı."),
+    "thomas2018": dict(
+        yazar="Thomas, Brownstein, Dent ve ark.", yil=2018, dergi="Medicine & Science in Sports & Exercise",
+        baslik="Ağır direnç, sıçrama ve sprint antrenmanından sonra nöromüsküler yorgunluk",
+        url="https://doi.org/10.1249/MSS.0000000000001733",
+        ozet="Ağır squat (10 x 5, 1RM'nin %80'i) sonrası istemli aktivasyon 48 saat düşük kaldı, yorgunluk ancak 72 "
+             "saatte geçti; sıçrama ve sprintten daha uzun sürdü. Yorgunluğun büyük kısmı kasın kendisindeydi."),
     "nunes2021": dict(
         yazar="Nunes ve ark.", yil=2021, dergi="European Journal of Sport Science",
         baslik="Hareket sırasının kuvvet ve hipertrofiye etkisi (meta-analiz)",
@@ -362,7 +368,8 @@ BULGULAR = [
          eksen="Ortalama kas büyümesi", kaynak=["schoenfeld2017_hacim"],
          veri=[["Haftada 5 setten az", 5.4], ["5-9 set", 6.6], ["10 set ve üstü", 9.8]],
          sonuc="Haftada 10 ve üzeri set, 5'ten az sete göre yaklaşık 1,8 kat büyüme getirdi (15 çalışmanın meta-analizi).",
-         programda="Program her kasa seviyene göre haftada 6-20 set, öncelikli bölgene 24'e kadar set verir."),
+         programda="Program her kasa seviyene ve haftalık gün sayına göre haftada 3-20 set verir; bir seans en fazla 17 "
+                   "set olduğu için az günde hedef düşük, gün eklendikçe yükselir."),
     dict(id="frekans", baslik="Sıklık: haftada 2 gün 1 günden biraz iyi, ama asıl belirleyici set sayısı", tur="cubuk",
          birim="", eksen="Büyüme etki büyüklüğü",
          kaynak=["schoenfeld2016_frekans", "pelland2026", "ramos_campo2024", "acsm2009"],
@@ -527,6 +534,11 @@ def kanitlar(p, seviye, hacim, yag_kaynagi, kan_sonuclari=None, program=None):
                            "değişiyor; hacmi kişinin kendi toparlanmasına göre ayarlamak herkese aynı hacmi vermekten "
                            "daha iyi sonuç veriyor.",
                   "kaynak": ["scarpelli2022", "hammarstrom2020"]})
+    k.append({"metin": "Hareketler sinir sistemi yüküne göre sıralı: önce squat ve deadlift gibi ağır, çok eklemli "
+                       "hareketler, sonra makine ve tek eklemliler, en son baldır ve karın. Ağır çok eklemli hareket en "
+                       "uzun toparlanmayı isteyen yüklenme; seansın başındaki hareket kuvvette daha çok gelişiyor. Bir "
+                       "seans en fazla 17 çalışma seti.",
+              "kaynak": ["thomas2018", "simao2012", "nunes2021"]})
     if (program or {}).get("zayif_bolgeler"):
         k.append({"metin": "Öncelikli bölgenin hareketi seansın başında: seansın ilk hareketleri en iyi uyarıyı alıyor.",
                   "kaynak": ["simao2012", "nunes2021"]})

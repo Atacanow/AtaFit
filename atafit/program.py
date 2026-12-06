@@ -82,6 +82,20 @@ DINLENME = {
     "yag_yakma":    {"ana": "2 dk", "yardimci": "2 dk", "izole": "60 sn", "kucuk": "60 sn"},
     "genel_saglik": {"ana": "2 dk", "yardimci": "2 dk", "izole": "60 sn", "kucuk": "60 sn"},
 }
+# Sinir sistemi yükü (5 en yüksek): seansta önce ağır, çok eklemli, omurgaya yük bindiren hareketler gelir,
+# sinir sistemi tazeyken. Ağır squat sonrası istemli aktivasyon 48 saat düşük kalıyor (Thomas 2018); seansın
+# başındaki hareket kuvvette daha çok gelişiyor (Simão 2012, Nunes 2021). Sonra makine ve tek eklemli hareketler,
+# en son küçük kaslar (baldır, karın).
+SINIR_YUKU = {
+    "deadlift": 5, "squat": 5,
+    "bench": 4, "military": 4, "row": 4, "rdl": 4, "barfiks": 4, "dips": 4,
+    "incline": 3, "incline_db": 3, "omuz_press": 3, "hack": 3, "bulgarian": 3, "hip_thrust": 3, "lat": 3,
+    "lat_dar": 3, "kablo_row": 3, "leg_press": 3,
+    "fly": 2, "skull": 2, "overhead": 2, "pushdown": 2, "barbell_curl": 2, "incline_curl": 2, "preacher": 2,
+    "leg_curl": 2, "leg_curl_yat": 2, "leg_ext": 2, "delt_fly": 2,
+    "lateral": 1, "hammer": 1, "wrist": 1, "calf": 1, "calf_otur": 1, "karin": 1, "bacak_kaldir": 1, "boyun": 1,
+    "kardiyo": 0,
+}
 UC_SETLIK = {"calf", "calf_otur", "karin", "bacak_kaldir"}   # baldır ve karın daha fazla set kaldırır
 TUKENISE_KADAR = {"lateral"}           # orta ve ileri seviyede son set tükenişe kadar
 
@@ -312,7 +326,7 @@ def _oncelik_sirasi(gunler, zayif):
 
 
 # Aynı anda öncelik verilebilecek bölge sayısı: az günde bir bölgeye uzmanlaş (Weider öncelik ilkesi),
-# sıradakine 4-6 haftalık döngü bitince geç. Fazlası 80 dakikalık seanslara sığmıyor (simülasyon testi).
+# sıradakine 4-6 haftalık döngü bitince geç. Fazlası 17 setlik, 80 dakikalık seanslara sığmıyor (simülasyon testi).
 ONCELIK_SINIRI = {2: 1, 3: 1, 4: 2, 5: 3, 6: 3}
 
 
@@ -346,6 +360,8 @@ def program_olustur(seviye, hedef, haftalik_gun, zayif_bolgeler=(), kisisel=None
         superset_ata(liste)
     tasma_duzelt(satirlar, seviye, zayif, kisisel, gun)
     hacim_dengele(satirlar, seviye, zayif, satir, True, kisisel, gun)
+    for _, liste in satirlar:
+        sinir_sirala(liste)
     program = [(ad, pd.DataFrame(liste)) for ad, liste in satirlar]
     return program, dict(HEDEF_AYAR[hedef], oncelik=zayif, ertelenen=ertelenen, kisisel=kisisel, seans=gun)
 
@@ -391,6 +407,22 @@ def superset_ata(liste):
     return liste
 
 
+def _yuk(h):
+    anahtar = next((a for a, v in HAREKETLER.items() if h["Hareket"] == v[0]), None) or         next((a for a, v in HAREKETLER.items() if h["Hareket"] == v[3]), None)
+    return SINIR_YUKU.get(anahtar, 2)
+
+
+def sinir_sirala(liste):
+    """Seansı sinir sistemi yüküne göre sıralar: öncelikli (⭐) hareketler yerinde kalır, diğerleri kendi
+    yerlerinde yükü yüksekten düşüğe dizilir (eşitlikte mevcut sıra). Süpersetler yeniden eşlenir."""
+    yerler = [i for i, h in enumerate(liste) if "⭐" not in h["Bölge"]]
+    sirali = sorted((liste[i] for i in yerler), key=lambda h: -_yuk(h))
+    for i, h in zip(yerler, sirali):
+        liste[i] = h
+    superset_ata(liste)
+    return liste
+
+
 def _vazgecilmez(gunler, h):
     """Hareket çıkarılırsa bir kas döngüde hiç doğrudan çalışmıyor ya da uzun pozisyon hareketi kalmıyorsa True."""
     kayit = denetim.KAS_KATKI.get(h["Hareket"])
@@ -417,8 +449,9 @@ def _durum(gunler):
 
 
 def tasma_duzelt(gunler, seviye, zayif, kisisel=None, seans=None):
-    """Öncelikli bölgeye eklenen setler bir sınırı aşarsa (seans süresi, seansta kas başına 11 set, haftalık üst
-    sınır) 2'den fazla setli hareketlerden set geri alınır: önce öncelikli olmayan, önce tek eklemli olan.
+    """Öncelikli bölgeye eklenen setler bir sınırı aşarsa (seans süresi, seansta 17 çalışma seti, seansta kas
+    başına 11 set, haftalık üst sınır) 2'den fazla setli hareketlerden set geri alınır: önce öncelikli olmayan,
+    önce tek eklemli olan.
 
     Kullanıcı bir set tavanı ya da kısa seans seçtiyse bu yetmeyebilir: o zaman 2 setli hareketler 1 sete iner,
     o da yetmezse 1 setli tek eklemli hareket çıkarılır. Tavan kullanıcının sınırı olduğu için hedefin önüne geçer.
@@ -432,7 +465,9 @@ def tasma_duzelt(gunler, seviye, zayif, kisisel=None, seans=None):
         adaylar = []
         for gi, (_, liste) in enumerate(gunler):
             asan = {k for k in denetim.KASLAR if seanslar[gi][k] > denetim.SEANS_UST or haftalik[k] > aralik[k][1]}
-            uzun = sureler[gi] > sinir
+            cok_set = denetim.seans_seti(liste) > denetim.SEANS_SET_UST
+            uzun = sureler[gi] > sinir or cok_set
+            zorunlu = kisisel_var or cok_set
             if not asan and not uzun:
                 continue
             for hi, h in enumerate(liste):
@@ -441,9 +476,9 @@ def tasma_duzelt(gunler, seviye, zayif, kisisel=None, seans=None):
                     continue
                 if h["Set"] > 2:
                     asama = 0
-                elif kisisel_var and h["Set"] == 2:
+                elif zorunlu and h["Set"] == 2:
                     asama = 1
-                elif kisisel_var and kayit[0] == "tek" and not _vazgecilmez(gunler, h):
+                elif zorunlu and kayit[0] == "tek" and not _vazgecilmez(gunler, h):
                     asama = 2
                 else:
                     continue
@@ -489,7 +524,8 @@ def hacim_dengele(gunler, seviye, zayif, satir=None, supersetler=False, kisisel=
                     if any(haftalik[m] + c > aralik[m][1] or seanslar[gi][m] + c > denetim.SEANS_UST
                            for m, c in katki.items()):
                         continue
-                    if sureler[gi] + denetim.set_suresi(h) > sinir:
+                    if sureler[gi] + denetim.set_suresi(h) > sinir or \
+                            denetim.seans_seti(liste) + 1 > denetim.SEANS_SET_UST:
                         continue
                     anahtar = (h["Set"], sureler[gi], gi, hi)
                     if aday is None or anahtar < aday:
@@ -580,6 +616,8 @@ def _hareket_ekle(gunler, kas, satir, haftalik, aralik, seanslar, supersetler, k
                    for m, c in katki.items()):
                 continue
             deneme = [dict(h) for h in liste] + [dict(yeni, Set=n)]
+            if denetim.seans_seti(deneme) > denetim.SEANS_SET_UST:
+                continue
             if supersetler:
                 superset_ata(deneme)
             sure = denetim.seans_suresi(deneme)

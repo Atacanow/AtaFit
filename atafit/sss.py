@@ -32,8 +32,8 @@ SSS = [
          anahtar=["kac set", "set sayisi", "haftalik set", "hacim", "hacmi", "set$", "toplam set", "seri",
                   "haftada kac set"],
          cevap="Haftalık set arttıkça büyüme artıyor ama her ek setin katkısı azalıyor. Haftada 10 ve üzeri set, "
-               "5'ten aza göre belirgin daha çok büyüme sağladı. AtaFit seviyene göre kas başına 6-20 set, öncelikli "
-               "bölgene 24'e kadar set hedefler. Doğrudan çalışan set 1, yardımcı set 0,5 sayılır.",
+               "5'ten aza göre belirgin daha çok büyüme sağladı. AtaFit seviyene ve haftalık gün sayına göre kas "
+               "başına 3-20 set hedefler; bir seans en fazla 17 set olduğundan az günde hedef düşük kalır. Doğrudan çalışan set 1, yardımcı set 0,5 sayılır.",
          kaynak=["schoenfeld2017_hacim", "pelland2026", "baz2022_hacim"], kisisel="hacim"),
     dict(id="iki_set", konu="Program", soru="Neden her harekette sadece 2 set var?",
          anahtar=["2 set", "iki set", "az set", "sadece 2", "neden 2", "neden iki", "3 set", "4 set", "set az"],

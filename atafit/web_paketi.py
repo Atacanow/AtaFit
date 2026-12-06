@@ -46,7 +46,8 @@ def kurallar():
     return {
         "kan_referans": kan.KAN_REFERANS, "onerilen_panel": kan.ONERILEN_PANEL,
         "bolgeler": program.BOLGELER, "hareketler": program.HAREKETLER, "gunler": program.GUNLER,
-        "splitler": {str(s): {str(g): v for g, v in d.items()} for s, d in program.SPLITLER.items()},
+        "dongu": program.DONGU, "gun_kaslari": program.GUN_KASLARI, "her_gune": program.HER_GUNE,
+        "seans_araligi": {str(s): list(v) for s, v in program.SEANS_ARALIGI.items()},
         "tekrar": program.TEKRAR, "tekrar_baslangic": program.TEKRAR_BASLANGIC, "dinlenme": program.DINLENME,
         "zayif_ek": program.ZAYIF_EK, "ek_hareket": program.EK_HAREKET, "en_fazla_set": program.EN_FAZLA_SET,
         "alternatif": program.ALTERNATIF, "set_tavanlari": list(program.SET_TAVANLARI),
@@ -62,7 +63,7 @@ def kurallar():
                     "hedef_hacim": {str(k): v for k, v in denetim.HEDEF_HACIM.items()},
                     "gun_kisiti": {str(k): v for k, v in denetim.GUN_KISITI.items()},
                     "karin_alt": denetim.KARIN_ALT, "zayif_ek": denetim.ZAYIF_EK, "zayif_ust": denetim.ZAYIF_UST,
-                    "seans_ust": denetim.SEANS_UST, "sure_ust": denetim.SURE_UST,
+                    "seans_ust": denetim.SEANS_UST, "sure_ust": denetim.SURE_UST, "dongu_gun": denetim.DONGU_GUN,
                     "olcutler": [{"id": i, "ad": ad, "kaynak": k} for i, ad, k in denetim.OLCUTLER]},
         "bilim": {"kaynaklar": bilim.KAYNAKLAR, "hacim_kaynak": bilim.HACIM_KAYNAK,
                   "aktivite": bilim.AKTIVITE, "kcal_kg": bilim.KCAL_KG_YAG,

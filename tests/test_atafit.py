@@ -72,14 +72,21 @@ def test_yag_orani():
 
 def test_program_kurallari():
     from atafit.program import program_olustur, toplam_set
-    program, _ = program_olustur(1, "kas_kazanimi", 6, ["omuz"])
-    assert len(program) == 3 and program[0][0].startswith("Tüm vücut")  # başlangıç: 3 gün tüm vücut
+    program, ayar = program_olustur(1, "kas_kazanimi", 6, ["omuz"])
+    assert [g for g, _ in program] == ["İtiş", "Çekiş", "Bacak"] and ayar["seans"] == 3  # başlangıç: en fazla 3 seans
     assert "Deadlift" not in str(program) and "Squat" not in str(program)  # başlangıçta güvenli alternatifler
     assert set(program[0][1]["Tekrar"]) <= {"8-10", "8-12", "10-12", "12-15"}  # ACSM: yeni başlayana 8-12 tekrar
     program, ayar = program_olustur(3, "kas_kazanimi", 6, ["kalça"])
     adlar = [g for g, _ in program]
-    assert adlar == ["Çekiş A", "İtiş A", "Bacak A", "Çekiş B", "İtiş B", "Bacak B"]   # her kas haftada 2 gün
-    itis = dict(program)["İtiş A"].set_index("Hareket")
+    assert adlar == ["İtiş", "Çekiş", "Bacak"] and ayar["seans"] == 6     # tek PPL döngüsü, haftada iki tur
+    # her gün yalnızca kendi kaslarını çalıştırır (baldır ve karın her güne eklenebilir)
+    from atafit import denetim
+    from atafit.program import GUN_KASLARI, HER_GUNE
+    for g, t in program:
+        for ad in t["Hareket"]:
+            ana = [k for k, c in denetim.KAS_KATKI[ad][1].items() if c >= 1]
+            assert all(k in GUN_KASLARI[g] + HER_GUNE for k in ana), (g, ad)
+    itis = dict(program)["İtiş"].set_index("Hareket")
     assert itis.loc["Bench press", "Tekrar"] == "4-6" and itis.loc["Bench press", "Set"] >= 2    # ağır temel hareket
     assert itis.loc["Lateral raise", "Tekrar"] == "tükenişe kadar"
     tum = str(program)
@@ -97,10 +104,11 @@ def test_program_kurallari():
 def test_denetim_ve_simulasyon_olcutleri():
     from atafit import denetim
     from atafit.program import mezosiklus, program_olustur
-    for seviye, gun in ((1, 3), (2, 4), (2, 6), (3, 5)):
+    for seviye, gun in ((1, 2), (1, 3), (2, 3), (2, 4), (2, 6), (3, 5)):
         program, ayar = program_olustur(seviye, "kas_kazanimi", gun, [])
         gunler = [{"gun": g, "hareketler": t.to_dict("records")} for g, t in program]
-        d = denetim.denetle({"gunler": gunler, "mezosiklus": mezosiklus(seviye)}, seviye, ayar["oncelik"])
+        d = denetim.denetle({"gunler": gunler, "gun_sayisi": ayar["seans"], "mezosiklus": mezosiklus(seviye)},
+                            seviye, ayar["oncelik"])
         assert d["tamam"], (seviye, gun, [o for o in d["olcutler"] if not o["gecti"]])
         assert not d["bilinmeyen"] and max(d["sure_dk"]) <= denetim.SURE_UST
     # bilerek kötü program: denetim yakalamalı
@@ -327,6 +335,7 @@ def test_tarayici_motoru_python_ile_ayni(ortam):
 
 def test_bilim_katmani():
     from atafit import bilim, program as P
+    from atafit.denetim import hedef_araligi as denetim_araligi
     # Her kanıt notunun kaynağı listede olmalı
     p = dict(hedef="yag_yakma", dinlenme_sn=45, su=1.2, cinsiyet="Erkek")
     hacim = bilim.haftalik_hacim([{"gun": "x", "hareketler": [
@@ -334,17 +343,19 @@ def test_bilim_katmani():
         {"Bölge": "kardiyo", "Hareket": "Kardiyo (orta tempo)", "Set": 1}]}], 2, ["göğüs"])
     gogus = next(h for h in hacim if h["kas"] == "göğüs")
     arka_kol = next(h for h in hacim if h["kas"] == "arka kol")
-    assert gogus["set"] == 3 and gogus["durum"] == "dusuk" and gogus["siklik"] == 1 and gogus["alt"] == 14   # 10 + öncelik 4
+    assert gogus["set"] == 3 and gogus["durum"] == "dusuk" and gogus["siklik"] == 1 and gogus["alt"] == 10
+    # öncelik eki (+4), kasın haftalık seans sayısı x 11 setle sınırlı (Remmert 2025)
+    assert denetim_araligi(2, 6, ["göğüs"])["göğüs"][0] == 14 and denetim_araligi(2, 3, ["göğüs"])["göğüs"][0] == 11
     assert arka_kol["set"] == 1.5                                       # fraksiyonel sayım: bench kola 0,5 set
     notlar = bilim.kanitlar(p, 2, hacim, "US Navy formülü", [{"Test": "Ferritin", "Değer": "22 ng/mL"}])
     for n in notlar:
         assert n["kaynak"] and all(k in bilim.KAYNAKLAR for k in n["kaynak"])
     kaynaklar = {k for n in notlar for k in n["kaynak"]}
     assert {"singer2024", "potter2022", "ais_demir", "wilson2012", "bell2023", "efsa2010_su"} <= kaynaklar
-    # 6 günlük programda her kas hedef aralığında ve haftada en az 2 gün
-    prog, _ = P.program_olustur(2, "kas_kazanimi", 6, [])
+    # 6 gün: PPL döngüsü haftada iki kez döner; her kas hedef aralığında ve haftada en az 2 kez
+    prog, ayar = P.program_olustur(2, "kas_kazanimi", 6, [])
     gunler = [{"gun": g, "hareketler": t.to_dict("records")} for g, t in prog]
-    assert all(h["durum"] == "uygun" and h["siklik"] >= 2 for h in bilim.haftalik_hacim(gunler, 2))
+    assert all(h["durum"] == "uygun" and h["siklik"] >= 2 for h in bilim.haftalik_hacim(gunler, 2, (), None, ayar["seans"]))
     # Beslenme: yağ yakmada kalori idamenin altında, protein yağsız kütleye göre; kas kazanımında üstünde
     yy = bilim.beslenme("Erkek", 25, 80, 180, 20, "yag_yakma", 4, 2)
     assert yy["kalori"][1] < yy["idame"] and yy["protein_g"] == [147, 198]   # 64 kg yağsız x 2,3-3,1
@@ -561,11 +572,11 @@ const p={yas:28,cinsiyet:'Erkek',kilo:84,boy_cm:180,yag_orani:16,dinlenik_nabiz:
  spor_yili:4,hedef:'kas_kazanimi',zayif_bolgeler:['sırt'],kisisel:{set_tavani:16,kacinilan:['deadlift']}};
 const r=m.yardimEt(p),g=r.program.gunler.map(x=>x.gun),once=JSON.stringify(r);
 const s=Y._uygula(m,r,[
- {tur:'degistir',gun:g[0],hareket:'skull',yeni:'pushdown',kaynak:['pelland2026']},
+ {tur:'degistir',gun:g[0],hareket:'pushdown',yeni:'skull',kaynak:['pelland2026']},
  {tur:'ekle',gun:g[0],yeni:'lateral',set:2,kaynak:['uydurma2099']},
  {tur:'ekle',gun:g[0],yeni:'deadlift',set:2,kaynak:['pelland2026']},
- {tur:'set',gun:g[0],hareket:'row',set:9,kaynak:['pelland2026']},
- {tur:'cikar',gun:g[0],hareket:'calf',kaynak:['pelland2026']},
+ {tur:'set',gun:g[0],hareket:'bench',set:9,kaynak:['pelland2026']},
+ {tur:'cikar',gun:g[2],hareket:'calf',kaynak:['pelland2026']},
  {tur:'degistir',gun:'Yok gün',hareket:'bench',yeni:'fly',kaynak:['pelland2026']}]);
 console.log(JSON.stringify({u:s.uygulanan.length,red:s.reddedilen.map(d=>d.red),
  den:s.rapor.bilim.denetim.olcutler.filter(o=>!o.gecti).map(o=>o.id),ayni:JSON.stringify(r)===once,

@@ -2,77 +2,54 @@
 <html lang="tr">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>AtaFit · Kanıta dayalı antrenman asistanı</title>
-  <meta name="description" content="Seviyeni tahmin eden, sana özel haftalık program çıkaran ve her önerisini hakemli bir araştırmaya dayandıran ücretsiz antrenman asistanı.">
-  <meta name="theme-color" content="#F6F5F1" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#101214" media="(prefers-color-scheme: dark)">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AtaFit — Kişisel sporcu asistanın</title>
+  <meta name="description" content="Seviyeni tahmin eden, sana özel İtiş-Çekiş-Bacak programı çıkaran ve her önerisini hakemli bir araştırmaya dayandıran ücretsiz antrenman asistanı.">
+  <meta name="theme-color" content="#1E2227">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="ikon/ikon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="ikon/ikon-180.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <script>try { const t = localStorage.getItem("atafit_tema"); if (t) document.documentElement.dataset.tema = t; } catch {}</script>
-  <link rel="stylesheet" href="style.css?v=20261209">
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800;900&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css?v=20261210">
 </head>
 <body>
-  <a class="atla-icerik" href="#icerik">İçeriğe geç</a>
-
   <header class="ust">
-    <div class="ust-ic">
-      <a class="logo" href="./" aria-label="AtaFit ana sayfa">
-        <svg viewBox="0 0 512 512" aria-hidden="true"><rect width="512" height="512" rx="120" class="logo-zemin"/><g class="logo-isaret"><rect x="118" y="244" width="276" height="24" rx="12"/><rect x="152" y="166" width="40" height="180" rx="14"/><rect x="320" y="166" width="40" height="180" rx="14"/><rect x="104" y="200" width="32" height="112" rx="12"/><rect x="376" y="200" width="32" height="112" rx="12"/></g></svg>
-        <span>AtaFit</span>
-      </a>
-      <nav class="sekmeler" aria-label="Sayfalar">
-        <button class="sekme aktif" data-sayfa="asistan" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16M7 8v8M17 8v8M2.5 10v4M21.5 10v4"/></svg><span>Program</span></button>
-        <button class="sekme" data-sayfa="takip"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V5M4 19h16M8 15l4-4 3 3 5-6"/></svg><span>Takip</span></button>
-        <button class="sekme" data-sayfa="formlar"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="4.5" r="2"/><path d="M12 7v6M12 13l-4 7M12 13l4 7M6 10h12"/></svg><span>Hareketler</span></button>
-        <button class="sekme" data-sayfa="bilim"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h10l4 4v12H5zM15 4v4h4M8 12h8M8 16h6"/></svg><span>Bilim</span></button>
-        <button class="sekme" data-sayfa="yontem"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span>Yöntem</span></button>
-      </nav>
-      <div class="ust-arac">
-        <button type="button" class="ikon-buton" id="tema" aria-label="Koyu temaya geç"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="ay" d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/><g class="gunes"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></g></svg></button>
-        <button type="button" class="soru-ac" id="soru-ac" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a8.5 8.5 0 0 1-12.3 7.6L3 21l1.4-5.4A8.5 8.5 0 1 1 21 12z"/></svg><span>Soru sor</span></button>
-      </div>
-    </div>
+    <a class="logo" href="./">Ata<span>Fit</span></a>
+    <nav class="sekmeler" aria-label="Sayfalar">
+      <button class="sekme aktif" data-sayfa="asistan" aria-current="page">Asistan</button>
+      <button class="sekme" data-sayfa="takip">Takip</button>
+      <button class="sekme" data-sayfa="formlar">Form</button>
+      <button class="sekme" data-sayfa="bilim">Bilim</button>
+      <button class="sekme" data-sayfa="dogrulama">Doğrulama</button>
+      <button class="sekme" data-sayfa="model">Model</button>
+    </nav>
   </header>
 
-  <main id="icerik">
-    <!-- ======================= PROGRAM (ASİSTAN) ======================= -->
+  <main>
+    <!-- ======================= ASİSTAN ======================= -->
     <section id="asistan" class="sayfa">
 
+      <!-- Karşılama -->
       <div id="karsilama" class="karsilama">
-        <div class="kahraman">
-          <div class="kahraman-metin">
-            <p class="ust-baslik">Kanıta dayalı antrenman asistanı</p>
-            <h1>Sana göre bir program.<br><em>Her önerinin</em> arkasında bir araştırma.</h1>
-            <p class="giris">Birkaç soruyu cevapla; seviyeni tahmin edelim, yağ oranını hesaplayalım ve haftalık programını çıkaralım. Set sayısından dinlenme süresine kadar her karar hakemli bir çalışmaya bağlı.</p>
-            <div class="kahraman-butonlar">
-              <button class="ana-buton buyuk" id="basla" type="button">Programımı oluştur</button>
-              <button class="metin-buton" type="button" data-git="yontem">Nasıl çalışıyor?</button>
-            </div>
-            <p class="kucuk">Yaklaşık 2 dakika. Hesap gerekmez; bilgilerin tarayıcında kalır.</p>
-          </div>
-          <dl class="kahraman-sayilar" aria-label="AtaFit'in dayanakları">
-            <div><dt id="sayi-kaynak">54</dt><dd>hakemli kaynak</dd></div>
-            <div><dt id="sayi-hareket">36</dt><dd>hareketin doğru yapılışı</dd></div>
-            <div><dt id="sayi-veri">973</dt><dd>kişilik veriyle eğitilen model</dd></div>
-          </dl>
-        </div>
-
-        <ol class="adimlar-tanitim">
-          <li><span>1</span><h2>Kendini anlat</h2><p>Yaş, ölçüler, antrenman düzenin ve hedefin. İstersen kan tahlilin.</p></li>
-          <li><span>2</span><h2>Raporunu al</h2><p>Seviyen, yağ oranın, beslenme hedefin ve gün gün programın tek sayfada.</p></li>
-          <li><span>3</span><h2>İlerlemeni takip et</h2><p>Setlerini yaz; bir sonraki seansta hangi ağırlıkla başlayacağını söyleyelim.</p></li>
-        </ol>
+        <h1>Barı yükle,<br>planını kaldır.</h1>
+        <p>Yedi kısa adımda seni tanıyalım. Her adım bara bir plaka takar; sonunda kan değerlerin, seviyen ve sana göre ayarlanmış İtiş · Çekiş · Bacak programın tek raporda.</p>
+        <button class="ana-buton" id="basla" type="button">Bana yardım et</button>
+        <p class="kucuk">Yaklaşık 2 dakika sürer. Bilgilerin tarayıcında kalır.</p>
       </div>
 
+      <!-- Sihirbaz -->
       <div id="sihirbaz" class="sihirbaz gizli">
-        <div class="ilerleme" aria-live="polite">
-          <div class="ilerleme-ust"><span id="adim-ad">Seni tanıyalım</span><span class="adim-sayac">Adım <b id="adim-no">1</b> / 7</span></div>
-          <div class="ilerleme-iz" role="progressbar" aria-label="Form ilerlemesi" aria-valuemin="1" aria-valuemax="7" aria-valuenow="1"><i id="ilerleme-dolgu"></i></div>
+        <div class="ilerleme">
+          <svg id="ilerleme-bar" viewBox="0 0 600 120" role="img" aria-label="İlerleme">
+            <rect class="bar" x="0" y="55" width="600" height="10" rx="4"/>
+            <rect class="kol" x="150" y="48" width="300" height="24" rx="5"/>
+            <rect class="yaka" x="440" y="40" width="12" height="40" rx="3"/>
+            <rect class="yaka" x="148" y="40" width="12" height="40" rx="3"/>
+            <g id="plakalar"></g>
+          </svg>
+          <p class="adim-sayac" aria-live="polite"><span id="adim-no">1</span> / 7</p>
         </div>
 
         <form id="form" novalidate>
@@ -150,10 +127,9 @@
             <p class="aciklama">İsteğe bağlı. Yoksa atla; sana hangi testleri yaptırman gerektiğini söyleriz.</p>
             <label class="dosya">
               <input id="pdf" type="file" accept="application/pdf">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>
               <span><b>Tahlil PDF'ini yükle</b><small id="pdf-durum">PDF tarayıcında okunur; izin vermezsen hiçbir yere kaydedilmez.</small></span>
             </label>
-            <details id="kan-detay" class="acilir">
+            <details id="kan-detay">
               <summary>Değerleri elle gir</summary>
               <div class="kan-izgara" id="kan-alanlar"></div>
             </details>
@@ -200,74 +176,75 @@
 
           <p class="hata" id="form-hata" role="alert"></p>
           <div class="gezinme">
-            <button type="button" class="ikincil-buton" id="geri">Geri</button>
-            <span class="bosluk"></span>
-            <button type="button" class="metin-buton gizli" id="atla">Bu adımı atla</button>
+            <button type="button" class="geri-buton" id="geri">Geri</button>
+            <button type="button" class="atla-buton gizli" id="atla">Atla</button>
             <button type="submit" class="ana-buton" id="ileri">Devam</button>
           </div>
         </form>
       </div>
 
+      <!-- Rapor -->
       <div id="rapor" class="rapor gizli" aria-live="polite"></div>
     </section>
 
     <!-- ======================= TAKİP ======================= -->
     <section id="takip" class="sayfa gizli">
-      <header class="sayfa-bas">
-        <p class="ust-baslik">Takip</p>
+      <div class="karsilama sol">
         <h1>İdman defterin</h1>
-        <p class="giris">Her sette kaç kilo ile kaç tekrar yaptığını yaz. Bir sonraki seansta hangi ağırlıkla başlayacağını kayıtlarına bakarak söyleriz. Kayıtlar yalnızca bu tarayıcıda durur.</p>
-      </header>
+        <p>İtiş, Çekiş ve Bacak günlerini sırayla yap; her sette kaç kilo ile kaç tekrar yaptığını yaz. Bir sonraki seansta hangi ağırlıkla başlayacağını kayıtlarına bakarak söyleriz. Kayıtlar yalnızca bu tarayıcıda durur.</p>
+      </div>
       <div id="takip-icerik" class="takip-icerik"></div>
     </section>
 
-    <!-- ======================= HAREKETLER ======================= -->
+    <!-- ======================= FORM ======================= -->
     <section id="formlar" class="sayfa gizli">
-      <header class="sayfa-bas">
-        <p class="ust-baslik">Hareketler</p>
-        <h1>Doğru yapılış</h1>
-        <p class="giris">Programdaki her hareketin canlandırması, nasıl yapıldığı ve sık yapılan hataları. Kaydırıcıyla hareketin her anında durabilirsin. Bu bir gösterimdir, senin formunu değerlendirmez.</p>
-      </header>
-      <div id="formlar-icerik" class="formlar-icerik"><p class="yukleniyor">Hareketler yükleniyor…</p></div>
+      <div class="karsilama sol">
+        <h1>Hareketler nasıl yapılır</h1>
+        <p>Programdaki her hareketin 3B canlandırması, doğru yapılışı ve sık yapılan hataları. Modeli sürükleyerek çevirebilir, kaydırıcıyla hareketin her anında durabilirsin. Bu bir gösterimdir, senin formunu değerlendirmez.</p>
+      </div>
+      <div id="formlar-icerik" class="formlar-icerik"><p class="ipucu">Yükleniyor…</p></div>
     </section>
 
     <!-- ======================= BİLİM ======================= -->
     <section id="bilim" class="sayfa gizli">
-      <header class="sayfa-bas">
-        <p class="ust-baslik">Bilim</p>
-        <h1>Programın dayandığı araştırmalar</h1>
-        <p class="giris">Set sayısı, hareket seçimi, dinlenme, beslenme ve toparlanma kararları meta-analizlere ve kılavuzlara dayanıyor. Önce programı en çok şekillendiren bulgular, ardından bütün kaynaklar.</p>
-      </header>
+      <div class="karsilama sol">
+        <h1>Raporun dayandığı araştırmalar</h1>
+        <p>Program İtiş-Çekiş-Bacak döngüsü ve temel hareketler üzerine kurulu; set sayısı, sıra, hareket seçimi ve dinlenme aşağıdaki meta-analizler ve kılavuzlarla kişiye göre ayarlanır. Önce en önemli bulgular makalelerin kendi sayılarıyla, ardından bütün kaynaklar.</p>
+      </div>
       <div id="bulgular" class="bulgular"></div>
-      <div id="bilim-icerik" class="kutuphane"><p class="yukleniyor">Kaynaklar yükleniyor…</p></div>
+      <div id="bilim-icerik" class="bilim-icerik kutuphane"><p class="ipucu">Yükleniyor…</p></div>
     </section>
 
-    <!-- ======================= YÖNTEM ======================= -->
-    <section id="yontem" class="sayfa gizli">
-      <header class="sayfa-bas">
-        <p class="ust-baslik">Yöntem</p>
-        <h1>Seviyeni nasıl tahmin ediyoruz</h1>
-        <p class="giris">AtaFit bir sınıflandırma çalışması olarak başladı: üç sınıflı lojistik regresyon, kişinin vücut ve antrenman bilgilerinden antrenman seviyesini tahmin ediyor. Aşağıda veri setinden değerlendirmeye kadar bütün adımlar ve programın 900 simüle kullanıcıyla nasıl test edildiği var.</p>
+    <!-- ======================= DOĞRULAMA ======================= -->
+    <section id="dogrulama" class="sayfa gizli">
+      <div class="karsilama sol">
+        <h1>900 simüle kullanıcıyla test</h1>
+        <p>Programlar, tahlil okuyucu, seviye modeli ve idman takibinin ilerleme kuralı 900'er simüle kullanıcıyla, soru motoru deneme sorularıyla sınandı. Her düzeltmeden sonra test yeniden çalıştırıldı; aşağıda turların sonucu var.</p>
+      </div>
+      <div id="dogrulama-icerik" class="yontem-icerik"><p class="ipucu">Yükleniyor…</p></div>
+    </section>
+
+    <!-- ======================= MODEL ======================= -->
+    <section id="model" class="sayfa gizli">
+      <div class="karsilama sol">
+        <h1>Seviyeni tahmin eden model</h1>
+        <p>3 sınıflı lojistik regresyon, vücut ve antrenman bilgilerinden antrenman seviyesini tahmin ediyor. Aşağıda veri setinden değerlendirmeye kadar bütün adımlar var; yeni model yalnızca eskisinden kötü değilse yayına alınır.</p>
         <nav class="sayfa-ici" aria-label="Bu sayfada">
-          <a href="#y-veri">1. Veri ve önişleme</a><a href="#y-eda">2. Keşifsel analiz</a><a href="#y-egitim">3. Model eğitimi</a><a href="#y-degerlendirme">4. Değerlendirme</a><a href="#y-dogrulama">Doğrulama</a>
+          <a href="#y-veri">1. Veri ve önişleme</a><a href="#y-eda">2. Keşifsel analiz</a><a href="#y-egitim">3. Model eğitimi</a><a href="#y-degerlendirme">4. Değerlendirme</a>
         </nav>
-      </header>
-      <div id="model-icerik" class="yontem-icerik"><p class="yukleniyor">Model bilgisi yükleniyor…</p></div>
-      <div id="dogrulama-icerik" class="yontem-icerik"></div>
+      </div>
+      <div id="model-icerik" class="yontem-icerik"><p class="ipucu">Yükleniyor…</p></div>
     </section>
   </main>
 
-  <footer class="alt">
-    <div class="alt-ic">
-      <p><b>AtaFit</b> tıbbi teşhis koymaz, ilaç ya da takviye dozu önermez. Sonuçlarını doktorunla değerlendir.</p>
-      <p class="alt-baglanti"><button type="button" class="metin-buton" id="kur" hidden>Uygulamayı yükle</button><a href="https://github.com/Atacanow/AtaFit" target="_blank" rel="noopener">GitHub</a></p>
-    </div>
-  </footer>
+  <footer>AtaFit tıbbi teşhis koymaz, ilaç ya da takviye dozu önermez. Sonuçları doktorunla değerlendir.
+    <span class="alt-baglanti"><button type="button" class="atla-buton" id="kur" hidden>Uygulamayı yükle</button><a href="https://github.com/Atacanow/AtaFit" target="_blank" rel="noopener">GitHub</a></span></footer>
 
-  <dialog id="soru-kutu" class="pencere soru-kutu" aria-labelledby="soru-baslik">
-    <form method="dialog" class="pencere-ust">
+  <button type="button" class="soru-ac" id="soru-ac" aria-haspopup="dialog">Soru sor</button>
+  <dialog id="soru-kutu" class="soru-kutu" aria-labelledby="soru-baslik">
+    <form method="dialog" class="soru-ust">
       <h2 id="soru-baslik">Soru sor</h2>
-      <button class="ikon-buton soru-kapat" aria-label="Kapat"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+      <button class="soru-kapat" aria-label="Kapat">Kapat</button>
     </form>
     <form id="soru-form" class="soru-form">
       <label for="soru-girdi" class="gizli-etiket">Sorun</label>
@@ -276,20 +253,20 @@
     </form>
     <div id="soru-ornekler" class="soru-ornekler"></div>
     <div id="soru-sonuc" class="soru-sonuc" aria-live="polite"></div>
-    <p class="ipucu soru-not">Cevaplar sitedeki kaynaklı bilgilerden seçilir. İlaç, takviye dozu ve teşhis sorularına her zaman sabit bir güvenlik cevabı verilir.</p>
+    <p class="ipucu soru-not">Cevaplar sitedeki kaynaklı bilgilerden seçilir; yapay zekâ açıksa Gemini yalnızca bu bilgilere ve raporuna dayanarak yazar. İlaç, takviye dozu ve teşhis sorularına her zaman sabit bir güvenlik cevabı verilir.</p>
     <div id="yz-ayar" class="yz-ayar"></div>
   </dialog>
-  <dialog id="form-kutu" class="pencere form-kutu" aria-labelledby="form-baslik">
-    <form method="dialog" class="pencere-ust">
+  <dialog id="form-kutu" class="soru-kutu form-kutu" aria-labelledby="form-baslik">
+    <form method="dialog" class="soru-ust">
       <h2 id="form-baslik">Hareket</h2>
-      <button class="ikon-buton soru-kapat" aria-label="Kapat"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+      <button class="soru-kapat" aria-label="Kapat">Kapat</button>
     </form>
     <div id="form-icerik" class="form-govde"></div>
   </dialog>
-  <script src="config.js?v=20261209"></script>
-  <script src="yerel.js?v=20261209"></script>
-  <script src="poz3d.js?v=20261209"></script>
-  <script src="yz.js?v=20261209"></script>
-  <script src="app.js?v=20261209"></script>
+  <script src="config.js?v=20261210"></script>
+  <script src="yerel.js?v=20261210"></script>
+  <script src="poz3d.js?v=20261210"></script>
+  <script src="yz.js?v=20261210"></script>
+  <script src="app.js?v=20261210"></script>
 </body>
 </html>

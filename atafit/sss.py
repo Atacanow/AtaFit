@@ -62,17 +62,19 @@ SSS = [
     dict(id="frekans", konu="Program", soru="Bir kası haftada kaç kez çalışmalıyım?",
          anahtar=["kac kez", "kac kere", "iki kez", "2 kez", "uc kez", "3 kez", "haftada iki", "haftada 2", "ust uste",
                   "kac gun", "siklik", "frekans", "haftada bir", "her gun", "ayni kas"],
-         cevap="Hacim eşitken haftada en az 2 gün çalışılan kas, 1 gün çalışılana göre daha çok büyüdü. Bu yüzden "
-               "programda her kas haftada en az 2 gün çalışır; 2-3 gün antrenmanda tüm vücut, 4 günde üst/alt, "
-               "5-6 günde itiş/çekiş/bacak bölünmesi kullanılır.",
-         kaynak=["schoenfeld2016_frekans", "pelland2026"], kisisel="gun"),
+         cevap="Asıl belirleyici kas başına haftalık set sayısı: hacim eşitken frekansın büyümeye etkisi çok küçük, "
+               "bölünmüş program ile tüm vücut arasında da fark yok. Program tek bir itiş/çekiş/bacak döngüsü; haftada "
+               "3 gün çalışırsan her kas haftada 1, 6 gün çalışırsan 2 kez çalışır. Bir seansta kas başına 11 setten "
+               "sonrası az katkı verdiği için yüksek hacimde döngüyü haftada iki kez döndürmek daha iyi.",
+         kaynak=["pelland2026", "ramos_campo2024", "remmert2025"], kisisel="gun"),
     dict(id="az_gun", konu="Program", soru="Haftada 2-3 gün çalışabiliyorum, yeterli mi?",
          anahtar=["2 gun", "3 gun", "iki gun", "uc gun", "haftada 2 gun", "haftada 3 gun", "haftada iki gun",
                   "haftada uc gun", "az gun", "vakit yok", "vaktim yok", "zamanim yok", "kisa antrenman", "gun yeter",
                   "gun calis", "gun gidebil", "sadece 2", "sadece 3"],
-         cevap="Yeterli: tüm vücut programıyla her kas haftada 2-3 kez çalışır. Seanslar 80 dakikayı geçmesin diye "
-               "haftalık set hedefi 2 günde 6, 3 günde 10 set ile sınırlanır; bir gün eklemek bu açığı kapatır.",
-         kaynak=["schoenfeld2016_frekans", "schoenfeld2017_hacim"], kisisel="gun"),
+         cevap="Yeterli: itiş/çekiş/bacak günlerini sırayla yaparsın; 3 günde her kas haftada bir kez çalışır, 2 günde "
+               "döngü yaklaşık 10 günde bir tamamlanır. Seanslar 80 dakikayı geçmesin diye haftalık set hedefi 2 günde 6, 3 günde "
+               "10 set ile sınırlanır; bir gün eklemek bu açığı kapatır.",
+         kaynak=["ramos_campo2024", "schoenfeld2017_hacim"], kisisel="gun"),
     dict(id="ilerleme", konu="Program", soru="Ağırlığı ne zaman artırmalıyım?",
          anahtar=["agirlik artir", "kilo artir", "ne zaman artir", "ilerle", "progres", "yuk artir", "agirlik ekle",
                   "plaka ekle", "artirmali"],
@@ -277,7 +279,8 @@ def kisisel(tur, rapor):
             return rapor["program"]["dinlenme"]["yorum"]
         if tur == "gun":
             p = rapor["program"]
-            return f"Senin programın haftada {p['gun_sayisi']} gün: " + ", ".join(g["gun"] for g in p["gunler"]) + "."
+            return (f"Senin programın haftada {p['gun_sayisi']} gün; " + ", ".join(g["gun"] for g in p["gunler"])
+                    + " günleri sırayla döner.")
         if tur == "protein":
             a, b = rapor["bilim"]["beslenme"]["protein_g"]
             return f"Senin hedefin günde {_sayi(a)}-{_sayi(b)} g protein."

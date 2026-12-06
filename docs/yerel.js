@@ -138,9 +138,10 @@
         zayifEk = Math.trunc(D.zayif_ek * dk / D.sure_ust);
       }
       const zk = kasListesi(zayif), sonuc = {};
+      const sigan = Math.floor(D.seans_ust * gunSayisi / D.dongu_gun);
       for (const k of D.kaslar) {
         let a = k === "karın" ? karin : alt, u = ust;
-        if (zk.includes(k)) { a += zayifEk; u = D.zayif_ust; }
+        if (zk.includes(k)) { a = Math.min(a + zayifEk, Math.max(sigan, a)); u = D.zayif_ust; }
         if (tavan) { u = Math.min(u, tavan); a = Math.min(a, Math.max(tavan - 2, 2)); }
         sonuc[k] = [a, u];
       }
@@ -155,7 +156,18 @@
       }
       return seans;
     }
-    function hacimHesapla(gunler) {
+    function donguAraligi(seviye, seans, donguGun, zayif, kisisel = null) {
+      const oran = donguGun / seans, h = hedefAraligi(seviye, seans, zayif, kisisel);
+      return Object.fromEntries(Object.entries(h).map(([k, [a, u]]) => [k, [a * oran, u * oran]]));
+    }
+    function hacimHesapla(gunler, seans = null) {
+      const [haftalik, gunSayisi, seansEn, bilinmeyen] = donguHacmi(gunler);
+      const oran = (seans || gunler.length) / Math.max(gunler.length, 1);
+      const h = {}, g = {};
+      for (const k of D.kaslar) { h[k] = haftalik[k] * oran; g[k] = Math.round(gunSayisi[k] * oran * 100) / 100; }
+      return [h, g, seansEn, bilinmeyen];
+    }
+    function donguHacmi(gunler) {
       const haftalik = {}, gunSayisi = {}, seansEn = {};
       D.kaslar.forEach(k => { haftalik[k] = 0; gunSayisi[k] = 0; seansEn[k] = 0; });
       const bilinmeyen = gunler.flatMap(g => g.hareketler.filter(h => h["Bölge"] !== "kardiyo" && !(h.Hareket in D.kas_katki)).map(h => h.Hareket));
@@ -199,15 +211,17 @@
 
     function denetle(program, seviye, zayif) {
       const gunler = program.gunler, kisisel = program.kisisel || null;
-      const [haftalik, gunSayisi, seansEn, bilinmeyen] = hacimHesapla(gunler);
-      const aralik = hedefAraligi(seviye, gunler.length, zayif, kisisel);
-      const s = {};
-      const eksik = D.kaslar.filter(k => haftalik[k] < aralik[k][0]);
+      const seans = program.gun_sayisi || gunler.length;
+      const [haftalik, gunSayisi, seansEn, bilinmeyen] = hacimHesapla(gunler, seans);
+      const aralik = hedefAraligi(seviye, seans, zayif, kisisel);
+      const s = {}, eps = 1e-9;
+      const eksik = D.kaslar.filter(k => haftalik[k] < aralik[k][0] - eps);
       s.hacim_alt = [!eksik.length, eksik.map(k => `${k} ${g5(haftalik[k])}/${aralik[k][0]}`).join(", ")];
-      const fazla = D.kaslar.filter(k => haftalik[k] > aralik[k][1]);
+      const fazla = D.kaslar.filter(k => haftalik[k] > aralik[k][1] + eps);
       s.hacim_ust = [!fazla.length, fazla.map(k => `${k} ${g5(haftalik[k])}`).join(", ")];
-      const seyrek = D.kaslar.filter(k => gunSayisi[k] < 2);
-      s.frekans = [!seyrek.length, seyrek.map(k => `${k} ${gunSayisi[k]} gün`).join(", ")];
+      const dongude = donguHacmi(gunler)[1];
+      const seyrek = D.kaslar.filter(k => dongude[k] < 1);
+      s.frekans = [!seyrek.length, seyrek.map(k => `${k} döngüde yok`).join(", ")];
       const yogun = D.kaslar.filter(k => seansEn[k] > D.seans_ust);
       s.seans_hacmi = [!yogun.length, yogun.map(k => `${k} ${g5(seansEn[k])}`).join(", ")];
       const adlar = new Set(gunler.flatMap(g => g.hareketler.map(h => h.Hareket)));
@@ -253,9 +267,8 @@
       s.deload = [mezo.some(h => h.deload), mezo.length ? "" : "mezosiklus yok"];
       if (seviye === 1) {
         const h = [];
-        if (gunler.length > 3) h.push(`${gunler.length} gün`);
+        if (seans > 3) h.push(`${seans} gün`);
         if (D.ana_kaslar.some(k => gunSayisi[k] === 0)) h.push("eksik kas");
-        if (gunler.some(g => !g.gun.startsWith("Tüm vücut"))) h.push("tüm vücut değil");
         if (gunler.some(g => g.hareketler.some(x => x.Tekrar === "tükenişe kadar"))) h.push("tükenişe kadar set");
         s.baslangic = [!h.length, h.join(", ")];
       } else s.baslangic = [true, ""];
@@ -342,8 +355,8 @@
     }
     const kucukMu = (a, b) => { for (let i = 0; i < a.length; i++) { if (a[i] < b[i]) return true; if (a[i] > b[i]) return false; } return false; };
 
-    function tasmaDuzelt(gunler, seviye, zayif, kisisel = {}) {
-      const aralik = hedefAraligi(seviye, gunler.length, zayif, kisisel);
+    function tasmaDuzelt(gunler, seviye, zayif, kisisel = {}, seans = null) {
+      const aralik = donguAraligi(seviye, seans || gunler.length, gunler.length, zayif, kisisel);
       const sinir = sureUst(kisisel), kisiselVar = Boolean(kisisel.set_tavani || kisisel.seans_dk);
       for (;;) {
         const [haftalik, seanslar, sureler] = durum(gunler);
@@ -378,14 +391,17 @@
       let en = null;
       gunler.forEach(([ad, liste], gi) => {
         if (ad.startsWith("Kardiyo") || liste.some(h => h.Hareket === yeni.Hareket)) return;
+        const yabanci = !(K.gun_kaslari[ad] || [kas]).includes(kas);
+        if (yabanci && !K.her_gune.includes(kas)) return;
         if (katki.some(([m, c]) => haftalik[m] + c * yeni.Set > aralik[m][1] || seanslar[gi][m] + c * yeni.Set > D.seans_ust)) return;
         const deneme = [...liste.map(h => ({ ...h })), { ...yeni }];
         supersetAta(deneme);
         const sure = seansSuresi(deneme);
-        if (sure <= sureUst(kisisel) && (!en || kucukMu([sure, gi], en))) en = [sure, gi];
+        const a = [yabanci ? 1 : 0, sure, gi];
+        if (sure <= sureUst(kisisel) && (!en || kucukMu(a, en))) en = a;
       });
       if (!en) return false;
-      const liste = gunler[en[1]][1];
+      const liste = gunler[en[2]][1];
       if (cokMu(anahtar)) {
         let yer = liste.findIndex(h => (D.kas_katki[h.Hareket] || ["cok"])[0] === "tek" && !h["Bölge"].includes("⭐"));
         if (yer < 0) yer = liste.length;
@@ -395,8 +411,8 @@
       return true;
     }
 
-    function hacimDengele(gunler, seviye, zayif, yap, kisisel = {}) {
-      const aralik = hedefAraligi(seviye, gunler.length, zayif, kisisel), sinir = sureUst(kisisel);
+    function hacimDengele(gunler, seviye, zayif, yap, kisisel = {}, seans = null) {
+      const aralik = donguAraligi(seviye, seans || gunler.length, gunler.length, zayif, kisisel), sinir = sureUst(kisisel);
       for (;;) {
         const [haftalik, seanslar, sureler] = durum(gunler);
         const eksikler = D.kaslar.filter(k => haftalik[k] < aralik[k][0])
@@ -454,16 +470,15 @@
 
     function programOlustur(seviye, hedef, haftalikGun, zayifBolgeler, kisiselHam = null) {
       const kisisel = kisiselDuzenle(kisiselHam), kacinilan = new Set(kisisel.kacinilan);
-      const bolunme = K.splitler[seviye === 1 ? "1" : "2"];
-      const enFazla = Math.max(...Object.keys(bolunme).map(Number));
-      const gun = Math.min(Math.trunc(Math.min(Math.max(haftalikGun, 2), 6)), enFazla);
+      const gun = haftalikSeans(seviye, haftalikGun);
       const gecerli = (zayifBolgeler || []).filter(b => K.bolgeler.includes(b));
       const sinir = K.oncelik_siniri[String(gun)];
       const zayif = gecerli.slice(0, sinir), ertelenen = gecerli.slice(sinir);
-      let gunler = hareketDegistir(bolunme[gun].map(ad => [ad, [...K.gunler[ad]]]), kacinilan);
+      let gunler = hareketDegistir(K.dongu.map(ad => [ad, [...K.gunler[ad]]]), kacinilan);
       for (const b of zayif) {
         if (!gunler.some(([, l]) => l.some(o => K.hareketler[oge(o)[0]][1] === b))) {
-          const hedefGun = gunler.reduce((en, g) => (g[1].length < en[1].length ? g : en))[1];
+          const uygun = gunler.filter(g => D.bolge_kas[b].some(k => (K.gun_kaslari[g[0]] || D.kaslar).includes(k)));
+          const hedefGun = (uygun.length ? uygun : gunler).reduce((en, g) => (g[1].length < en[1].length ? g : en))[1];
           const ek = yerine(K.zayif_ek[b], kacinilan, hedefGun.map(o => oge(o)[0]));
           if (ek && ek !== K.zayif_ek[b] && cokMu(ek)) {
             let yer = hedefGun.findIndex(o => !cokMu(oge(o)[0]));
@@ -476,12 +491,16 @@
       const yap = (anahtar, setSayisi = null) => satir(anahtar, seviye, hedef, zayif, setSayisi);
       const satirlar = gunler.map(([ad, liste]) => [ad, liste.map(o => yap(...oge(o)))]);
       satirlar.forEach(([, l]) => supersetAta(l));
-      tasmaDuzelt(satirlar, seviye, zayif, kisisel);
-      hacimDengele(satirlar, seviye, zayif, yap, kisisel);
+      tasmaDuzelt(satirlar, seviye, zayif, kisisel, gun);
+      hacimDengele(satirlar, seviye, zayif, yap, kisisel, gun);
       const program = satirlar.map(([ad, liste]) => ({
         gun: ad, toplam_set: toplamSet(liste), sure_dk: yuvarla(seansSuresi(liste), 5), hareketler: liste,
       }));
-      return { program, ayar: { ...K.hedef_ayar[hedef], oncelik: zayif, ertelenen, kisisel } };
+      return { program, ayar: { ...K.hedef_ayar[hedef], oncelik: zayif, ertelenen, kisisel, seans: gun } };
+    }
+    function haftalikSeans(seviye, haftalikGun) {
+      const [alt, ust] = K.seans_araligi[seviye === 1 ? "1" : "2"];
+      return Math.trunc(Math.min(Math.max(haftalikGun, alt), ust));
     }
 
     function mezosiklus(seviye) {
@@ -509,9 +528,10 @@
     /* ---------- kanıta dayalı katman (atafit/bilim.py) ---------- */
     const kgYaz = x => yuvarla(x, 0.05).toFixed(2).replace(".", ",");
 
-    function haftalikHacim(gunler, seviye, zayif, kisisel = null) {
-      const [haftalik, gunSayisi] = hacimHesapla(gunler);
-      const aralik = hedefAraligi(seviye, gunler.length, zayif, kisisel);
+    function haftalikHacim(gunler, seviye, zayif, kisisel = null, seans = null) {
+      seans = seans || gunler.length;
+      const [haftalik, gunSayisi] = hacimHesapla(gunler, seans);
+      const aralik = hedefAraligi(seviye, seans, zayif, kisisel);
       return D.kaslar.map(k => {
         const s = yuvarla(haftalik[k], 0.5), [alt, ust] = aralik[k];
         let durum, yorum;
@@ -585,9 +605,15 @@
       else
         k.push({ metin: "Maksimal kuvvet ağır yükle (düşük tekrar) daha çok artar; temel hareketlerde 3-5 tekrar bu yüzden.", kaynak: ["schoenfeld2017_yuk", "acsm2009"] });
       k.push({ metin: "Tam tükenişe gitmek, 1-2 tekrar kala bitirmekten daha fazla büyüme sağlamıyor ama daha çok yorgunluk biriktiriyor. Tükenişi son sete ya da izole hareketlere sakla.", kaynak: ["refalo2023", "robinson2024"] });
-      const tek = hacim.filter(h => h.siklik === 1 && h.set > 0).map(h => h.kas);
-      if (tek.length)
-        k.push({ metin: `Haftada tek gün çalışan bölgeler: ${tek.join(", ")}. Hacim eşitken frekansın etkisi küçük; ama aynı seti iki güne bölmek seans başına yorgunluğu azaltır.`, kaynak: ["schoenfeld2016_frekans", "pelland2026"] });
+      const seans = (program || {}).gun_sayisi;
+      if (seans) {
+        const siklik = String(Number((seans / 3).toPrecision(2))).replace(".", ",");
+        k.push({ metin: `Program tek bir İtiş-Çekiş-Bacak döngüsü: üç günü sırayla yap, bir gün atlarsan kaldığın günden devam et. Haftada ${seans} gün çalıştığın için her kas haftada ortalama ${siklik} kez çalışıyor. Haftalık set sayısı eşitken bölünmüş program ile tüm vücut arasında büyüme ve kuvvet farkı yok; bu yüzden hedef haftalık sete göre ayarlandı.`, kaynak: ["ramos_campo2024", "pelland2026"] });
+        if (seans <= 3)
+          k.push({ metin: "Her kas haftada bir kez çalıştığı için bir seansta kasa düşen set sınırlı (en fazla ~11): daha fazla set kaldırabiliyorsan gün ekleyip döngüyü haftada iki kez döndürmek hacmi seanslara yayar.", kaynak: ["remmert2025", "schoenfeld2016_frekans"] });
+      }
+      if (seviye === 1)
+        k.push({ metin: "Yeni başlayanlara genellikle haftada 2-3 gün tüm vücut önerilir; hacim eşitken PPL de aynı sonucu veriyor. Bu yüzden başlangıçta haftada en fazla 3 seans, makine ya da daha kolay hareket sürümleri ve düşük hacimle başlıyorsun.", kaynak: ["acsm2009", "ramos_campo2024"] });
       if (seviye >= 2)
         k.push({ metin: "Her 4-6 haftada bir, yaklaşık 1 haftalık hafif hafta (deload) yap: set ve tekrar sayısını azalt, antrenman günlerini koru.", kaynak: ["bell2023", "rogerson2024"] });
       if (hedef === "yag_yakma")
@@ -641,21 +667,22 @@
       const kisisel = ayar.kisisel;
       const dinlenme = dinlenmeYorumu(p.dinlenme_sn, p.hedef);
       const notlar = [dinlenme.yorum,
+        `Program İtiş, Çekiş ve Bacak günlerinden oluşan tek bir döngü. Haftada ${ayar.seans} gün çalış ve her seansta sıradaki günü yap.`,
         "Set sayıları çalışma setleridir; her harekete 1-2 hafif ısınma setiyle başla.",
         "Tekrar aralığının üst sınırına iki sette de ulaştığında ağırlığı artır (ör. 4-6'da iki set 6 tekrar olunca)."];
       if (s.seviye >= 2) notlar.push("Çalışma setlerini tükenişe 0-1 tekrar kala bitir; her 4-6 haftada bir hafif hafta (deload) yap.");
       else notlar.push("Tükenişe gitme, 2 tekrar kala bitir: önce formu oturt.");
       if (ayar.ertelenen.length)
-        notlar.push(`Haftada ${program.length} gün antrenmanda aynı anda en fazla ${ayar.oncelik.length} bölgeye öncelik verilir. Şimdilik ${ayar.oncelik.join(", ")}; ${ayar.ertelenen.join(", ")} için bu 5 haftalık döngü bitince öncelik değiştir.`);
+        notlar.push(`Haftada ${ayar.seans} gün antrenmanda aynı anda en fazla ${ayar.oncelik.length} bölgeye öncelik verilir. Şimdilik ${ayar.oncelik.join(", ")}; ${ayar.ertelenen.join(", ")} için bu 5 haftalık döngü bitince öncelik değiştir.`);
       if (kisisel.set_tavani)
         notlar.push(`Bir kas için haftada en fazla ${kisisel.set_tavani} set kaldırabildiğini söyledin; program bu sınırı aşmıyor. Toparlanman iyiyse bir sonraki döngüde tavanı 2 set artırmayı dene.`);
       if (kisisel.kacinilan.length)
         notlar.push("Yapamadığını işaretlediğin hareketler aynı kası çalıştıran alternatifleriyle değiştirildi. Ağrı yüzünden kaçınıyorsan bir hekime ya da fizyoterapiste danış.");
       if (kan && rapor.kan.sonuclar.some(r => ["Hemoglobin", "Ferritin"].includes(r.Test) && r.Durum.includes("Düşük")))
         notlar.push("Demir/hemoglobin değerin düşük görünüyor. Doktor kontrolüne kadar yorgunluk hissedersen yoğunluğu azalt.");
-      rapor.program = { hedef: ayar.ad, gun_sayisi: program.length, zayif_bolgeler: ayar.oncelik, gunler: program,
+      rapor.program = { hedef: ayar.ad, gun_sayisi: ayar.seans, zayif_bolgeler: ayar.oncelik, gunler: program,
                         kardiyo: ayar.kardiyo, dinlenme, notlar, mezosiklus: mezosiklus(s.seviye), kisisel };
-      const hacim = haftalikHacim(program, s.seviye, ayar.oncelik, kisisel);
+      const hacim = haftalikHacim(program, s.seviye, ayar.oncelik, kisisel, ayar.seans);
       rapor.bilim = {
         hacim, hacim_kaynak: B.hacim_kaynak,
         beslenme: beslenme(p.cinsiyet, p.yas, p.kilo, p.boy_cm, p.yag_orani, p.hedef, p.haftalik_gun, s.seviye),
@@ -698,7 +725,7 @@
           return `Senin döngün ${m[0].rir} tekrar kala başlıyor, ${Math.min(...m.map(x => x.rir))} tekrar kalaya kadar iniyor; 5. hafta deload.`;
         }
         if (tur === "dinlenme") return r.program.dinlenme.yorum;
-        if (tur === "gun") return `Senin programın haftada ${r.program.gun_sayisi} gün: ${r.program.gunler.map(g => g.gun).join(", ")}.`;
+        if (tur === "gun") return `Senin programın haftada ${r.program.gun_sayisi} gün; ${r.program.gunler.map(g => g.gun).join(", ")} günleri sırayla döner.`;
         if (tur === "protein") {
           const [a, b] = r.bilim.beslenme.protein_g;
           return `Senin hedefin günde ${sayiYaz(a)}-${sayiYaz(b)} g protein.`;

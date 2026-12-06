@@ -23,8 +23,9 @@ const tr = v => String(v).replace(".", ",");
 const buyukHarf = s => s ? s[0].toLocaleUpperCase("tr-TR") + s.slice(1) : s;
 
 /* ------------------------------------------------ sayfalar */
-const SAYFALAR = ["asistan", "takip", "formlar", "bilim", "yontem"];
+const SAYFALAR = ["asistan", "takip", "formlar", "bilim", "dogrulama", "model"];
 function sayfaGoster(ad, kaydir = true) {
+  if (ad === "yontem") ad = "model";            // eski bağlantılar
   if (!SAYFALAR.includes(ad)) ad = "asistan";
   $$(".sekme").forEach(x => {
     const aktif = x.dataset.sayfa === ad;
@@ -32,7 +33,8 @@ function sayfaGoster(ad, kaydir = true) {
     if (aktif) x.setAttribute("aria-current", "page"); else x.removeAttribute("aria-current");
   });
   $$(".sayfa").forEach(s => s.classList.toggle("gizli", s.id !== ad));
-  if (ad === "yontem") { modelYukle(); dogrulamaYukle(); }
+  if (ad === "model") modelYukle();
+  if (ad === "dogrulama") dogrulamaYukle();
   if (ad === "bilim") bilimYukle();
   if (ad === "takip") takipCiz();
   if (ad === "formlar") formSayfaCiz();
@@ -49,32 +51,7 @@ document.addEventListener("click", e => {
 // Yöntem sayfasındaki içindekiler bağlantıları: sayfa açıkken yalnızca kaydır
 window.addEventListener("hashchange", () => {
   const ad = location.hash.slice(1);
-  if (SAYFALAR.includes(ad)) sayfaGoster(ad);
-});
-
-/* ------------------------------------------------ tema */
-const temaDugme = $("#tema");
-const koyuMu = () => {
-  const t = document.documentElement.dataset.tema;
-  return t ? t === "koyu" : matchMedia("(prefers-color-scheme: dark)").matches;
-};
-function temaEtiket() { temaDugme.setAttribute("aria-label", koyuMu() ? "Açık temaya geç" : "Koyu temaya geç"); }
-temaDugme.addEventListener("click", () => {
-  const yeni = koyuMu() ? "acik" : "koyu";
-  document.documentElement.dataset.tema = yeni;
-  try { localStorage.setItem("atafit_tema", yeni); } catch {}
-  temaEtiket();
-});
-temaEtiket();
-
-/* ------------------------------------------------ karşılama sayıları */
-// Ana sayfadaki sayılar paketten okunur; HTML'deki değerler yalnızca yüklenene kadar görünür.
-yerelHazir.then(m => {
-  if (!m) return;
-  $("#sayi-kaynak").textContent = m.kaynaklar().length;
-  $("#sayi-hareket").textContent = m.formListe().length;
-  const eda = paketHam && paketHam.model.bilgi && paketHam.model.bilgi.eda;
-  if (eda) $("#sayi-veri").textContent = eda.ornek_sayisi.toLocaleString("tr-TR");
+  if (SAYFALAR.includes(ad) || ad === "yontem") sayfaGoster(ad);
 });
 
 /* ------------------------------------------------ sihirbaz */
@@ -84,11 +61,26 @@ $("#basla").addEventListener("click", () => {
   adimGoster(1, "ileri");
 });
 
-function ilerlemeCiz(n) {
-  const oran = Math.min(n, ADIM_SAYISI) / ADIM_SAYISI;
-  $("#ilerleme-dolgu").style.width = `${(oran * 100).toFixed(1)}%`;
-  $(".ilerleme-iz").setAttribute("aria-valuenow", Math.min(n, ADIM_SAYISI));
+// Her adım bara bir plaka takar (IWF renkleri): 25, 20, 15, 10, 5, 2,5 ve 1,25 kg
+const PLAKALAR = [
+  { renk: "var(--kirmizi)", h: 92, w: 18 }, { renk: "var(--mavi)", h: 88, w: 17 }, { renk: "var(--sari)", h: 80, w: 15 },
+  { renk: "var(--yesil)", h: 72, w: 14 }, { renk: "#F7F7F4", h: 56, w: 12, kenar: true }, { renk: "var(--kirmizi)", h: 40, w: 10 },
+  { renk: "#C9CDD2", h: 32, w: 8 },
+];
+function plakalariCiz(kac) {
+  const g = $("#plakalar"), mevcut = g.children.length / 2;
+  if (kac < mevcut) { while (g.children.length > kac * 2) g.lastChild.remove(); return; }
+  for (let i = mevcut; i < kac; i++) {
+    let sag = 452, sol = 148;
+    for (let k = 0; k < i; k++) { sag += PLAKALAR[k].w + 3; sol -= PLAKALAR[k].w + 3; }
+    const p = PLAKALAR[i], y = 60 - p.h / 2, kenar = p.kenar ? 'stroke="#AEB4BB" stroke-width="1.5"' : "";
+    g.insertAdjacentHTML("beforeend",
+      `<rect class="plaka" x="${sag}" y="${y}" width="${p.w}" height="${p.h}" rx="3" fill="${p.renk}" ${kenar}/>` +
+      `<rect class="plaka sol-taraf" x="${sol - p.w}" y="${y}" width="${p.w}" height="${p.h}" rx="3" fill="${p.renk}" ${kenar}/>`);
+  }
 }
+// n. adımdayken önceki adımların plakaları takılı; rapor hazırlanırken (n > adım sayısı) bar dolar
+const ilerlemeCiz = n => plakalariCiz(Math.min(n - 1, PLAKALAR.length));
 
 function adimGoster(n, yon) {
   adim = n;
@@ -99,7 +91,7 @@ function adimGoster(n, yon) {
     if (aktif) { void f.offsetWidth; f.classList.add(yon === "geri" ? "giris-geri" : "giris-ileri"); }
   });
   $("#adim-no").textContent = n;
-  $("#adim-ad").textContent = ADIMLAR[n - 1];
+  $("#ilerleme-bar").setAttribute("aria-label", `İlerleme: ${ADIMLAR[n - 1]}, adım ${n} / ${ADIM_SAYISI}`);
   ilerlemeCiz(n);
   $("#geri").style.visibility = n === 1 ? "hidden" : "visible";
   $("#atla").classList.toggle("gizli", n !== 4);
@@ -272,7 +264,7 @@ async function raporIste() {
       j = m.yardimEt(p);
     }
     sonProfil = p; sonRapor = j; yzTemizle();
-    ilerlemeCiz(ADIM_SAYISI);
+    ilerlemeCiz(ADIM_SAYISI + 1);
     raporCiz(j, p);
   } catch (err) {
     $("#form-hata").textContent = `Rapor hazırlanamadı: ${err.message}`;
@@ -338,7 +330,7 @@ function hacimBolumu(b) {
         <i class="hacim-bant" style="left:${yuzde(h.alt)};width:calc(${yuzde(h.ust)} - ${yuzde(h.alt)})"></i>
         <i class="hacim-dolgu" style="width:${yuzde(h.set)};animation-delay:${(i * 0.05).toFixed(2)}s"></i>
       </span>
-      <span class="hacim-sayi"><b>${h.set}</b> set · ${h.siklik} gün</span>
+      <span class="hacim-sayi"><b>${h.set}</b> set · haftada ${tr(Math.round(h.siklik * 10) / 10)} kez</span>
     </div>`).join("");
   const dusuk = b.hacim.filter(h => h.durum === "dusuk");
   return `<h2>Kas başına haftalık set</h2>
@@ -424,8 +416,8 @@ function raporCiz(r, p) {
     </section>
     <div class="rapor-izgara">
       <section class="blok genis" ${sira()}>
-        <div class="blok-bas"><h2>Haftalık programın</h2><span class="etiket">${kacis(r.program.hedef)} · haftada ${r.program.gun_sayisi} gün</span></div>
-        <p class="kucuk">${r.program.zayif_bolgeler.length ? `<span class="oncelik-not">Turuncu çizgili hareketler öncelikli bölgelerin için: ${kacis(r.program.zayif_bolgeler.join(", "))}.</span>` : "Bir güne dokunarak o günün hareketlerini gör."}</p>
+        <div class="blok-bas"><h2>Programın: İtiş · Çekiş · Bacak</h2><span class="etiket">${kacis(r.program.hedef)} · haftada ${r.program.gun_sayisi} gün</span></div>
+        <p class="kucuk">Tek bir döngü: üç günü sırayla yap, her seansta sıradaki güne geç. ${r.program.zayif_bolgeler.length ? `<span class="oncelik-not">Turuncu çizgili hareketler öncelikli bölgelerin için: ${kacis(r.program.zayif_bolgeler.join(", "))}.</span>` : "Bir güne dokunarak o günün hareketlerini gör."}</p>
         <div class="dinlenme-kutu"><b>${kacis(d.onerilen)}</b><span>${kacis(d.yorum)}</span></div>
         ${kisiselOzet(r.program.kisisel)}
         ${yzProgramBolumu()}
@@ -767,7 +759,7 @@ $(".sayfa-ici").addEventListener("click", e => {
 
 /* ------------------------------------------------ bilim sayfası */
 const BILIM_GRUPLAR = [
-  ["Hacim ve sıklık", ["schoenfeld2017_hacim", "baz2022_hacim", "pelland2026", "remmert2025", "scarpelli2022", "hammarstrom2020", "schoenfeld2016_frekans", "acsm2009"]],
+  ["Hacim ve sıklık", ["schoenfeld2017_hacim", "baz2022_hacim", "pelland2026", "remmert2025", "scarpelli2022", "hammarstrom2020", "schoenfeld2016_frekans", "ramos_campo2024", "acsm2009"]],
   ["Hareket seçimi", ["maeo2021", "maeo2023", "kinoshita2023", "wolf2023", "simao2012", "nunes2021", "zhang2025",
     "fry2003", "noteboom2024", "madsen1984", "kubo2019", "plotkin2023_kalca", "green2007",
     "schoenfeld_grgic2020", "escamilla2001_diz", "hartmann2013", "edington2018"]],
@@ -1034,7 +1026,7 @@ function formIcerik(v, meta) {
 let uc3dSoz = null;
 async function uc3dAc(kutu, v, ad) {
   try {
-    uc3dSoz = uc3dSoz || import("./hareket3d.js?v=20261209");
+    uc3dSoz = uc3dSoz || import("./hareket3d.js?v=20261210");
     const M = await uc3dSoz;
     if (!M.destekli()) throw new Error("WebGL yok");
     await M.oynatici(kutu, v, ad, hareketAz);
@@ -1235,6 +1227,7 @@ function takibeAl(r) {
   const v = takipOku();
   v.program = {
     hedef: r.program.hedef, seviye: r.seviye.seviye, mezosiklus: r.program.mezosiklus, baslangic: yerelTarih(),
+    seans: r.program.gun_sayisi,
     gunler: r.program.gunler.map(g => ({ gun: g.gun, hareketler: g.hareketler.filter(h => h["Bölge"] !== "kardiyo").map(h => ({
       ad: h.Hareket, set: h.Set, tekrar: h.Tekrar, dinlenme: h.Dinlenme, superset: h["Süperset"] || "" })) })),
   };
@@ -1300,6 +1293,7 @@ async function takipCiz(durum = "") {
   const p = v.program, hb = haftaBilgisi(p), sonSeans = v.seanslar[v.seanslar.length - 1];
   if (takipGun == null || takipGun >= p.gunler.length) takipGun = sonSeans ? (sonSeans.gun + 1) % p.gunler.length : 0;
   const g = p.gunler[takipGun];
+  const eskiProgram = p.gunler.map(x => x.gun).join("|") !== "İtiş|Çekiş|Bacak";
   const buHafta = v.seanslar.filter(s => haftaNo(p, s.tarih) === hb.no).length;
   const kartlar = g.hareketler.map((h, i) => {
     const gecmis = hareketGecmisi(v, h.ad);
@@ -1341,9 +1335,13 @@ async function takipCiz(durum = "") {
   kutu.innerHTML = `
     <section class="kart takip-hafta">
       <div><p class="takip-hafta-no">${hb.dongu}. döngü, ${hb.hafta}. hafta: ${kacis(hb.ad)}</p>
-        <p>${hb.deload ? "Hafif hafta: her harekette tek set, ağırlık %10 düşük." : `Setleri tükenişe ${hb.rir} tekrar kala bitir.`} Bu hafta ${buHafta}/${p.gunler.length} seans.</p></div>
+        <p>${hb.deload ? "Hafif hafta: her harekette tek set, ağırlık %10 düşük." : `Setleri tükenişe ${hb.rir} tekrar kala bitir.`} Bu hafta ${buHafta}/${p.seans || p.gunler.length} seans. Sıradaki gün: <b>${kacis(g.gun)}</b>.</p></div>
       <label class="secici">Haftayı düzelt <select id="takip-hafta">${[1, 2, 3, 4, 5].map(n => `<option value="${n}" ${n === hb.hafta ? "selected" : ""}>${n}. hafta</option>`).join("")}</select></label>
     </section>
+    ${eskiProgram ? `<section class="kart genis-kart takip-eski">
+      <h2>Program güncellendi</h2>
+      <p>Bu takip eski bölünmüş programına ait. Program artık tek bir İtiş · Çekiş · Bacak döngüsü. Programını yeniden oluşturup <b>Bu programla takibe başla</b>'ya bas; kayıtların silinmez, aynı hareketlerin geçmişi korunur.</p>
+      <button type="button" class="ana-buton" id="takip-yeni">Programımı yeniden oluştur</button></section>` : ""}
     <section class="kart genis-kart takip-seans">
       <div class="gun-sekmeleri" role="tablist" aria-label="Antrenman günü">${p.gunler.map((x, i) =>
         `<button type="button" class="gun-sekme" role="tab" aria-selected="${i === takipGun}" data-tgun="${i}">${kacis(x.gun)}</button>`).join("")}</div>
@@ -1371,6 +1369,7 @@ async function takipCiz(durum = "") {
     const b = e.target.closest("[data-tgun]"); if (b) { takipGun = Number(b.dataset.tgun); takipCiz(); }
   });
   $("#seans-form").addEventListener("submit", e => { e.preventDefault(); seansKaydet(hb); });
+  if (eskiProgram) $("#takip-yeni").addEventListener("click", () => sayfaAc("asistan"));
   $("#takip-hafta").addEventListener("change", e => {
     const d = new Date(); d.setDate(d.getDate() - (Number(e.target.value) - 1) * 7);
     const x = takipOku(); x.program.baslangic = yerelTarih(d); takipYaz(x); takipCiz();

@@ -49,6 +49,8 @@ def kurallar():
         "splitler": {str(s): {str(g): v for g, v in d.items()} for s, d in program.SPLITLER.items()},
         "tekrar": program.TEKRAR, "tekrar_baslangic": program.TEKRAR_BASLANGIC, "dinlenme": program.DINLENME,
         "zayif_ek": program.ZAYIF_EK, "ek_hareket": program.EK_HAREKET, "en_fazla_set": program.EN_FAZLA_SET,
+        "alternatif": program.ALTERNATIF, "set_tavanlari": list(program.SET_TAVANLARI),
+        "seans_sureleri": list(program.SEANS_SURELERI),
         "oncelik_siniri": {str(g): n for g, n in program.ONCELIK_SINIRI.items()},
         "uc_setlik": sorted(program.UC_SETLIK), "tukenise_kadar": sorted(program.TUKENISE_KADAR),
         "cok_eklemli": sorted(program.COK_EKLEMLI), "mezosiklus": program.MEZOSIKLUS,

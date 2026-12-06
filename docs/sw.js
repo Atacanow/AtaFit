@@ -1,7 +1,7 @@
 // AtaFit service worker: siteyi çevrimdışı da açılabilir yapar.
 // Önce ağdan dener (her zaman en güncel sürüm), ağ yoksa son kaydedilen kopyayı verir.
 // Yalnızca bu sitenin kendi dosyaları saklanır; sunucu (API) istekleri ve dış adresler hiç saklanmaz.
-const SURUM = "atafit-v2";
+const SURUM = "atafit-v3";
 const KABUK = [
   "./", "index.html", "style.css", "app.js", "yerel.js", "form.js", "yz.js", "config.js",
   "veri/atafit.json", "veri/dogrulama.json", "manifest.webmanifest", "ikon/ikon.svg", "ikon/ikon-192.png",

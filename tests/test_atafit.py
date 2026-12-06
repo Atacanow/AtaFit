@@ -215,6 +215,13 @@ def test_tarayici_motoru_python_ile_ayni(ortam):
              kan={"vitamin_d": 14, "ferritin": 22, "ldl": 142}),
         dict(yas=41, cinsiyet="Kadın", kilo=63, boy_cm=164, yag_orani=27.5, dinlenik_nabiz=70, haftalik_gun=6,
              dinlenme_sn=45, su=2.0, spor_yili=6, hedef="kuvvet", zayif_bolgeler=["kalça"]),
+        # kişisel ayarlar: set tavanı, kısa seans, yapılamayan hareketler
+        dict(yas=29, cinsiyet="Erkek", kilo=90, boy_cm=183, yag_orani=17, dinlenik_nabiz=58, haftalik_gun=5,
+             dinlenme_sn=120, su=3, spor_yili=5, hedef="kas_kazanimi", zayif_bolgeler=["kalça", "kol"],
+             kisisel={"set_tavani": 10, "seans_dk": 60, "kacinilan": ["hip_thrust", "rdl", "overhead", "dips"]}),
+        dict(yas=19, cinsiyet="Kadın", kilo=58, boy_cm=166, yag_orani=24, dinlenik_nabiz=72, haftalik_gun=3,
+             dinlenme_sn=90, su=2, spor_yili=0.5, hedef="genel_saglik", zayif_bolgeler=["sırt"],
+             kisisel={"set_tavani": 16, "seans_dk": 45, "kacinilan": ["squat", "deadlift"]}),
     ]
     a = Asistan()
     beklenen = []
@@ -490,6 +497,38 @@ def test_gosterim_paketi_tarayiciya_gidiyor():
     paket = web_paketi.kurallar()["form"]
     assert paket["hareketler"] and paket["ad_anahtar"] and paket["uyari"] and paket["olculer"]["govde"] == 34
     assert json.loads(json.dumps(paket, ensure_ascii=False))["hareketler"].keys() == paket["hareketler"].keys()
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node yok")
+def test_yapay_zeka_program_onerileri_dogrulaniyor():
+    """Yapay zekânın program önerileri kaynaksızsa, yasak hareketse ya da sınırları bozuyorsa uygulanmamalı."""
+    betik = r"""
+const {motor}=require(process.argv[1]);require(process.argv[2]);const fs=require('fs');
+const m=motor(JSON.parse(fs.readFileSync(process.argv[3])));const Y=globalThis.AtaFitYZ;
+const p={yas:28,cinsiyet:'Erkek',kilo:84,boy_cm:180,yag_orani:16,dinlenik_nabiz:60,haftalik_gun:4,dinlenme_sn:120,su:3,
+ spor_yili:4,hedef:'kas_kazanimi',zayif_bolgeler:['sırt'],kisisel:{set_tavani:16,kacinilan:['deadlift']}};
+const r=m.yardimEt(p),g=r.program.gunler.map(x=>x.gun),once=JSON.stringify(r);
+const s=Y._uygula(m,r,[
+ {tur:'degistir',gun:g[0],hareket:'skull',yeni:'pushdown',kaynak:['pelland2026']},
+ {tur:'ekle',gun:g[0],yeni:'lateral',set:2,kaynak:['uydurma2099']},
+ {tur:'ekle',gun:g[0],yeni:'deadlift',set:2,kaynak:['pelland2026']},
+ {tur:'set',gun:g[0],hareket:'row',set:9,kaynak:['pelland2026']},
+ {tur:'cikar',gun:g[0],hareket:'calf',kaynak:['pelland2026']},
+ {tur:'degistir',gun:'Yok gün',hareket:'bench',yeni:'fly',kaynak:['pelland2026']}]);
+console.log(JSON.stringify({u:s.uygulanan.length,red:s.reddedilen.map(d=>d.red),
+ den:s.rapor.bilim.denetim.olcutler.filter(o=>!o.gecti).map(o=>o.id),ayni:JSON.stringify(r)===once,
+ baglam:Y._programBaglam(m,r,p,'test'),talimat:Y._programTalimat}));
+"""
+    o = json.loads(subprocess.run(["node", "-e", betik, str(KOK / "docs" / "yerel.js"), str(KOK / "docs" / "yz.js"),
+                                   str(KOK / "docs" / "veri" / "atafit.json")], capture_output=True, text=True, check=True).stdout)
+    assert o["u"] == 1 and len(o["red"]) == 5                 # yalnızca geçerli değişiklik uygulandı
+    assert "Geçerli bir kaynak gösterilmedi." in o["red"] and "Yapamadığını söylediğin bir hareket önerildi." in o["red"]
+    assert "Set sayısı 1-4 arasında olmalı." in o["red"] and "Programda böyle bir gün yok." in o["red"]
+    assert not {"hacim_alt", "hacim_ust", "seans_hacmi", "sure"} & set(o["den"])
+    assert o["ayni"]                                          # kurallı rapor değişmeden kalır (geri alınabilir)
+    from atafit import bilim
+    assert all(f"[{k}]" in o["baglam"] for k in bilim.KAYNAKLAR) and "deadlift" in o["baglam"]
+    assert "doz" in o["talimat"] and "teşhis" in o["talimat"] and "uydurma" in o["talimat"]
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="node yok")

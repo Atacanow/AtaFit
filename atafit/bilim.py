@@ -149,6 +149,18 @@ KAYNAKLAR = {
         url="https://www.ais.gov.au/__data/assets/pdf_file/0014/1000490/Sport-supplement-fact-sheets-Iron-v4.pdf",
         ozet="Sporcularda ferritin 35 µg/L'nin altı, hemoglobin normal olsa bile anemisiz demir eksikliği olarak "
              "değerlendiriliyor; tanı ve tedavi hekim tarafından yapılmalı."),
+    "scarpelli2022": dict(
+        yazar="Scarpelli, Libardi ve ark.", yil=2022, dergi="Journal of Strength and Conditioning Research",
+        baslik="Kas hipertrofisi yanıtı kişinin önceki antrenman hacminden etkileniyor (randomize kontrollü çalışma)",
+        url="https://doi.org/10.1519/JSC.0000000000003558",
+        ozet="Antrenmanlı kişilerde haftalık hacmi kişinin kendi önceki hacmine göre ayarlayan program, herkese aynı "
+             "hacmi veren programa göre daha fazla kişide anlamlı kas büyümesi sağladı."),
+    "hammarstrom2020": dict(
+        yazar="Hammarström ve ark.", yil=2020, dergi="The Journal of Physiology",
+        baslik="Daha yüksek antrenman hacminin faydası ribozom biyogenezi ile ilişkili",
+        url="https://doi.org/10.1113/JP278455",
+        ozet="34 kişide iki bacak farklı hacimle çalıştırıldı. Orta hacim ortalamada daha çok büyüttü, ama yüksek "
+             "hacimden fayda gören ve görmeyen kişiler vardı: hacme verilen yanıt kişiye göre değişiyor."),
     "remmert2025": dict(
         yazar="Remmert, Pelland, Robinson, Hinson, Zourdos", yil=2025, dergi="SportRxiv (ön baskı)",
         baslik="Seans başına hacmin hipertrofi ve kuvvete etkisi (meta-regresyon)",
@@ -411,10 +423,10 @@ def _erkek(c):
 
 
 # ------------------------------------------------------------------ hacim
-def haftalik_hacim(gunler, seviye, zayif_bolgeler=()):
+def haftalik_hacim(gunler, seviye, zayif_bolgeler=(), kisisel=None):
     """Kas başına haftalık fraksiyonel set (Pelland 2026), çalıştığı gün sayısı ve kişiye özel hedef aralığı."""
     haftalik, gun_sayisi, _, _ = denetim.hacim_hesapla(gunler)
-    aralik = denetim.hedef_araligi(seviye, len(gunler), zayif_bolgeler)
+    aralik = denetim.hedef_araligi(seviye, len(gunler), zayif_bolgeler, kisisel)
     sonuc = []
     for k in denetim.KASLAR:
         s, (alt, ust) = denetim.yuvarla(haftalik[k], 0.5), aralik[k]
@@ -494,6 +506,11 @@ def kanitlar(p, seviye, hacim, yag_kaynagi, kan_sonuclari=None, program=None):
         k.append({"metin": "Aynı harfle eşlenen iki hareket süperset: birini bitirip dinlenmeden diğerine geç, "
                            "sonra dinlen. Hacim düşmeden seans kısalıyor.",
                   "kaynak": ["zhang2025"]})
+    if ((program or {}).get("kisisel") or {}).get("set_tavani"):
+        k.append({"metin": "Haftalık set sayısı senin söylediğin tavanla sınırlandı. Hacme verilen yanıt kişiden kişiye "
+                           "değişiyor; hacmi kişinin kendi toparlanmasına göre ayarlamak herkese aynı hacmi vermekten "
+                           "daha iyi sonuç veriyor.",
+                  "kaynak": ["scarpelli2022", "hammarstrom2020"]})
     if (program or {}).get("zayif_bolgeler"):
         k.append({"metin": "Öncelikli bölgenin hareketi seansın başında: seansın ilk hareketleri en iyi uyarıyı alıyor.",
                   "kaynak": ["simao2012", "nunes2021"]})

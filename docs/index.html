@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <script>try { const t = localStorage.getItem("atafit_tema"); if (t) document.documentElement.dataset.tema = t; } catch {}</script>
-  <link rel="stylesheet" href="style.css?v=20261206">
+  <link rel="stylesheet" href="style.css?v=20261207">
 </head>
 <body>
   <a class="atla-icerik" href="#icerik">İçeriğe geç</a>
@@ -71,8 +71,8 @@
 
       <div id="sihirbaz" class="sihirbaz gizli">
         <div class="ilerleme" aria-live="polite">
-          <div class="ilerleme-ust"><span id="adim-ad">Seni tanıyalım</span><span class="adim-sayac">Adım <b id="adim-no">1</b> / 6</span></div>
-          <div class="ilerleme-iz" role="progressbar" aria-label="Form ilerlemesi" aria-valuemin="1" aria-valuemax="6" aria-valuenow="1"><i id="ilerleme-dolgu"></i></div>
+          <div class="ilerleme-ust"><span id="adim-ad">Seni tanıyalım</span><span class="adim-sayac">Adım <b id="adim-no">1</b> / 7</span></div>
+          <div class="ilerleme-iz" role="progressbar" aria-label="Form ilerlemesi" aria-valuemin="1" aria-valuemax="7" aria-valuenow="1"><i id="ilerleme-dolgu"></i></div>
         </div>
 
         <form id="form" novalidate>
@@ -166,6 +166,29 @@
           </fieldset>
 
           <fieldset class="adim gizli" data-adim="6">
+            <legend>Vücudun ne kadar kaldırıyor?</legend>
+            <p class="aciklama">Herkesin toparlanması farklı. Program bu sınırların içinde kalır.</p>
+            <div class="soru">
+              <span class="soru-baslik" id="tavan-baslik">Bir kası haftada en fazla kaç setle çalıştırabiliyorsun?</span>
+              <div class="cipler" role="radiogroup" aria-labelledby="tavan-baslik" id="set-tavani">
+                <label><input type="radio" name="set_tavani" value="" checked><span>Bilmiyorum</span></label>
+              </div>
+              <p class="ipucu">Bir sonraki antrenmanda o kas hâlâ yorgunsa ya da ağırlıkların düşüyorsa sınırını aşmışsın demektir. Bilmiyorsan seviyene göre seçilir.</p>
+            </div>
+            <div class="soru">
+              <span class="soru-baslik" id="seans-baslik">Bir antrenmana ne kadar vaktin var?</span>
+              <div class="cipler" role="radiogroup" aria-labelledby="seans-baslik" id="seans-dk">
+                <label><input type="radio" name="seans_dk" value="" checked><span>80 dk ve üstü</span></label>
+              </div>
+            </div>
+            <details class="acilir" id="kacinilan-kutu">
+              <summary>Yapamadığın ya da yapmak istemediğin hareket var mı? <small id="kacinilan-sayi"></small></summary>
+              <p class="ipucu">Seçtiğin hareketler aynı kası çalıştıran başka bir hareketle değiştirilir. Ağrı yüzünden yapamıyorsan bir hekime ya da fizyoterapiste danış.</p>
+              <div id="kacinilan" class="kacinilan"></div>
+            </details>
+          </fieldset>
+
+          <fieldset class="adim gizli" data-adim="7">
             <legend>Hedefin ne?</legend>
             <div class="secenekler hedefler" role="radiogroup" aria-label="Hedef">
               <label class="kart-secim"><input type="radio" name="hedef" value="yag_yakma"><span>Yağ yakmak<small>Daha yüksek tekrar, daha fazla kardiyo</small></span></label>
@@ -263,10 +286,10 @@
     </form>
     <div id="form-icerik" class="form-govde"></div>
   </dialog>
-  <script src="config.js?v=20261206"></script>
-  <script src="yerel.js?v=20261206"></script>
-  <script src="form.js?v=20261206"></script>
-  <script src="yz.js?v=20261206"></script>
-  <script src="app.js?v=20261206"></script>
+  <script src="config.js?v=20261207"></script>
+  <script src="yerel.js?v=20261207"></script>
+  <script src="form.js?v=20261207"></script>
+  <script src="yz.js?v=20261207"></script>
+  <script src="app.js?v=20261207"></script>
 </body>
 </html>

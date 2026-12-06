@@ -106,7 +106,8 @@ SURE_UST = 80           # dakika (pratik sınır)
 
 OLCUTLER = [
     ("hacim_alt", "Her kas haftalık hedef sete ulaşıyor", ["schoenfeld2017_hacim", "pelland2026"]),
-    ("hacim_ust", "Haftalık set 20'yi geçmiyor (öncelikli bölgede 24)", ["baz2022_hacim"]),
+    ("hacim_ust", "Haftalık set üst sınırı aşılmıyor (20, öncelikli bölgede 24 ya da senin tavanın)",
+     ["baz2022_hacim", "scarpelli2022"]),
     ("frekans", "Her kas haftada en az 2 gün çalışıyor", ["schoenfeld2016_frekans"]),
     ("seans_hacmi", "Bir seansta bir kasa en fazla 11 set", ["remmert2025"]),
     ("uzun_pozisyon", "Arka kol, arka bacak ve baldırda uzun pozisyon hareketi var",
@@ -116,7 +117,7 @@ OLCUTLER = [
      ["schoenfeld2016_dinlenme", "singer2024"]),
     ("oncelik", "Öncelikli bölge fazladan set alıyor ve seansın başında", ["simao2012", "pelland2026"]),
     ("temel", "Beş temel hareket kalıbı haftada en az bir kez", ["acsm2009"]),
-    ("sure", "Bir seans en fazla 80 dakika", []),
+    ("sure", "Seans seçtiğin süreyi aşmıyor (seçmediysen 80 dakika)", []),
     ("deload", "Deload haftası olan bir mezosiklus planı var", ["bell2023", "rogerson2024"]),
     ("baslangic", "Başlangıçta haftada en fazla 3 gün tüm vücut, tükenişe gitme yok", ["acsm2009", "refalo2023"]),
 ]
@@ -141,13 +142,39 @@ def _orta_sn(metin):
     return sum(sayilar) / len(sayilar) * (60 if "dk" in str(metin) else 1)
 
 
-def hedef_araligi(seviye, gun_sayisi, zayif_bolgeler=()):
-    """Kas başına (alt, üst) haftalık fraksiyonel set hedefi."""
+def sure_ust(kisisel=None):
+    """Kullanıcının seçtiği seans süresi; seçmediyse 80 dakika."""
+    return (kisisel or {}).get("seans_dk") or SURE_UST
+
+
+def hedef_araligi(seviye, gun_sayisi, zayif_bolgeler=(), kisisel=None):
+    """Kas başına (alt, üst) haftalık fraksiyonel set hedefi.
+
+    kisisel: {"set_tavani": kas başına haftalık en fazla set, "seans_dk": seans süresi}. Hacme verilen yanıt kişiden
+    kişiye değişiyor ve kişinin kendi geçmiş hacmine göre ayarlanan program standart programdan daha çok büyütüyor
+    (Hammarström 2020, Scarpelli 2022): kullanıcının söylediği tavan üst sınır olur. Kısa seansta alt hedef
+    süreyle orantılı küçülür.
+    """
     alt, ust = HEDEF_HACIM[seviye]
     alt = min(alt, GUN_KISITI.get(gun_sayisi, alt))
+    karin, zayif_ek = KARIN_ALT, ZAYIF_EK
+    k = kisisel or {}
+    dk, tavan = k.get("seans_dk"), k.get("set_tavani")
+    if dk and dk < SURE_UST:
+        alt = min(alt, int(alt * dk / SURE_UST))
+        karin = int(KARIN_ALT * dk / SURE_UST)
+        zayif_ek = int(ZAYIF_EK * dk / SURE_UST)
     zayif = _kas_listesi(zayif_bolgeler)
-    return {k: ((KARIN_ALT if k == "karın" else alt) + (ZAYIF_EK if k in zayif else 0),
-                ZAYIF_UST if k in zayif else ust) for k in KASLAR}
+    sonuc = {}
+    for kas in KASLAR:
+        a, u = (karin if kas == "karın" else alt), ust
+        if kas in zayif:
+            a, u = a + zayif_ek, ZAYIF_UST
+        if tavan:
+            u = min(u, tavan)
+            a = min(a, max(tavan - 2, 2))
+        sonuc[kas] = (a, u)
+    return sonuc
 
 
 def _kas_listesi(zayif_bolgeler):
@@ -225,8 +252,9 @@ def seans_suresi(hareketler):
 def denetle(program, seviye, zayif_bolgeler=()):
     """program: raporun 'program' bölümü ({'gunler': [...], 'mezosiklus': ...}). Sonuç JSON uyumludur."""
     gunler = program["gunler"]
+    kisisel = program.get("kisisel")
     haftalik, gun_sayisi, seans_en, bilinmeyen = hacim_hesapla(gunler)
-    aralik = hedef_araligi(seviye, len(gunler), zayif_bolgeler)
+    aralik = hedef_araligi(seviye, len(gunler), zayif_bolgeler, kisisel)
     sonuc = {}
     eksik = [k for k in KASLAR if haftalik[k] < aralik[k][0]]
     sonuc["hacim_alt"] = (not eksik, ", ".join(f"{k} {yuvarla(haftalik[k], .5):g}/{aralik[k][0]}" for k in eksik))
@@ -284,7 +312,7 @@ def denetle(program, seviye, zayif_bolgeler=()):
     sonuc["temel"] = (not eksik_kalip, ", ".join(eksik_kalip))
 
     sureler = [(g["gun"], seans_suresi(g["hareketler"])) for g in gunler]
-    uzun = [f"{ad} {yuvarla(dk):g} dk" for ad, dk in sureler if dk > SURE_UST]
+    uzun = [f"{ad} {yuvarla(dk):g} dk" for ad, dk in sureler if dk > sure_ust(kisisel)]
     sonuc["sure"] = (not uzun, "; ".join(uzun))
 
     mezo = program.get("mezosiklus") or []

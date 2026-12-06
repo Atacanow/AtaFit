@@ -5,7 +5,7 @@ const $$ = (s, k = document) => [...k.querySelectorAll(s)];
 const form = $("#form");
 const BOLGELER = ["göğüs", "sırt", "omuz", "kol", "bacak", "kalça", "karın", "baldır"];
 const SEVIYE_RENK = { "1-Başlangıç": "var(--sv1)", "2-Orta": "var(--sv2)", "3-İleri": "var(--sv3)" };
-const ADIMLAR = ["Seni tanıyalım", "Antrenman düzenin", "Yağ oranın", "Kan tahlilin", "Öncelikli bölgeler", "Hedefin"];
+const ADIMLAR = ["Seni tanıyalım", "Antrenman düzenin", "Yağ oranın", "Kan tahlilin", "Öncelikli bölgeler", "Sınırların", "Hedefin"];
 const ADIM_SAYISI = ADIMLAR.length;
 let adim = 1, sonProfil = null, sonRapor = null;
 
@@ -203,6 +203,29 @@ $("#bolgeler").addEventListener("click", e => {
   if (b) b.setAttribute("aria-pressed", b.getAttribute("aria-pressed") !== "true");
 });
 
+/* ------------------------------------------------ kişisel sınırlar */
+yerelHazir.then(m => {
+  if (!m) return;
+  const { set_tavanlari, seans_sureleri } = m.kisiselSecenekler();
+  $("#set-tavani").insertAdjacentHTML("beforeend", set_tavanlari.map(s =>
+    `<label><input type="radio" name="set_tavani" value="${s}"><span>${s}</span></label>`).join(""));
+  $("#seans-dk").insertAdjacentHTML("afterbegin", seans_sureleri.filter(d => d < 80).map(d =>
+    `<label><input type="radio" name="seans_dk" value="${d}"><span>${d} dk</span></label>`).join(""));
+  const gruplar = {};
+  m.hareketKatalog().forEach(h => { (gruplar[h.bolge] ||= []).push(h); });
+  $("#kacinilan").innerHTML = Object.entries(gruplar).map(([bolge, liste]) => `
+    <div class="kacinilan-grup"><span>${kacis(buyukHarf(bolge))}</span>
+      <div>${liste.map(h => `<button type="button" class="hap" aria-pressed="false" data-kacin="${h.anahtar}">${kacis(h.ad)}</button>`).join("")}</div>
+    </div>`).join("");
+});
+$("#kacinilan").addEventListener("click", e => {
+  const b = e.target.closest("[data-kacin]");
+  if (!b) return;
+  b.setAttribute("aria-pressed", b.getAttribute("aria-pressed") !== "true");
+  const n = $$("[data-kacin][aria-pressed=true]").length;
+  $("#kacinilan-sayi").textContent = n ? `${n} hareket seçili` : "";
+});
+
 /* ------------------------------------------------ rapor isteği */
 const sayi = ad => { const v = form[ad].value.trim(); return v === "" ? null : Number(v); };
 
@@ -212,6 +235,11 @@ function profilTopla() {
     dinlenik_nabiz: sayi("dinlenik_nabiz"), haftalik_gun: Number(form.haftalik_gun.value),
     dinlenme_sn: Number(form.dinlenme_sn.value), su: sayi("su"), spor_yili: sayi("spor_yili"),
     hedef: form.hedef.value, zayif_bolgeler: $$(".bolge[aria-pressed=true]").map(b => b.dataset.bolge),
+    kisisel: {
+      set_tavani: form.set_tavani.value ? Number(form.set_tavani.value) : null,
+      seans_dk: form.seans_dk.value ? Number(form.seans_dk.value) : null,
+      kacinilan: $$("[data-kacin][aria-pressed=true]").map(b => b.dataset.kacin),
+    },
   };
   if (form.yag_mod.value === "biliyorum") p.yag_orani = sayi("yag_orani");
   else { p.boyun_cm = sayi("boyun_cm"); p.bel_cm = sayi("bel_cm"); p.kalca_cm = sayi("kalca_cm"); }
@@ -243,7 +271,7 @@ async function raporIste() {
       if (!m) throw new Error("Model dosyası yüklenemedi. Sayfayı yenile.");
       j = m.yardimEt(p);
     }
-    sonProfil = p; sonRapor = j;
+    sonProfil = p; sonRapor = j; yzTemizle();
     ilerlemeCiz(ADIM_SAYISI);
     raporCiz(j, p);
   } catch (err) {
@@ -399,6 +427,8 @@ function raporCiz(r, p) {
         <div class="blok-bas"><h2>Haftalık programın</h2><span class="etiket">${kacis(r.program.hedef)} · haftada ${r.program.gun_sayisi} gün</span></div>
         <p class="kucuk">${r.program.zayif_bolgeler.length ? `<span class="oncelik-not">Turuncu çizgili hareketler öncelikli bölgelerin için: ${kacis(r.program.zayif_bolgeler.join(", "))}.</span>` : "Bir güne dokunarak o günün hareketlerini gör."}</p>
         <div class="dinlenme-kutu"><b>${kacis(d.onerilen)}</b><span>${kacis(d.yorum)}</span></div>
+        ${kisiselOzet(r.program.kisisel)}
+        ${yzProgramBolumu()}
         <div class="gun-sekmeleri" role="tablist" aria-label="Antrenman günleri">${gunler.map((g, i) =>
           `<button type="button" class="gun-sekme" role="tab" aria-selected="${i === 0}" data-gun="${i}">${kacis(g.gun)} <small>${g.toplam_set} set · ${g.sure_dk} dk</small></button>`).join("")}</div>
         <div id="gun-icerik"></div>
@@ -446,7 +476,7 @@ function raporCiz(r, p) {
     const ss = gunler[i].hareketler;
     $("#gun-icerik").innerHTML = `<div class="tablo-kaydir"><table class="hareketler"><tbody>${ss.map((h, k) => `
       <tr class="${[h["Bölge"].includes("⭐") ? "oncelik" : "", h["Süperset"] ? "superset" : "",
-                   h["Süperset"] && ss[k + 1] && ss[k + 1]["Süperset"] === h["Süperset"] ? "ss-ilk" : ""].join(" ")}" style="animation-delay:${k * 0.03}s"><td>${kacis(h.Hareket)}${h["Süperset"] ? ` <span class="ss-etiket" title="Süperset: iki hareketi dinlenmeden art arda yap">${kacis(h["Süperset"])}</span>` : ""}${formDugme(h.Hareket)}</td>
+                   h["Süperset"] && ss[k + 1] && ss[k + 1]["Süperset"] === h["Süperset"] ? "ss-ilk" : ""].join(" ")}" style="animation-delay:${k * 0.03}s"><td>${kacis(h.Hareket)}${h["Süperset"] ? ` <span class="ss-etiket" title="Süperset: iki hareketi dinlenmeden art arda yap">${kacis(h["Süperset"])}</span>` : ""}${h.yz ? ` <span class="yz-rozet" title="Yapay zekâ düzenledi">YZ</span>` : ""}${formDugme(h.Hareket)}</td>
       <td class="not">${kacis(h["Bölge"].replace(" ⭐", ""))}</td>
       <td class="set">${h["Bölge"] === "kardiyo" ? kacis(h.Tekrar) : `${h.Set} × ${kacis(h.Tekrar)}`}</td>
       <td class="not">${h.Dinlenme === "–" ? "" : `${kacis(h.Dinlenme)} dinlen`}</td></tr>`).join("")}</tbody></table></div>
@@ -457,9 +487,101 @@ function raporCiz(r, p) {
   $("#kaydet").addEventListener("click", kaydet);
   $("#yazdir").addEventListener("click", () => window.print());
   $("#takibe-al").addEventListener("click", () => { takibeAl(r); takipGun = 0; sayfaAc("takip"); });
-  $("#duzenle").addEventListener("click", () => { kutu.classList.add("gizli"); $("#sihirbaz").classList.remove("gizli"); adimGoster(1, "geri"); });
+  $("#duzenle").addEventListener("click", () => { yzTemizle(); kutu.classList.add("gizli"); $("#sihirbaz").classList.remove("gizli"); adimGoster(1, "geri"); });
+  yzProgramBagla(p);
   $("#bastan").addEventListener("click", () => location.reload());
   window.scrollTo({ top: 0, behavior: hareketAz ? "auto" : "smooth" });
+}
+
+/* ------------------------------------------------ kişisel sınırlar ve yapay zekâ düzenlemesi */
+let katalogAd = {};
+yerelHazir.then(m => { if (m) katalogAd = Object.fromEntries(m.hareketKatalog().map(h => [h.anahtar, h.ad])); });
+
+function kisiselOzet(k) {
+  if (!k) return "";
+  const parca = [];
+  if (k.set_tavani) parca.push(`kas başına haftada en fazla ${k.set_tavani} set`);
+  if (k.seans_dk) parca.push(`seans ${k.seans_dk} dakikayı geçmiyor`);
+  if (k.kacinilan && k.kacinilan.length) parca.push(`${k.kacinilan.length} hareket yerine alternatifi kondu`);
+  return parca.length ? `<p class="kisisel-ozet"><b>Senin sınırların:</b> ${kacis(parca.join(" · "))}</p>` : "";
+}
+
+// Yapay zekâ önerileri kurallı programın üstüne uygulanır; kullanıcı her an kurallı programa dönebilir.
+let yzSonuc = null, kuralRaporu = null, yzMetinSon = "";
+function yzTemizle() { yzSonuc = null; kuralRaporu = null; }
+
+const degisiklikYazi = d => {
+  const ad = a => kacis(katalogAd[a] || a);
+  return { degistir: `${ad(d.hareket)} yerine <b>${ad(d.yeni)}</b>`, set: `${ad(d.hareket)}: <b>${d.set} set</b>`,
+           cikar: `${ad(d.hareket)} <b>çıkarıldı</b>`, ekle: `<b>${ad(d.yeni)}</b> eklendi (${d.set} set)` }[d.tur] || "";
+};
+
+function yzProgramBolumu() {
+  if (!window.AtaFitYZ) return "";
+  if (yzSonuc) {
+    const { uygulanan, reddedilen, ozet, uyari } = yzSonuc;
+    return `<div class="yz-program sonuc">
+      <p class="yz-etiket">Yapay zekâ düzenlemesi</p>
+      ${ozet ? `<p>${kacis(ozet)}</p>` : ""}
+      ${uygulanan.length ? `<ul class="yz-degisiklik">${uygulanan.map(d => `<li><span class="gun-ad">${kacis(d.gun)}</span>
+        <span>${degisiklikYazi(d)}<small>${kacis(d.neden || "")} ${atif(d.kaynak)}</small></span></li>`).join("")}</ul>`
+        : `<p class="ipucu">Yapay zekâ programda değişiklik gerekmediğini düşündü ya da önerileri sınırlara uymadı.</p>`}
+      ${reddedilen.length ? `<details class="yz-red"><summary>Uygulanmayan öneriler (${reddedilen.length})</summary><ul>${reddedilen.map(d =>
+        `<li>${degisiklikYazi(d) || kacis(d.tur || "")} <small>${kacis(d.red)}</small></li>`).join("")}</ul></details>` : ""}
+      ${uyari ? `<p class="uyari-not">${kacis(uyari)}</p>` : ""}
+      <div class="yz-butonlar"><button type="button" class="ikincil-buton" id="yz-geri">Kurallı programa dön</button>
+        <button type="button" class="metin-buton" id="yz-yeniden">Yeniden düzenle</button></div>
+    </div>`;
+  }
+  if (!AtaFitYZ.anahtarVar())
+    return `<div class="yz-program kapali"><div><b>Yapay zekâyla kişiselleştir</b>
+      <p class="ipucu">Kendini anlat (toparlanman, ağrıyan bölgen, sevdiğin hareketler); yapay zekâ bu programı sitedeki kaynaklara dayanarak düzenlesin. Kendi ücretsiz Gemini anahtarınla çalışır.</p></div>
+      <button type="button" class="ikincil-buton" id="yz-anahtar-ac">Anahtarı ekle</button></div>`;
+  return `<form class="yz-program" id="yz-program-form">
+    <label for="yz-metin"><b>Yapay zekâyla kişiselleştir</b></label>
+    <p class="ipucu">Kendini anlat. Yapay zekâ en fazla 8 değişiklik önerir. Her değişikliğin bir kaynağı olmalı ve sınırlarını aşmamalı; uymayan öneri uygulanmaz.</p>
+    <textarea id="yz-metin" rows="3" maxlength="800" placeholder="Örn. 16 setten fazlasında toparlanamıyorum, squatta dizim rahatsız oluyor, sırtıma daha çok yüklenmek istiyorum.">${kacis(yzMetinSon)}</textarea>
+    <div class="yz-butonlar"><button type="submit" class="ana-buton">Programımı düzenle</button>
+      <span class="ipucu">Metnin ve programın Google'a gönderilir; adını yazma.</span></div>
+    <p id="yz-program-durum" role="status"></p>
+  </form>`;
+}
+
+function yzProgramBagla(p) {
+  const ac = $("#yz-anahtar-ac");
+  if (ac) ac.addEventListener("click", () => { $("#soru-ac").click(); const d = $("#yz-ayar details"); if (d) d.open = true; });
+  const geri = $("#yz-geri");
+  if (geri) geri.addEventListener("click", () => { const r = kuralRaporu; yzTemizle(); sonRapor = r; raporCiz(r, p); });
+  const yeniden = $("#yz-yeniden");
+  if (yeniden) yeniden.addEventListener("click", () => { const r = kuralRaporu; yzTemizle(); sonRapor = r; raporCiz(r, p); $("#yz-metin").focus(); });
+  const f = $("#yz-program-form");
+  if (!f) return;
+  f.addEventListener("submit", async e => {
+    e.preventDefault();
+    const metin = $("#yz-metin").value.trim(), durum = $("#yz-program-durum"), buton = $("button[type=submit]", f);
+    yzMetinSon = metin;
+    if (metin.length < 5) { durum.className = "hata"; durum.textContent = "Önce kendinden biraz bahset."; return; }
+    const m = await yerelHazir;
+    // Doz ve teşhis içeren metin yapay zekâya gönderilmez (Soru Sor ile aynı kural)
+    const guvenlik = new Set(m.sss().filter(g => g.guvenlik).map(g => g.id)), eslesen = m.soruCevapla(metin, null);
+    if (eslesen.sonuclar.length && guvenlik.has(eslesen.sonuclar[0].id)) {
+      durum.className = "hata";
+      durum.textContent = "Metninde ilaç, doz ya da teşhisle ilgili ifadeler var; bunlar yapay zekâya gönderilmiyor. O kısmı çıkarıp yeniden dene.";
+      return;
+    }
+    buton.disabled = true; buton.textContent = "Düzenleniyor…"; durum.className = ""; durum.textContent = "";
+    try {
+      const temel = sonRapor;
+      const s = await AtaFitYZ.programDuzenle(m, temel, p, metin);
+      kuralRaporu = temel; yzSonuc = s; sonRapor = s.rapor;
+      raporCiz(s.rapor, p);
+      const blok = $(".yz-program"); if (blok) blok.scrollIntoView({ behavior: hareketAz ? "auto" : "smooth", block: "start" });
+    } catch (h) {
+      if (h.tur === "anahtar") { AtaFitYZ.anahtarSil(); yzAyarCiz(); }
+      durum.className = "hata"; durum.textContent = h.message || "Yapay zekâ cevap veremedi.";
+      buton.disabled = false; buton.textContent = "Programımı düzenle";
+    }
+  });
 }
 
 /* ------------------------------------------------ canlı veriye katkı */
@@ -484,7 +606,7 @@ async function kaydet() {
       try { localStorage.setItem("atafit_kid", kid); } catch {}
     }
     const olcum = { ...sonProfil };
-    delete olcum.kan; delete olcum.hedef; delete olcum.zayif_bolgeler;
+    delete olcum.kan; delete olcum.hedef; delete olcum.zayif_bolgeler; delete olcum.kisisel;
     $$("[data-kald]").forEach(i => { if (i.value !== "") olcum[i.dataset.kald] = Number(i.value); });
     const r = await api(`/kullanicilar/${kid}/olcumler`, json(olcum));
     const j = await r.json();
@@ -645,7 +767,7 @@ $(".sayfa-ici").addEventListener("click", e => {
 
 /* ------------------------------------------------ bilim sayfası */
 const BILIM_GRUPLAR = [
-  ["Hacim ve sıklık", ["schoenfeld2017_hacim", "baz2022_hacim", "pelland2026", "remmert2025", "schoenfeld2016_frekans", "acsm2009"]],
+  ["Hacim ve sıklık", ["schoenfeld2017_hacim", "baz2022_hacim", "pelland2026", "remmert2025", "scarpelli2022", "hammarstrom2020", "schoenfeld2016_frekans", "acsm2009"]],
   ["Hareket seçimi", ["maeo2021", "maeo2023", "kinoshita2023", "wolf2023", "simao2012", "nunes2021", "zhang2025",
     "fry2003", "noteboom2024", "madsen1984", "kubo2019", "plotkin2023_kalca", "green2007",
     "schoenfeld_grgic2020", "escamilla2001_diz", "hartmann2013", "edington2018"]],
@@ -1012,6 +1134,8 @@ $("#yz-ayar").addEventListener("submit", e => {
   const k = $("#yz-anahtar").value.trim();
   if (k.length < 20) { $("#yz-anahtar").setCustomValidity("Anahtar çok kısa görünüyor."); $("#yz-anahtar").reportValidity(); return; }
   AtaFitYZ.anahtarKaydet(k); yzAyarCiz(); $("#soru-girdi").focus();
+  const blok = $(".yz-program.kapali");
+  if (blok && sonProfil) { blok.outerHTML = yzProgramBolumu(); yzProgramBagla(sonProfil); }
 });
 yzAyarCiz();
 

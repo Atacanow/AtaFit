@@ -70,7 +70,8 @@ class Olcum(BaseModel):
 class YardimIstek(Olcum):
     hedef: Literal["yag_yakma", "kas_kazanimi", "kuvvet", "genel_saglik"]
     zayif_bolgeler: list[BOLGE] = []
-    kan: Optional[dict[str, float]] = Field(None, description="Elle giriş, ör. {'vitamin_d': 14}")
+    kisisel: Optional[dict] = Field(None, description="{'set_tavani': 8-20, 'seans_dk': 45|60|80, 'kacinilan': [hareket anahtarı]}")
+    kan:Optional[dict[str, float]] = Field(None, description="Elle giriş, ör. {'vitamin_d': 14}")
     kayitli_kan_kullan: bool = False
 
 

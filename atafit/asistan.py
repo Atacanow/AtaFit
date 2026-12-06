@@ -94,7 +94,8 @@ class Asistan:
 
         # 4-5) Program
         zayif = p.get("zayif_bolgeler", [])
-        program, ayar = program_olustur(s["seviye"], p["hedef"], p["haftalik_gun"], zayif)
+        program, ayar = program_olustur(s["seviye"], p["hedef"], p["haftalik_gun"], zayif, p.get("kisisel"))
+        kisisel = ayar["kisisel"]
         dinlenme = dinlenme_yorumu(p.get("dinlenme_sn"), p["hedef"])
         notlar = [dinlenme["yorum"],
                   "Set sayıları çalışma setleridir; her harekete 1-2 hafif ısınma setiyle başla.",
@@ -107,6 +108,12 @@ class Asistan:
             notlar.append(f"Haftada {len(program)} gün antrenmanda aynı anda en fazla {len(ayar['oncelik'])} bölgeye "
                           f"öncelik verilir. Şimdilik {', '.join(ayar['oncelik'])}; "
                           f"{', '.join(ayar['ertelenen'])} için bu 5 haftalık döngü bitince öncelik değiştir.")
+        if kisisel["set_tavani"]:
+            notlar.append(f"Bir kas için haftada en fazla {kisisel['set_tavani']} set kaldırabildiğini söyledin; program bu "
+                          "sınırı aşmıyor. Toparlanman iyiyse bir sonraki döngüde tavanı 2 set artırmayı dene.")
+        if kisisel["kacinilan"]:
+            notlar.append("Yapamadığını işaretlediğin hareketler aynı kası çalıştıran alternatifleriyle değiştirildi. "
+                          "Ağrı yüzünden kaçınıyorsan bir hekime ya da fizyoterapiste danış.")
         if kan and any(r["Test"] in ("Hemoglobin", "Ferritin") and "Düşük" in r["Durum"]
                        for r in rapor["kan"]["sonuclar"]):
             notlar.append("Demir/hemoglobin değerin düşük görünüyor. Doktor kontrolüne kadar yorgunluk hissedersen yoğunluğu azalt.")
@@ -115,8 +122,8 @@ class Asistan:
         rapor["program"] = {"hedef": ayar["ad"], "gun_sayisi": len(program), "zayif_bolgeler": ayar["oncelik"],
                             "gunler": gunler,
                             "kardiyo": ayar["kardiyo"], "dinlenme": dinlenme, "notlar": notlar,
-                            "mezosiklus": mezosiklus(s["seviye"])}
-        hacim = bilim.haftalik_hacim(gunler, s["seviye"], ayar["oncelik"])
+                            "mezosiklus": mezosiklus(s["seviye"]), "kisisel": kisisel}
+        hacim = bilim.haftalik_hacim(gunler, s["seviye"], ayar["oncelik"], kisisel)
         rapor["bilim"] = {
             "hacim": hacim, "hacim_kaynak": bilim.HACIM_KAYNAK,
             "beslenme": bilim.beslenme(p["cinsiyet"], p["yas"], p["kilo"], p["boy_cm"], p["yag_orani"],

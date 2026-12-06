@@ -5,7 +5,7 @@ from . import bilim, denetim
 from . import model as model_mod
 from .ayarlar import SEVIYE_ADLARI
 from .kan import KAN_REFERANS, ONERILEN_PANEL, kan_degerlendir
-from .program import mezosiklus, program_olustur, toplam_set
+from .program import SEANS_SURELERI, mezosiklus, program_olustur, toplam_set
 from .yag import yag_kategorisi, yag_orani_navy
 
 UYARI = "Bu rapor bilgilendirme amaçlıdır, tıbbi tavsiye değildir."
@@ -35,10 +35,23 @@ def dinlenme_yorumu(dinlenme_sn, hedef):
     return {"senin": dinlenme_sn, "onerilen": oneri, "yorum": yorum}
 
 
+def program_notu(seviye, seans):
+    if seviye == 1:
+        return (f"Yeni başladığın için program tek bir tüm vücut antrenmanı: haftada {seans} gün, aralarında en az bir "
+                "gün dinlenerek. Düzenli çalışıp orta seviyeye geçince (yaklaşık 6 ay düzenli antrenman) Takip sayfası "
+                "seni İtiş-Çekiş-Bacak programına geçirir (ACSM 2009).")
+    return (f"Program İtiş, Çekiş ve Bacak günlerinden oluşan tek bir döngü. Haftada {seans} gün çalış ve her seansta "
+            "sıradaki günü yap.")
+
+
 def seans_notu(istenen, verilen, seviye):
     """Program, kullanıcının seçtiği gün sayısından farklıysa nedeni (1 yıllık simülasyonda 211 kişide görüldü)."""
     if istenen == verilen:
         return None
+    if istenen < verilen and seviye == 1:
+        return (f"Haftada {istenen} gün seçtin; program haftada {verilen} gün. Yeni başlayana haftada 2-3 gün tüm "
+                "vücut öneriliyor (ACSM 2009). 2 gün ayıramadığın haftada 1 gün de kazanç sağlar (Schoenfeld 2016); "
+                "önemli olan düzenli olman.")
     if istenen < verilen:
         return (f"Haftada {istenen} gün seçtin; program haftada {verilen} gün. İtiş-Çekiş-Bacak döngüsünde haftada "
                 f"{istenen} günle bir kas ancak {3 // istenen} haftada bir çalışırdı. {verilen} gün ayıramadığın "
@@ -112,13 +125,16 @@ class Asistan:
         kisisel = ayar["kisisel"]
         dinlenme = dinlenme_yorumu(p.get("dinlenme_sn"), p["hedef"])
         notlar = [dinlenme["yorum"],
-                  f"Program İtiş, Çekiş ve Bacak günlerinden oluşan tek bir döngü. Haftada {ayar['seans']} gün "
-                  "çalış ve her seansta sıradaki günü yap.",
+                  program_notu(s["seviye"], ayar["seans"]),
                   "Set sayıları çalışma setleridir; her harekete 1-2 hafif ısınma setiyle başla.",
                   "Tekrar aralığının üst sınırına iki sette de ulaştığında ağırlığı artır (ör. 4-6'da iki set 6 tekrar olunca)."]
         gun_notu = seans_notu(p["haftalik_gun"], ayar["seans"], s["seviye"])
         if gun_notu:
             notlar.append(gun_notu)
+        istenen_dk = (p.get("kisisel") or {}).get("seans_dk")
+        if istenen_dk in SEANS_SURELERI and istenen_dk < kisisel["seans_dk"]:
+            notlar.append(f"{istenen_dk} dakika seçtin; tüm vücut antrenmanı ısınmayla birlikte en az {kisisel['seans_dk']} "
+                          "dakika sürer, programın buna göre hazırlandı.")
         if s["seviye"] >= 2:
             notlar.append("Çalışma setlerini tükenişe 0-1 tekrar kala bitir; her 4-6 haftada bir hafif hafta (deload) yap.")
         else:

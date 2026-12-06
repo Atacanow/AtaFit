@@ -127,7 +127,7 @@
     const kasListesi = z => (z || []).flatMap(b => D.bolge_kas[b] || []);
 
     const sureUst = kisisel => (kisisel || {}).seans_dk || D.sure_ust;
-    function hedefAraligi(seviye, gunSayisi, zayif, kisisel = null) {
+    function hedefAraligi(seviye, gunSayisi, zayif, kisisel = null, donguGun = D.dongu_gun) {
       let [alt, ust] = D.hedef_hacim[String(seviye)];
       if (String(gunSayisi) in D.gun_kisiti) alt = Math.min(alt, D.gun_kisiti[String(gunSayisi)]);
       let karin = D.karin_alt, zayifEk = D.zayif_ek;
@@ -138,7 +138,7 @@
         zayifEk = Math.trunc(D.zayif_ek * dk / D.sure_ust);
       }
       const zk = kasListesi(zayif), sonuc = {};
-      const sigan = Math.floor(D.seans_ust * gunSayisi / D.dongu_gun);
+      const sigan = Math.floor(D.seans_ust * gunSayisi / donguGun);
       for (const k of D.kaslar) {
         let a = k === "karın" ? karin : alt, u = ust;
         if (zk.includes(k)) { a = Math.min(a + zayifEk, Math.max(sigan, a)); u = D.zayif_ust; }
@@ -157,7 +157,7 @@
       return seans;
     }
     function donguAraligi(seviye, seans, donguGun, zayif, kisisel = null) {
-      const oran = donguGun / seans, h = hedefAraligi(seviye, seans, zayif, kisisel);
+      const oran = donguGun / seans, h = hedefAraligi(seviye, seans, zayif, kisisel, donguGun);
       return Object.fromEntries(Object.entries(h).map(([k, [a, u]]) => [k, [a * oran, u * oran]]));
     }
     function hacimHesapla(gunler, seans = null) {
@@ -213,7 +213,7 @@
       const gunler = program.gunler, kisisel = program.kisisel || null;
       const seans = program.gun_sayisi || gunler.length;
       const [haftalik, gunSayisi, seansEn, bilinmeyen] = hacimHesapla(gunler, seans);
-      const aralik = hedefAraligi(seviye, seans, zayif, kisisel);
+      const aralik = hedefAraligi(seviye, seans, zayif, kisisel, gunler.length);
       const s = {}, eps = 1e-9;
       const eksik = D.kaslar.filter(k => haftalik[k] < aralik[k][0] - eps);
       s.hacim_alt = [!eksik.length, eksik.map(k => `${k} ${g5(haftalik[k])}/${aralik[k][0]}`).join(", ")];
@@ -498,17 +498,21 @@
         kacinilan: [...new Set((k.kacinilan || []).filter(a => a in K.hareketler && a !== "kardiyo"))].sort(),
       };
     }
-    function yerine(anahtar, kacinilan, gunde) {
+    function yerine(anahtar, kacinilan, gunde, gun = null) {
       if (!kacinilan.has(anahtar)) return anahtar;
-      return (K.alternatif[anahtar] || []).find(a => !kacinilan.has(a) && !gunde.includes(a)) ?? null;
+      const secenek = (K.tam_vucut.includes(gun) && K.tam_vucut_alternatif[anahtar]) || K.alternatif[anahtar] || [];
+      return secenek.find(a => !kacinilan.has(a) && !gunde.includes(a)) ?? null;
     }
     function hareketDegistir(gunler, kacinilan) {
       return gunler.map(([ad, liste]) => {
         const anahtarlar = liste.map(o => oge(o)[0]), cikti = [];
         for (const o of liste) {
           const [a, s] = oge(o);
-          const b = yerine(a, kacinilan, [...anahtarlar, ...cikti.map(x => oge(x)[0])]);
+          const b = yerine(a, kacinilan, [...anahtarlar, ...cikti.map(x => oge(x)[0])], ad);
           if (b) cikti.push(s ? [b, s] : b);
+          const ek = K.tam_vucut.includes(ad) && kacinilan.has(a) ? K.tam_vucut_ek[a] : null;
+          if (ek && ek !== b && !kacinilan.has(ek) && ![...anahtarlar, ...cikti.map(x => oge(x)[0])].includes(ek))
+            cikti.push(ek);
         }
         if (liste.some(o => kacinilan.has(oge(o)[0]))) {
           // sabit sıralama: çok eklemliler önce (Python list.sort ile aynı)
@@ -533,6 +537,11 @@
         return [ad, cikti];
       });
     }
+    // Deneyime eklenecek hafta: yalnızca düzenli antrenman sayılır (program.py duzenli_hafta)
+    function duzenliHafta(yapilanSeans, haftalikSeans, gecenHafta) {
+      if (!haftalikSeans || gecenHafta <= 0) return 0;
+      return Math.min(gecenHafta, Math.floor(yapilanSeans / haftalikSeans * 10 + 0.5) / 10);
+    }
     // 5 haftalık döngü bitince bir sonraki döngünün profili (program.py dongu_profili)
     function donguProfili(profil, gecenHafta, oncelikVerilen) {
       const p = { ...profil };
@@ -542,8 +551,15 @@
       if (verilen.length && verilen.length < istenen.length) p.zayif_bolgeler = [...istenen.filter(b => !verilen.includes(b)), ...verilen];
       return p;
     }
+    function programNotu(seviye, seans) {
+      if (seviye === 1)
+        return `Yeni başladığın için program tek bir tüm vücut antrenmanı: haftada ${seans} gün, aralarında en az bir gün dinlenerek. Düzenli çalışıp orta seviyeye geçince (yaklaşık 6 ay düzenli antrenman) Takip sayfası seni İtiş-Çekiş-Bacak programına geçirir (ACSM 2009).`;
+      return `Program İtiş, Çekiş ve Bacak günlerinden oluşan tek bir döngü. Haftada ${seans} gün çalış ve her seansta sıradaki günü yap.`;
+    }
     function seansNotu(istenen, verilen, seviye) {
       if (istenen === verilen) return null;
+      if (istenen < verilen && seviye === 1)
+        return `Haftada ${istenen} gün seçtin; program haftada ${verilen} gün. Yeni başlayana haftada 2-3 gün tüm vücut öneriliyor (ACSM 2009). 2 gün ayıramadığın haftada 1 gün de kazanç sağlar (Schoenfeld 2016); önemli olan düzenli olman.`;
       if (istenen < verilen)
         return `Haftada ${istenen} gün seçtin; program haftada ${verilen} gün. İtiş-Çekiş-Bacak döngüsünde haftada ${istenen} günle bir kas ancak ${Math.floor(3 / istenen)} haftada bir çalışırdı. ${verilen} gün ayıramadığın haftalarda da günleri sırayla sürdür, atlama.`;
       if (seviye === 1)
@@ -552,12 +568,15 @@
     }
 
     function programOlustur(seviye, hedef, haftalikGun, zayifBolgeler, kisiselHam = null) {
-      const kisisel = kisiselDuzenle(kisiselHam), kacinilan = new Set(kisisel.kacinilan);
+      let kisisel = kisiselDuzenle(kisiselHam);
+      if (seviye === 1 && kisisel.seans_dk && kisisel.seans_dk < K.tam_vucut_en_kisa)
+        kisisel = { ...kisisel, seans_dk: K.tam_vucut_en_kisa };
+      const kacinilan = new Set(kisisel.kacinilan);
       const gun = haftalikSeans(seviye, haftalikGun);
       const gecerli = (zayifBolgeler || []).filter(b => K.bolgeler.includes(b));
       const sinir = K.oncelik_siniri[String(gun)];
       const zayif = gecerli.slice(0, sinir), ertelenen = gecerli.slice(sinir);
-      let gunler = hareketDegistir(K.dongu.map(ad => [ad, [...K.gunler[ad]]]), kacinilan);
+      let gunler = hareketDegistir((seviye === 1 ? K.tam_vucut : K.dongu).map(ad => [ad, [...K.gunler[ad]]]), kacinilan);
       for (const b of zayif) {
         if (!gunler.some(([, l]) => l.some(o => K.hareketler[oge(o)[0]][1] === b))) {
           const uygun = gunler.filter(g => D.bolge_kas[b].some(k => (K.gun_kaslari[g[0]] || D.kaslar).includes(k)));
@@ -614,7 +633,7 @@
     function haftalikHacim(gunler, seviye, zayif, kisisel = null, seans = null) {
       seans = seans || gunler.length;
       const [haftalik, gunSayisi] = hacimHesapla(gunler, seans);
-      const aralik = hedefAraligi(seviye, seans, zayif, kisisel);
+      const aralik = hedefAraligi(seviye, seans, zayif, kisisel, gunler.length || D.dongu_gun);
       return D.kaslar.map(k => {
         const s = yuvarla(haftalik[k], 0.5), [alt, ust] = aralik[k];
         let durum, yorum;
@@ -689,14 +708,16 @@
         k.push({ metin: "Maksimal kuvvet ağır yükle (düşük tekrar) daha çok artar; temel hareketlerde 3-5 tekrar bu yüzden.", kaynak: ["schoenfeld2017_yuk", "acsm2009"] });
       k.push({ metin: "Tam tükenişe gitmek, 1-2 tekrar kala bitirmekten daha fazla büyüme sağlamıyor ama daha çok yorgunluk biriktiriyor. Tükenişi son sete ya da izole hareketlere sakla.", kaynak: ["refalo2023", "robinson2024"] });
       const seans = (program || {}).gun_sayisi;
-      if (seans) {
+      if (seans && seviye === 1)
+        k.push({ metin: `Yeni başlayana haftada 2-3 gün tüm vücut öneriliyor; bölünmüş programa yaklaşık 6 ay düzenli antrenmandan sonra, orta seviyede geçiliyor. Bu yüzden programın tek bir tüm vücut antrenmanı: haftada ${seans} gün, her kas her seansta çalışıyor.`, kaynak: ["acsm2009"] });
+      else if (seans) {
         const siklik = String(Number((seans / 3).toPrecision(2))).replace(".", ",");
         k.push({ metin: `Program tek bir İtiş-Çekiş-Bacak döngüsü: üç günü sırayla yap, bir gün atlarsan kaldığın günden devam et. Haftada ${seans} gün çalıştığın için her kas haftada ortalama ${siklik} kez çalışıyor. Haftalık set sayısı eşitken bölünmüş program ile tüm vücut arasında büyüme ve kuvvet farkı yok; bu yüzden hedef haftalık sete göre ayarlandı.`, kaynak: ["ramos_campo2024", "pelland2026"] });
         if (seans <= 3)
           k.push({ metin: "Her kas haftada bir kez çalıştığı için bir seansta kasa düşen set sınırlı (en fazla ~11): daha fazla set kaldırabiliyorsan gün ekleyip döngüyü haftada iki kez döndürmek hacmi seanslara yayar.", kaynak: ["remmert2025", "schoenfeld2016_frekans"] });
       }
       if (seviye === 1)
-        k.push({ metin: "Yeni başlayanlara genellikle haftada 2-3 gün tüm vücut önerilir; hacim eşitken PPL de aynı sonucu veriyor. Bu yüzden başlangıçta haftada en fazla 3 seans, makine ya da daha kolay hareket sürümleri ve düşük hacimle başlıyorsun.", kaynak: ["acsm2009", "ramos_campo2024"] });
+        k.push({ metin: "Başlangıçta haftada en fazla 3 seans, makine ya da daha kolay hareket sürümleri, 8-12 tekrar ve düşük hacimle başlıyorsun; önce formu oturt.", kaynak: ["acsm2009"] });
       if (seviye >= 2)
         k.push({ metin: "Her 4-6 haftada bir, yaklaşık 1 haftalık hafif hafta (deload) yap: set ve tekrar sayısını azalt, antrenman günlerini koru.", kaynak: ["bell2023", "rogerson2024"] });
       if (hedef === "yag_yakma")
@@ -750,11 +771,14 @@
       const kisisel = ayar.kisisel;
       const dinlenme = dinlenmeYorumu(p.dinlenme_sn, p.hedef);
       const notlar = [dinlenme.yorum,
-        `Program İtiş, Çekiş ve Bacak günlerinden oluşan tek bir döngü. Haftada ${ayar.seans} gün çalış ve her seansta sıradaki günü yap.`,
+        programNotu(s.seviye, ayar.seans),
         "Set sayıları çalışma setleridir; her harekete 1-2 hafif ısınma setiyle başla.",
         "Tekrar aralığının üst sınırına iki sette de ulaştığında ağırlığı artır (ör. 4-6'da iki set 6 tekrar olunca)."];
       const gunNotu = seansNotu(p.haftalik_gun, ayar.seans, s.seviye);
       if (gunNotu) notlar.push(gunNotu);
+      const istenenDk = Number((p.kisisel || {}).seans_dk);
+      if (K.seans_sureleri.includes(istenenDk) && istenenDk < kisisel.seans_dk)
+        notlar.push(`${istenenDk} dakika seçtin; tüm vücut antrenmanı ısınmayla birlikte en az ${kisisel.seans_dk} dakika sürer, programın buna göre hazırlandı.`);
       if (s.seviye >= 2) notlar.push("Çalışma setlerini tükenişe 0-1 tekrar kala bitir; her 4-6 haftada bir hafif hafta (deload) yap.");
       else notlar.push("Tükenişe gitme, 2 tekrar kala bitir: önce formu oturt.");
       if (ayar.ertelenen.length)
@@ -899,7 +923,7 @@
     }
 
     return {
-      yardimEt, kanMetnindenOku, seviyeTahmin, soruCevapla, ilerlemeOner, e1rm, aralikCoz, donguProfili,
+      yardimEt, kanMetnindenOku, seviyeTahmin, soruCevapla, ilerlemeOner, e1rm, aralikCoz, donguProfili, duzenliHafta,
       bulgular: () => B.bulgular, sss: () => SSS,
       // Hareket gösterimi: görünen adı verilen hareketin pozları, ipuçları ve hataları (yoksa null)
       form: ad => { const F = K.form, a = F.ad_anahtar[ad]; return a ? { anahtar: a, ...F.hareketler[a] } : null; },

@@ -190,13 +190,15 @@ def yil_simule(a, r, p, kan, rng, senaryo):
             if rm_gercek[k]:
                 rm_gercek[k] *= 1 + BUYUME[olculen]
         seanslar = rapor["program"]["gun_sayisi"]
+        gun_adlari = [g["gun"] for g in rapor["program"]["gunler"]]
+        isler = []
         for _ in range(seanslar):
-            gun = P.DONGU[seans_no % 3]
+            gun = gun_adlari[seans_no % len(gun_adlari)]
             seans_no += 1
-            hedefler = {"İtiş": ("gogus", GOGUS), "Çekiş": ("sirt", SIRT)}
-            if gun not in hedefler:
-                continue
-            k, adlar = hedefler[gun]
+            hedefler = {"İtiş": [("gogus", GOGUS)], "Çekiş": [("sirt", SIRT)],
+                        "Tüm vücut": [("gogus", GOGUS), ("sirt", SIRT)]}
+            isler += [(gun, k, adlar) for k, adlar in hedefler.get(gun, [])]
+        for gun, k, adlar in isler:
             h = _ana_hareket(rapor, gun, adlar)
             if not h or not rm_gercek[k]:
                 continue

@@ -63,18 +63,28 @@ SSS = [
          anahtar=["kac kez", "kac kere", "iki kez", "2 kez", "uc kez", "3 kez", "haftada iki", "haftada 2", "ust uste",
                   "kac gun", "siklik", "frekans", "haftada bir", "her gun", "ayni kas"],
          cevap="Asıl belirleyici kas başına haftalık set sayısı: hacim eşitken frekansın büyümeye etkisi çok küçük, "
-               "bölünmüş program ile tüm vücut arasında da fark yok. Program tek bir itiş/çekiş/bacak döngüsü; haftada "
-               "3 gün çalışırsan her kas haftada 1, 6 gün çalışırsan 2 kez çalışır. Bir seansta kas başına 11 setten "
-               "sonrası az katkı verdiği için yüksek hacimde döngüyü haftada iki kez döndürmek daha iyi.",
-         kaynak=["pelland2026", "ramos_campo2024", "remmert2025"], kisisel="gun"),
+               "bölünmüş program ile tüm vücut arasında da fark yok. Yeni başlayan haftada 2-3 gün tüm vücut yapar, "
+               "her kas her seansta çalışır. Orta seviyede program itiş/çekiş/bacak döngüsü; haftada 3 gün çalışırsan "
+               "her kas haftada 1, 6 gün çalışırsan 2 kez çalışır. Bir seansta kas başına 11 setten sonrası az katkı "
+               "verdiği için yüksek hacimde döngüyü haftada iki kez döndürmek daha iyi.",
+         kaynak=["pelland2026", "ramos_campo2024", "remmert2025", "acsm2009"], kisisel="gun"),
+    dict(id="tam_vucut", konu="Program", soru="Yeni başladım, tüm vücut mu bölgesel mi çalışmalıyım?",
+         anahtar=["tum vucut", "full body", "fullbody", "bolgesel", "split", "bolunmus", "ppl", "itis cekis",
+                  "ne zaman gec", "bolgesele gec"],
+         cevap="Yeni başlayan haftada 2-3 gün tüm vücut çalışır: her seansta temel hareketlerle bütün kaslar. Yaklaşık "
+               "6 ay düzenli antrenmandan sonra, orta seviyede bölünmüş programa geçilir. AtaFit de böyle yapar: "
+               "başlangıçta tek bir tüm vücut antrenmanı verir, orta seviyeye geçince Takip sayfası programını "
+               "İtiş-Çekiş-Bacak'a çevirir. Deneyim, Takip'e kaydettiğin düzenli seanslarla sayılır.",
+         kaynak=["acsm2009", "ramos_campo2024"], kisisel="gun"),
     dict(id="az_gun", konu="Program", soru="Haftada 2-3 gün çalışabiliyorum, yeterli mi?",
          anahtar=["2 gun", "3 gun", "iki gun", "uc gun", "haftada 2 gun", "haftada 3 gun", "haftada iki gun",
                   "haftada uc gun", "az gun", "vakit yok", "vaktim yok", "zamanim yok", "kisa antrenman", "gun yeter",
                   "gun calis", "gun gidebil", "sadece 2", "sadece 3"],
-         cevap="Yeterli: itiş/çekiş/bacak günlerini sırayla yaparsın; 3 günde her kas haftada bir kez çalışır, 2 günde "
-               "döngü yaklaşık 10 günde bir tamamlanır. Seanslar 80 dakikayı geçmesin diye haftalık set hedefi 2 günde 6, 3 günde "
+         cevap="Yeterli. Yeni başlıyorsan bu günlerde tüm vücut çalışırsın. Orta seviyede itiş/çekiş/bacak günlerini "
+               "sırayla yaparsın; 3 günde her kas haftada bir kez çalışır, 2 günde döngü yaklaşık 10 günde bir "
+               "tamamlanır. Seanslar 80 dakikayı geçmesin diye haftalık set hedefi 2 günde 6, 3 günde "
                "10 set ile sınırlanır; bir gün eklemek bu açığı kapatır.",
-         kaynak=["ramos_campo2024", "schoenfeld2017_hacim"], kisisel="gun"),
+         kaynak=["ramos_campo2024", "schoenfeld2017_hacim", "acsm2009"], kisisel="gun"),
     dict(id="ilerleme", konu="Program", soru="Ağırlığı ne zaman artırmalıyım?",
          anahtar=["agirlik artir", "kilo artir", "ne zaman artir", "ilerle", "progres", "yuk artir", "agirlik ekle",
                   "plaka ekle", "artirmali"],

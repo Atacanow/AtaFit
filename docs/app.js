@@ -416,8 +416,8 @@ function raporCiz(r, p) {
     </section>
     <div class="rapor-izgara">
       <section class="blok genis" ${sira()}>
-        <div class="blok-bas"><h2>Programın: İtiş · Çekiş · Bacak</h2><span class="etiket">${kacis(r.program.hedef)} · haftada ${r.program.gun_sayisi} gün</span></div>
-        <p class="kucuk">Tek bir döngü: üç günü sırayla yap, her seansta sıradaki güne geç. ${r.program.zayif_bolgeler.length ? `<span class="oncelik-not">Turuncu çizgili hareketler öncelikli bölgelerin için: ${kacis(r.program.zayif_bolgeler.join(", "))}.</span>` : "Bir güne dokunarak o günün hareketlerini gör."}</p>
+        <div class="blok-bas"><h2>Programın: ${kacis(r.program.gunler.map(g => g.gun).join(" · "))}</h2><span class="etiket">${kacis(r.program.hedef)} · haftada ${r.program.gun_sayisi} gün</span></div>
+        <p class="kucuk">${r.program.gunler.length === 1 ? "Yeni başlayan programı: her seansta aynı tüm vücut antrenmanı, aralarında en az bir gün dinlen. Orta seviyeye geçince Takip seni İtiş · Çekiş · Bacak'a geçirir." : "Tek bir döngü: üç günü sırayla yap, her seansta sıradaki güne geç."} ${r.program.zayif_bolgeler.length ? `<span class="oncelik-not">Turuncu çizgili hareketler öncelikli bölgelerin için: ${kacis(r.program.zayif_bolgeler.join(", "))}.</span>` : "Bir güne dokunarak o günün hareketlerini gör."}</p>
         <div class="dinlenme-kutu"><b>${kacis(d.onerilen)}</b><span>${kacis(d.yorum)}</span></div>
         ${kisiselOzet(r.program.kisisel)}
         ${yzProgramBolumu()}
@@ -1269,11 +1269,17 @@ function takibeAl(r) {
 }
 
 // Döngü bitti: deneyim geçen süre kadar artar, öncelikler sırayla değişir, program aynı kurallarla yeniden kurulur.
-function yeniDonguHazirla(m, p, hb) {
+function yeniDonguHazirla(m, p, hb, seanslar) {
   if (!p.profil || !p.dongu || hb.dongu <= p.dongu) return null;
-  const profil = m.donguProfili(p.profil, (hb.dongu - p.dongu) * 5, p.oncelik || []);
+  // Yalnızca düzenli antrenman deneyime eklenir: bu programla planlanan seansların yapılanı kadar hafta
+  const gecen = (hb.dongu - p.dongu) * 5;
+  const yapilan = seanslar.filter(s => (s.dongu || 0) >= p.dongu && (s.dongu || 0) < hb.dongu).length;
+  const hafta = m.duzenliHafta(yapilan, p.seans || p.gunler.length, gecen);
+  const profil = m.donguProfili(p.profil, hafta, p.oncelik || []);
   const r = m.yardimEt(profil);
   const farklar = [];
+  const yeniGunler = r.program.gunler.map(g => g.gun).join(" · ");
+  if (yeniGunler !== p.gunler.map(g => g.gun).join(" · ")) farklar.push(`program: ${yeniGunler}`);
   if (r.program.gun_sayisi !== p.seans) farklar.push(`haftada ${p.seans} yerine ${r.program.gun_sayisi} gün`);
   if (r.seviye.seviye !== p.seviye) farklar.push(`seviye: ${({ 1: "Başlangıç", 2: "Orta", 3: "İleri" })[r.seviye.seviye]}`);
   const yeniOncelik = r.program.zayif_bolgeler || [];
@@ -1281,13 +1287,13 @@ function yeniDonguHazirla(m, p, hb) {
   const eski = new Set(p.gunler.flatMap(g => g.hareketler.map(h => `${g.gun}|${h.ad}|${h.set}|${h.tekrar}`)));
   const yeni = r.program.gunler.flatMap(g => g.hareketler.filter(h => h["Bölge"] !== "kardiyo").map(h => `${g.gun}|${h.Hareket}|${h.Set}|${h.Tekrar}`));
   const degisen = yeni.filter(x => !eski.has(x)).length + [...eski].filter(x => !yeni.includes(x)).length;
-  return { r, profil, farklar, degisen };
+  return { r, profil, farklar, degisen, yapilan, planlanan: gecen * (p.seans || p.gunler.length), hafta };
 }
 function yeniDonguKart(y, hb) {
   const ozet = y.farklar.length ? `Değişenler: ${y.farklar.join("; ")}.` : (y.degisen ? "Set ve hareket dağılımı güncellendi." : "Program aynı kalıyor.");
   return `<section class="kart genis-kart takip-eski takip-dongu">
       <h2>${hb.dongu}. döngü başladı</h2>
-      <p>Önceki 5 haftalık döngü bitti. Yeni döngünün programı deneyimine eklenen süreyle${y.farklar.some(f => f.startsWith("öncelik")) ? " ve sıradaki öncelikli bölgelerle" : ""} yeniden kuruldu. ${kacis(ozet)} Kayıtların silinmez; aynı hareketlerin geçmişi korunur.</p>
+      <p>Önceki döngüde ${y.yapilan}/${y.planlanan} seans yaptın; deneyimine ${tr(y.hafta)} hafta eklendi (yalnızca düzenli antrenman sayılır).${y.farklar.some(f => f.startsWith("program")) ? " Tüm vücut döneminin bitti: artık İtiş · Çekiş · Bacak'a geçiyorsun (ACSM 2009: orta seviyede bölünmüş program)." : ""} Yeni döngünün programı deneyimine eklenen süreyle${y.farklar.some(f => f.startsWith("öncelik")) ? " ve sıradaki öncelikli bölgelerle" : ""} yeniden kuruldu. ${kacis(ozet)} Kayıtların silinmez; aynı hareketlerin geçmişi korunur.</p>
       <div class="takip-butonlar"><button type="button" class="ana-buton" id="dongu-yenile">Yeni döngünün programına geç</button>
         <button type="button" class="ikincil-buton" id="dongu-ayni">Aynı programla devam et</button></div></section>`;
 }
@@ -1351,9 +1357,9 @@ async function takipCiz(durum = "") {
   const p = v.program, hb = haftaBilgisi(p), sonSeans = v.seanslar[v.seanslar.length - 1];
   if (takipGun == null || takipGun >= p.gunler.length) takipGun = sonSeans ? (sonSeans.gun + 1) % p.gunler.length : 0;
   const g = p.gunler[takipGun];
-  const eskiProgram = p.gunler.map(x => x.gun).join("|") !== "İtiş|Çekiş|Bacak";
+  const eskiProgram = !["İtiş|Çekiş|Bacak", "Tüm vücut"].includes(p.gunler.map(x => x.gun).join("|"));
   let yeniDongu = null;
-  if (!eskiProgram) { try { yeniDongu = yeniDonguHazirla(m, p, hb); } catch { yeniDongu = null; } }
+  if (!eskiProgram) { try { yeniDongu = yeniDonguHazirla(m, p, hb, v.seanslar); } catch { yeniDongu = null; } }
   const buHafta = v.seanslar.filter(s => haftaNo(p, s.tarih) === hb.no).length;
   const kartlar = g.hareketler.map((h, i) => {
     const gecmis = hareketGecmisi(v, h.ad);
@@ -1400,7 +1406,7 @@ async function takipCiz(durum = "") {
     </section>
     ${eskiProgram ? `<section class="kart genis-kart takip-eski">
       <h2>Program güncellendi</h2>
-      <p>Bu takip eski bölünmüş programına ait. Program artık tek bir İtiş · Çekiş · Bacak döngüsü. Programını yeniden oluşturup <b>Bu programla takibe başla</b>'ya bas; kayıtların silinmez, aynı hareketlerin geçmişi korunur.</p>
+      <p>Bu takip eski bölünmüş programına ait. Program artık yeni başlayana tüm vücut, sonra tek bir İtiş · Çekiş · Bacak döngüsü. Programını yeniden oluşturup <b>Bu programla takibe başla</b>'ya bas; kayıtların silinmez, aynı hareketlerin geçmişi korunur.</p>
       <button type="button" class="ana-buton" id="takip-yeni">Programımı yeniden oluştur</button></section>` : ""}
     ${yeniDongu ? yeniDonguKart(yeniDongu, hb) : ""}
     <section class="kart genis-kart takip-seans">

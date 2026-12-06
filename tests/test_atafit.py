@@ -73,7 +73,12 @@ def test_yag_orani():
 def test_program_kurallari():
     from atafit.program import program_olustur, toplam_set
     program, ayar = program_olustur(1, "kas_kazanimi", 6, ["omuz"])
-    assert [g for g, _ in program] == ["İtiş", "Çekiş", "Bacak"] and ayar["seans"] == 3  # başlangıç: en fazla 3 seans
+    # yeni başlayan: tek bir tüm vücut antrenmanı, en fazla 3 seans (ACSM 2009)
+    assert [g for g, _ in program] == ["Tüm vücut"] and ayar["seans"] == 3
+    from atafit import denetim as _d
+    tam = program[0][1].to_dict("records")
+    assert all(_d.seans_hacmi(tam)[k] >= 1 for k in _d.KASLAR), "tüm vücutta her kas her seansta çalışmalı"
+    assert [g for g, _ in program_olustur(2, "kas_kazanimi", 4)[0]] == ["İtiş", "Çekiş", "Bacak"]   # orta: PPL
     assert "Deadlift" not in str(program) and "Squat" not in str(program)  # başlangıçta güvenli alternatifler
     assert set(program[0][1]["Tekrar"]) <= {"8-10", "8-12", "10-12", "12-15"}  # ACSM: yeni başlayana 8-12 tekrar
     program, ayar = program_olustur(3, "kas_kazanimi", 6, ["kalça"])
@@ -103,9 +108,12 @@ def test_program_kurallari():
     from atafit.program import dongu_profili
     y = dongu_profili({"spor_yili": 0.9, "zayif_bolgeler": ["kol", "omuz"]}, 5, ["kol"])
     assert y["zayif_bolgeler"] == ["omuz", "kol"] and y["spor_yili"] == 1.0
-    # başlangıçta barfiks ve lat pulldown aynı ada (Lat pulldown) düşmesin
-    program, _ = program_olustur(1, "kas_kazanimi", 3, [])
-    cekis = list(dict(program)["Çekiş"]["Hareket"])
+    # yalnızca düzenli antrenman deneyime eklenir: 5 haftada 15 seanstan 9'u yapıldıysa 3 hafta
+    from atafit.program import duzenli_hafta
+    assert duzenli_hafta(9, 3, 5) == 3 and duzenli_hafta(20, 3, 5) == 5 and duzenli_hafta(0, 3, 5) == 0
+    # başlangıç adlarıyla barfiks ve lat pulldown aynı ada (Lat pulldown) düşmesin
+    from atafit.program import GUNLER, tekrarsiz, gorunen_ad
+    cekis = [gorunen_ad(o if isinstance(o, str) else o[0], 1) for o in tekrarsiz([("Çekiş", GUNLER["Çekiş"])], 1)[0][1]]
     assert len(cekis) == len(set(cekis)), cekis
     # eksik kasa eklenen hareket, haftalık tavana sığacak kadar setle eklenir (simülasyonda baldır/karın açığı)
     gunler = [{"gun": g, "hareketler": t.to_dict("records")} for g, t in
@@ -385,7 +393,8 @@ def test_bilim_katmani():
         {"Bölge": "kardiyo", "Hareket": "Kardiyo (orta tempo)", "Set": 1}]}], 2, ["göğüs"])
     gogus = next(h for h in hacim if h["kas"] == "göğüs")
     arka_kol = next(h for h in hacim if h["kas"] == "arka kol")
-    assert gogus["set"] == 3 and gogus["durum"] == "dusuk" and gogus["siklik"] == 1 and gogus["alt"] == 10
+    # tek günlük döngü haftada 1 kez: öncelikli göğüs 10+4, seansta 11 set sınırıyla 11
+    assert gogus["set"] == 3 and gogus["durum"] == "dusuk" and gogus["siklik"] == 1 and gogus["alt"] == 11
     # öncelik eki (+4), kasın haftalık seans sayısı x 11 setle sınırlı (Remmert 2025)
     assert denetim_araligi(2, 6, ["göğüs"])["göğüs"][0] == 14 and denetim_araligi(2, 3, ["göğüs"])["göğüs"][0] == 11
     assert arka_kol["set"] == 1.5                                       # fraksiyonel sayım: bench kola 0,5 set

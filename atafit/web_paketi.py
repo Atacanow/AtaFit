@@ -46,7 +46,8 @@ def kurallar():
     return {
         "kan_referans": kan.KAN_REFERANS, "onerilen_panel": kan.ONERILEN_PANEL,
         "bolgeler": program.BOLGELER, "hareketler": program.HAREKETLER, "gunler": program.GUNLER,
-        "dongu": program.DONGU, "gun_kaslari": program.GUN_KASLARI, "her_gune": program.HER_GUNE,
+        "dongu": program.DONGU, "tam_vucut": program.TAM_VUCUT, "tam_vucut_alternatif": program.TAM_VUCUT_ALTERNATIF,
+        "tam_vucut_ek": program.TAM_VUCUT_EK, "tam_vucut_en_kisa": program.TAM_VUCUT_EN_KISA, "gun_kaslari": program.GUN_KASLARI, "her_gune": program.HER_GUNE,
         "seans_araligi": {str(s): list(v) for s, v in program.SEANS_ARALIGI.items()},
         "tekrar": program.TEKRAR, "tekrar_baslangic": program.TEKRAR_BASLANGIC, "dinlenme": program.DINLENME,
         "zayif_ek": program.ZAYIF_EK, "ek_hareket": program.EK_HAREKET, "en_fazla_set": program.EN_FAZLA_SET,

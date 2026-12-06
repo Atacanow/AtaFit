@@ -364,13 +364,15 @@ BULGULAR = [
          sonuc="Haftada 10 ve üzeri set, 5'ten az sete göre yaklaşık 1,8 kat büyüme getirdi (15 çalışmanın meta-analizi).",
          programda="Program her kasa seviyene göre haftada 6-20 set, öncelikli bölgene 24'e kadar set verir."),
     dict(id="frekans", baslik="Sıklık: haftada 2 gün 1 günden biraz iyi, ama asıl belirleyici set sayısı", tur="cubuk",
-         birim="", eksen="Büyüme etki büyüklüğü", kaynak=["schoenfeld2016_frekans", "pelland2026", "ramos_campo2024"],
+         birim="", eksen="Büyüme etki büyüklüğü",
+         kaynak=["schoenfeld2016_frekans", "pelland2026", "ramos_campo2024", "acsm2009"],
          veri=[["Haftada 1 gün", 0.30], ["Haftada 2 gün ve üstü", 0.49]],
          sonuc="2016 meta-analizinde haftada en az 2 gün çalışılan kas daha çok büyüdü (10 çalışma). Daha geniş, "
                "hacmi eşitleyen güncel analizlerde frekansın büyümeye etkisi ihmal edilebilir; bölünmüş program ile "
                "tüm vücut arasında da fark yok.",
-         programda="Program tek bir İtiş-Çekiş-Bacak döngüsü: haftada 3 gün çalışırsan her kas haftada 1, 6 gün "
-                   "çalışırsan 2 kez çalışır. Hedef haftalık sete göre ayarlanır; seansta kas başına 11 set sınırı "
+         programda="Yeni başlayan haftada 2-3 gün tüm vücut yapar, her kas her seansta çalışır (ACSM 2009). Orta "
+                   "seviyede program İtiş-Çekiş-Bacak döngüsüne geçer: haftada 3 gün çalışırsan her kas haftada 1, 6 "
+                   "gün çalışırsan 2 kez çalışır. Hedef haftalık sete göre ayarlanır; seansta kas başına 11 set sınırı "
                    "aşılmaz."),
     dict(id="uzun", baslik="Kas uzunken yüklenen hareket daha çok büyütüyor", tur="cift", birim="%",
          eksen="12 haftada kas hacmi artışı (MR)", seriler=["Uzun pozisyon", "Kısa pozisyon"],
@@ -437,10 +439,10 @@ def _erkek(c):
 def haftalik_hacim(gunler, seviye, zayif_bolgeler=(), kisisel=None, seans=None):
     """Kas başına haftalık fraksiyonel set (Pelland 2026), haftalık sıklık ve kişiye özel hedef aralığı.
 
-    gunler bir İtiş-Çekiş-Bacak döngüsüdür; haftada `seans` gün çalışılır."""
+    gunler bir döngüdür (tüm vücut ya da İtiş-Çekiş-Bacak); haftada `seans` gün çalışılır."""
     seans = seans or len(gunler)
     haftalik, gun_sayisi, _, _ = denetim.hacim_hesapla(gunler, seans)
-    aralik = denetim.hedef_araligi(seviye, seans, zayif_bolgeler, kisisel)
+    aralik = denetim.hedef_araligi(seviye, seans, zayif_bolgeler, kisisel, len(gunler) or denetim.DONGU_GUN)
     sonuc = []
     for k in denetim.KASLAR:
         s, (alt, ust) = denetim.yuvarla(haftalik[k], 0.5), aralik[k]
@@ -550,7 +552,12 @@ def kanitlar(p, seviye, hacim, yag_kaynagi, kan_sonuclari=None, program=None):
                        "yorgunluk biriktiriyor. Tükenişi son sete ya da izole hareketlere sakla.",
               "kaynak": ["refalo2023", "robinson2024"]})
     seans = (program or {}).get("gun_sayisi")
-    if seans:
+    if seans and seviye == 1:
+        k.append({"metin": f"Yeni başlayana haftada 2-3 gün tüm vücut öneriliyor; bölünmüş programa yaklaşık 6 ay "
+                           f"düzenli antrenmandan sonra, orta seviyede geçiliyor. Bu yüzden programın tek bir tüm vücut "
+                           f"antrenmanı: haftada {seans} gün, her kas her seansta çalışıyor.",
+                  "kaynak": ["acsm2009"]})
+    elif seans:
         siklik = f"{seans / 3:.2g}".replace(".", ",")
         k.append({"metin": f"Program tek bir İtiş-Çekiş-Bacak döngüsü: üç günü sırayla yap, bir gün atlarsan kaldığın "
                            f"günden devam et. Haftada {seans} gün çalıştığın için her kas haftada ortalama {siklik} kez "
@@ -563,10 +570,9 @@ def kanitlar(p, seviye, hacim, yag_kaynagi, kan_sonuclari=None, program=None):
                                "hacmi seanslara yayar.",
                       "kaynak": ["remmert2025", "schoenfeld2016_frekans"]})
     if seviye == 1:
-        k.append({"metin": "Yeni başlayanlara genellikle haftada 2-3 gün tüm vücut önerilir; hacim eşitken PPL de aynı "
-                           "sonucu veriyor. Bu yüzden başlangıçta haftada en fazla 3 seans, makine ya da daha kolay "
-                           "hareket sürümleri ve düşük hacimle başlıyorsun.",
-                  "kaynak": ["acsm2009", "ramos_campo2024"]})
+        k.append({"metin": "Başlangıçta haftada en fazla 3 seans, makine ya da daha kolay hareket sürümleri, 8-12 tekrar "
+                           "ve düşük hacimle başlıyorsun; önce formu oturt.",
+                  "kaynak": ["acsm2009"]})
     if seviye >= 2:
         k.append({"metin": "Her 4-6 haftada bir, yaklaşık 1 haftalık hafif hafta (deload) yap: set ve tekrar sayısını "
                            "azalt, antrenman günlerini koru.",

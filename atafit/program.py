@@ -7,8 +7,10 @@
   setin altında kalırsa hacim dengeleyici set ya da hareket ekler; seans 80 dakikayı geçmez.
 - Farklı kasları çalıştıran yan yana iki izole hareket süperset yapılır (Zhang ve ark. 2025).
 - Tekrar aralığı hareketin rolüne göre: ağır çok eklemli düşük, izole ve küçük kaslar yüksek tekrar.
-- Tek program: İtiş / Çekiş / Bacak döngüsü. Haftalık gün sayısı döngünün sıklığını belirler; set hedefi
-  haftalık tutulur ve döngüye bölünür (Ramos-Campo 2024, Pelland 2026). Bir seansta kas başına en fazla 11 set.
+- Yeni başlayan tüm vücutla başlar: tek bir tüm vücut antrenmanı haftada 2-3 gün (ACSM 2009). Orta seviyeye
+  geçince (ACSM: yaklaşık 6 ay düzenli antrenman) tek program İtiş / Çekiş / Bacak döngüsüdür. Haftalık gün sayısı
+  döngünün sıklığını belirler; set hedefi haftalık tutulur ve döngüye bölünür (Ramos-Campo 2024, Pelland 2026).
+  Bir seansta kas başına en fazla 11 set.
 - Arka kol, arka bacak ve baldır için uzun kas boyunda yüklenen hareketler (Maeo 2021, 2023; Kinoshita 2023).
 - Öncelikli (zayıf) bölge hareketleri +1 set alır ve seansın başına alınır (Weider öncelik ilkesi, Simão 2012).
 - Programın kalitesi atafit/denetim.py ile 900 simüle kullanıcıda ölçülür (scripts/simulasyon_testi.py).
@@ -93,10 +95,26 @@ GUNLER = {
     "Bacak": ["squat", "rdl", "leg_press", "leg_curl", "leg_ext", "calf", "karin"],
 }
 DONGU = ["İtiş", "Çekiş", "Bacak"]
+# Yeni başlayan: her seans aynı tüm vücut antrenmanı. ACSM 2009: yeni başlayana haftada 2-3 gün tüm vücut; orta
+# seviyede (yaklaşık 6 ay düzenli antrenman) bölünmüş programa geçilir. Her kas her seansta en az bir harekette,
+# arka kol, arka bacak ve baldırda uzun pozisyon hareketiyle (Maeo 2021, 2023; Kinoshita 2023).
+GUNLER["Tüm vücut"] = ["squat", "bench", "row", "rdl", "military", "overhead", "barbell_curl", "calf", "karin"]
+TAM_VUCUT = ["Tüm vücut"]
+# Tüm vücut gününde deadlift yok: RDL yapılamazsa kalça menteşesi önce deadlift ile (başlangıçta back extension)
+# korunur; arka bacağın uzun pozisyon hareketi de gideceği için yanına oturarak leg curl gelir (Maeo 2021).
+TAM_VUCUT_ALTERNATIF = {"rdl": ["deadlift", "leg_curl", "hip_thrust"]}
+TAM_VUCUT_EK = {"rdl": "leg_curl"}
+# Genel ısınma, üç ağır kalıbın ısınma setleri ve dokuz hareket 30 dakikaya sığmıyor (denetim.seans_suresi)
+TAM_VUCUT_EN_KISA = 45
+
+
+def dongu(seviye):
+    """Programın günleri: yeni başlayana tüm vücut, orta ve ileri seviyeye İtiş-Çekiş-Bacak."""
+    return TAM_VUCUT if seviye == 1 else DONGU
 # Hacim açığını kapatmak için eklenen hareket, kasın ait olduğu güne gider (deadlift çekiş gününde olduğu için
 # kalça menteşesi orada da olabilir). Baldır ve karın, kendi günü dolarsa herhangi bir güne eklenebilir.
 GUN_KASLARI = {"İtiş": ["göğüs", "omuz", "arka kol"], "Çekiş": ["sırt", "pazu", "omuz", "kalça", "arka bacak"],
-               "Bacak": ["ön bacak", "arka bacak", "kalça", "baldır", "karın"]}
+               "Bacak": ["ön bacak", "arka bacak", "kalça", "baldır", "karın"], "Tüm vücut": list(denetim.KASLAR)}
 HER_GUNE = ["baldır", "karın"]
 # Haftalık seans sınırı: başlangıçta en fazla 3 (ACSM 2009: yeni başlayanlara haftada 2-3 gün)
 SEANS_ARALIGI = {1: (2, 3), 2: (2, 6)}
@@ -135,11 +153,12 @@ def kisisel_duzenle(kisisel=None):
             "kacinilan": sorted({a for a in k.get("kacinilan") or [] if a in HAREKETLER and a != "kardiyo"})}
 
 
-def _yerine(anahtar, kacinilan, gunde):
+def _yerine(anahtar, kacinilan, gunde, gun=None):
     """Kaçınılan hareketin yerine o günde olmayan ilk uygun alternatif; yoksa None."""
     if anahtar not in kacinilan:
         return anahtar
-    return next((a for a in ALTERNATIF.get(anahtar, []) if a not in kacinilan and a not in gunde), None)
+    secenek = (TAM_VUCUT_ALTERNATIF if gun in TAM_VUCUT else {}).get(anahtar) or ALTERNATIF.get(anahtar, [])
+    return next((a for a in secenek if a not in kacinilan and a not in gunde), None)
 
 
 def hareket_degistir(gunler, kacinilan):
@@ -150,9 +169,12 @@ def hareket_degistir(gunler, kacinilan):
         cikti = []
         for o in liste:
             a, s = _oge(o)
-            b = _yerine(a, kacinilan, anahtarlar + [_oge(x)[0] for x in cikti])
+            b = _yerine(a, kacinilan, anahtarlar + [_oge(x)[0] for x in cikti], ad)
             if b:
                 cikti.append([b, s] if s else b)
+            ek = TAM_VUCUT_EK.get(a) if ad in TAM_VUCUT and a in kacinilan else None
+            if ek and ek != b and ek not in kacinilan and ek not in anahtarlar + [_oge(x)[0] for x in cikti]:
+                cikti.append(ek)
         if any(_oge(o)[0] in kacinilan for o in liste):
             # Alternatif farklı türde olabilir (ör. RDL yerine leg curl): çok eklemliler yine önce gelsin
             cikti.sort(key=lambda o: HAREKETLER[_oge(o)[0]][2] not in COK_EKLEMLI)
@@ -184,6 +206,15 @@ def tekrarsiz(gunler, seviye, kacinilan=()):
                 adlar.append(gorunen_ad(b, seviye))
         yeni.append((ad, cikti))
     return yeni
+
+
+def duzenli_hafta(yapilan_seans, haftalik_seans, gecen_hafta):
+    """Deneyime eklenecek hafta: yalnızca düzenli antrenman sayılır. Planlanan seansların yapılmayanı kadar hafta
+    düşer (ör. 5 haftada 15 seans planlanıp 9'u yapıldıysa 3 hafta). ACSM 2009, orta seviyeyi yaklaşık 6 ay düzenli
+    antrenman olarak tanımlar."""
+    if not haftalik_seans or gecen_hafta <= 0:
+        return 0
+    return min(gecen_hafta, math.floor(yapilan_seans / haftalik_seans * 10 + 0.5) / 10)
 
 
 def dongu_profili(profil, gecen_hafta, oncelik_verilen):
@@ -287,12 +318,14 @@ ONCELIK_SINIRI = {2: 1, 3: 1, 4: 2, 5: 3, 6: 3}
 
 def program_olustur(seviye, hedef, haftalik_gun, zayif_bolgeler=(), kisisel=None):
     kisisel = kisisel_duzenle(kisisel)
+    if seviye == 1 and kisisel["seans_dk"] and kisisel["seans_dk"] < TAM_VUCUT_EN_KISA:
+        kisisel = dict(kisisel, seans_dk=TAM_VUCUT_EN_KISA)
     kacinilan = set(kisisel["kacinilan"])
     gun = haftalik_seans(seviye, haftalik_gun)
     gecerli = [b for b in zayif_bolgeler if b in BOLGELER]
     zayif, ertelenen = gecerli[:ONCELIK_SINIRI[gun]], gecerli[ONCELIK_SINIRI[gun]:]
 
-    gunler = hareket_degistir([(ad, list(GUNLER[ad])) for ad in DONGU], kacinilan)
+    gunler = hareket_degistir([(ad, list(GUNLER[ad])) for ad in dongu(seviye)], kacinilan)
     # Zayıf bölge hafta içinde hiç çalışmıyorsa, en az hareketli güne ekle
     for b in zayif:
         if not any(HAREKETLER[_oge(o)[0]][1] == b for _, liste in gunler for o in liste):

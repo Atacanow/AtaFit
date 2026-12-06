@@ -127,8 +127,9 @@
     "Sen AtaFit adlı antrenman sitesinin program asistanısın. Sana kurallı bir motorun hazırladığı haftalık program,",
     "kullanıcının bilgileri, kullanıcının kendi anlattıkları ve sitedeki hakemli kaynakların özetleri verilecek.",
     "Görevin programı bu kişiye daha uygun hale getirecek en fazla 8 değişiklik önermek. Gerekmiyorsa değişiklik önerme.",
-    "Program tek bir İtiş-Çekiş-Bacak (PPL) döngüsüdür ve kullanıcı günleri sırayla yapar: gün ekleme, gün adlarını",
-    "değiştirme; itiş gününe yalnızca itiş (göğüs, omuz, arka kol), çekiş gününe çekiş (sırt, pazu, arka omuz),",
+    "Yeni başlayanın programı tek bir tüm vücut günüdür (ACSM 2009); orta ve ileri seviyede tek bir İtiş-Çekiş-Bacak",
+    "(PPL) döngüsüdür ve kullanıcı günleri sırayla yapar: gün ekleme, gün adlarını değiştirme, tüm vücut programını",
+    "bölme. PPL'de itiş gününe yalnızca itiş (göğüs, omuz, arka kol), çekiş gününe çekiş (sırt, pazu, arka omuz),",
     "bacak gününe bacak, kalça, baldır ve karın hareketleri koy. Haftalık set aralıkları bu döngünün haftalık karşılığıdır.",
     "Kurallar: Yalnızca HAREKET KATALOĞU'ndaki anahtarları kullan. Her değişikliğe KAYNAKLAR bölümündeki kimliklerden",
     "en az birini ekle; kaynak uydurma. Haftalık set aralığını, set tavanını ve seans süresini aşma.",
@@ -226,7 +227,7 @@
       if (yeniBozuk.length) {
         Object.assign(g, yedek);
         red({ hacim_alt: "Bir kası haftalık hedef setin altına düşürüyordu.", hacim_ust: "Haftalık set sınırını aşıyordu.",
-              frekans: "Bir kas İtiş-Çekiş-Bacak döngüsünde hiç çalışmaz hale geliyordu.",
+              frekans: "Bir kas döngüde hiç çalışmaz hale geliyordu.",
               seans_hacmi: "Bir seansta bir kasa 11 setten fazla düşüyordu.",
               siralama: "Çok eklemli bir hareket tek eklemlilerin arkasına düşüyordu.",
               sure: "Seans, seçtiğin süreyi aşıyordu." }[yeniBozuk[0]]);

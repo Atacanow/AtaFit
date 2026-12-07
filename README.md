@@ -97,12 +97,44 @@ Programı en çok şekillendiren bulgular makalelerin kendi sayılarıyla göste
 |---|---|---|
 | **Görev türü** | Sınıflandırma | Antrenman seviyesi tahmini, 3 sınıf: Başlangıç, Orta, İleri |
 | **Yöntem** | Lojistik Regresyon (Logistic Regression) | scikit-learn `LogisticRegression`, çok sınıflı (softmax) · [`atafit/model.py`](atafit/model.py) |
-| **1. Veri seti ve önişleme** | | [Gym Members Exercise Dataset](https://www.kaggle.com/datasets/valakhorasani/gym-members-exercise-dataset), 973 satır, 15 sütun. Eksik değer, aralık dışı ve tekrar kontrolü (üçü de 0); sayısallara `StandardScaler`, cinsiyete one-hot; %80 eğitim / %20 test, sınıf oranı korunarak · [`atafit/veri.py`](atafit/veri.py) |
+| **1. Veri seti ve önişleme** | | [Gym Members Exercise Dataset](https://www.kaggle.com/datasets/valakhorasani/gym-members-exercise-dataset), 973 satır, 15 sütun; CSV repoda: [`data/gym_members_exercise_tracking.csv`](data/gym_members_exercise_tracking.csv) (Apache 2.0, [kaynak notu](data/KAYNAK.md)). Eksik değer, aralık dışı ve tekrar kontrolü (üçü de 0); sayısallara `StandardScaler`, cinsiyete one-hot; %80 eğitim / %20 test, sınıf oranı korunarak · [`atafit/veri.py`](atafit/veri.py) |
 | **2. Model eğitimi** | | 9 özellik (yaş, cinsiyet, kilo, boy, BMI, yağ oranı, dinlenik nabız, haftalık gün, su). Yalnızca eğitim verisinde 5 katlı `GridSearchCV`: C ∈ {0,001 … 100}, `class_weight` ∈ {yok, dengeli}; seçilen C = 1, dengeli. Seans süresi hedefi sızdırdığı için çıkarıldı. |
-| **3. EDA** | | Sınıf dağılımı (376 / 406 / 191), değişken özeti ve korelasyonlar · [`atafit/eda.py`](atafit/eda.py) |
-| **4. Değerlendirme ve yorum** | | Doğruluk, dengeli doğruluk, macro F1, ROC-AUC, log loss, karışıklık matrisi, en sık sınıfı tahmin eden taban modelle karşılaştırma ve 5 katlı CV (aşağıda) |
+| **3. EDA** | | Sınıf dağılımı (376 / 406 / 191), dağılımlar, korelasyon, aykırı değer ve sızıntı kontrolü; grafikleri [`sonuclar/eda/`](sonuclar/README.md#1-eda) |
+| **4. Değerlendirme ve yorum** | | Ayrılmış 195 kişilik test bölümünde doğruluk, dengeli doğruluk, macro F1, ROC-AUC, log loss, karışıklık matrisi, taban modelle karşılaştırma ve 5 katlı CV; her test kişisinin tahmini [`sonuclar/model/test_tahminleri.csv`](sonuclar/model/test_tahminleri.csv) |
 
-Dört adımın hepsi sitedeki [Model](https://atacanow.github.io/AtaFit/#model) sayfasında grafikleriyle anlatılıyor; ayrıntılı çalışma [`AtaFit.ipynb`](AtaFit.ipynb) defterinde.
+Dört adımın hepsi sitedeki [Model](https://atacanow.github.io/AtaFit/#model) sayfasında grafikleriyle anlatılıyor; ayrıntılı çalışma [`AtaFit.ipynb`](AtaFit.ipynb) defterinde. EDA ve test sonuçlarının tamamı tek komutla yeniden üretilir: [`sonuclar/README.md`](sonuclar/README.md).
+
+### EDA
+
+<table>
+  <tr>
+    <td width="50%"><img src="sonuclar/eda/sinif_dagilimi.png" alt="Sınıf dağılımı"></td>
+    <td width="50%"><img src="sonuclar/eda/sizinti_seans_suresi.png" alt="Seans süresi sızıntı kontrolü"></td>
+  </tr>
+</table>
+
+<p align="center"><img src="sonuclar/eda/dagilimlar.png" alt="Değişkenlerin seviyeye göre dağılımı" width="860"></p>
+
+- Seviyeyi en çok ayıran değişkenler haftalık antrenman günü (korelasyon +0,84) ve yağ oranı (−0,65).
+- Eksik değer ve tekrar eden satır yok. İleri sınıf azınlıkta (%20), bu yüzden ayrım sınıf oranı korunarak yapıldı.
+- Seans süresi seviyeyi neredeyse tek başına ayırıyor. Sitede sorulmadığı ve hedefi sızdırdığı için modele alınmadı.
+
+### Sonuçların testi
+
+Model, eğitimde hiç görmediği 195 kişilik test bölümünde ölçüldü. [`tests/test_atafit.py`](tests/test_atafit.py) şunları kontrol ediyor (`test_veri_seti_ve_model_sonuclari`):
+
+- Repodaki CSV gerçek Kaggle verisi: 973 satır, 15 sütun, sınıflar 376 / 406 / 191.
+- Sonuçlar yeniden üretildiğinde raporlanan değerlerin birebir aynısı çıkıyor.
+- Test kişilerinin hiçbiri eğitim bölümünde yok; tahmin dosyasındaki doğru oranı raporlanan doğrulukla aynı.
+- Model taban modelin çok üstünde; eğitim ve test doğruluğu arasında belirgin aşırı öğrenme yok; 5 katlı CV kararlı.
+- Sitedeki model (tarayıcıdaki katsayılar) test kişilerine Python'daki modelle aynı olasılıkları veriyor.
+
+<table>
+  <tr>
+    <td width="50%"><img src="sonuclar/model/karisiklik_matrisi.png" alt="Karışıklık matrisi"></td>
+    <td width="50%"><img src="sonuclar/model/roc.png" alt="ROC eğrileri"></td>
+  </tr>
+</table>
 
 ## Model
 
@@ -143,7 +175,8 @@ Program kuralları 900 simüle kullanıcıyla sınandı; her düzeltmeden sonra 
 
 ```bash
 pip install -r requirements.txt
-python -m pytest -q tests          # testler (Python ve tarayıcı motoru aynı sonucu veriyor mu)
+python -m atafit.sonuclar          # EDA grafikleri ve test sonuçları (sonuclar/ klasörü)
+python -m pytest -q tests          # testler (sonuçlar, Python ve tarayıcı motoru aynı sonucu veriyor mu)
 python -m atafit.web_paketi        # tarayıcı paketini yeniden üret
 ```
 

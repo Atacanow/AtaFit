@@ -704,3 +704,51 @@ const yol=require('path'),{pathToFileURL}=require('url');
     assert o["hazir"] and o["vekil"] and not o["kendi"]
     assert o["siteUrl"] == "https://vekil.test" and "x-goog-api-key" not in o["siteBaslik"]
     assert o["siteGovde"] == ["model", "govde"] and o["cevap"]
+
+
+def test_veri_seti_ve_model_sonuclari(ortam):
+    """Repodaki CSV gerçek Kaggle verisi; raporlanan test sonuçları yeniden üretilebiliyor ve sitedeki modelle aynı."""
+    import numpy as np
+    import pandas as pd
+    import atafit.sonuclar
+    S = importlib.reload(atafit.sonuclar)
+
+    ham = pd.read_csv(KOK / "data" / "gym_members_exercise_tracking.csv")
+    assert ham.shape == (973, 15) and ham.isna().sum().sum() == 0 and ham.duplicated().sum() == 0
+    assert ham["Experience_Level"].value_counts().sort_index().tolist() == [376, 406, 191]
+
+    eda, m = S.calistir()
+    assert eda["ornek_sayisi"] == 973 and eda["eksik_deger"] == 0
+    for ad in ("sinif_dagilimi.png", "dagilimlar.png", "korelasyon.png", "sizinti_seans_suresi.png", "eda.json"):
+        assert (ortam / "sonuclar" / "eda" / ad).exists(), ad
+
+    # Raporlanan sonuçlar: sitedeki modelin bilgisiyle ve repodaki sonuç dosyasıyla birebir aynı
+    paket = json.loads((KOK / "docs" / "veri" / "atafit.json").read_text(encoding="utf8"))["model"]
+    yayin = paket["bilgi"]["metrikler"]
+    repodaki = json.loads((KOK / "sonuclar" / "model" / "metrikler.json").read_text(encoding="utf8"))
+    for k in ("accuracy", "balanced_accuracy", "macro_f1", "roc_auc_ovr", "log_loss", "karisiklik_matrisi"):
+        assert m[k] == yayin[k] == repodaki[k], k
+    assert m["test_sayisi"] == 195 and m["egitim_sayisi"] == 778
+    assert m["macro_f1"] > m["baseline_macro_f1"] + 0.4                 # taban modelin çok üstünde
+    assert abs(m["egitim_dogruluk"] - m["accuracy"]) < 0.1             # ezber yok
+    assert m["cv5_macro_f1_std"] < 0.03                                 # bölmeye bağlı değil
+
+    # Test bölümü eğitimde kullanılmadı; tahmin dosyası metriklerle tutarlı
+    t = pd.read_csv(ortam / "sonuclar" / "model" / "test_tahminleri.csv")
+    df, _ = S.on_isle(S.kaggle_yukle(), S.OZ_TEMEL)
+    assert len(t) == 195 and set(t["satir"]) <= set(df.index) and len(set(t["satir"])) == 195
+    egitim, test = S.train_test_split(df, test_size=0.2, stratify=df[S.HEDEF], random_state=42)
+    assert set(t["satir"]) == set(test.index) and not set(t["satir"]) & set(egitim.index)
+    assert round(t["dogru"].mean(), 4) == m["accuracy"]
+    olas = t[["olasilik_baslangic", "olasilik_orta", "olasilik_ileri"]].to_numpy()
+    assert np.allclose(olas.sum(axis=1), 1, atol=1e-3)
+
+    # Sitedeki model (katsayılar atafit.json'da) test kişilerine aynı olasılıkları veriyor
+    X = test[paket["sayisal"]].to_numpy(float)
+    z = (X - np.array(paket["ortalama"])) / np.array(paket["olcek"])
+    for kat in paket["kategorik"]:
+        z = np.hstack([z, np.column_stack([(test[kat["ad"]] == k).astype(float) for k in kat["kategoriler"]])])
+    skor = z @ np.array(paket["katsayi"]).T + np.array(paket["sabit"])
+    p = np.exp(skor - skor.max(axis=1, keepdims=True)); p /= p.sum(axis=1, keepdims=True)
+    sira = t.set_index("satir").loc[test.index]
+    assert np.allclose(p, sira[["olasilik_baslangic", "olasilik_orta", "olasilik_ileri"]].to_numpy(), atol=2e-4)

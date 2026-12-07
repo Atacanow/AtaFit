@@ -1,0 +1,6 @@
+name = "atafit-yz"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+
+# Anahtar burada yazmaz. Bir kez şu komutla gizli değişken olarak eklenir:
+#   npx wrangler secret put GEMINI_API_KEY

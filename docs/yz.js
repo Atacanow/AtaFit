@@ -1,5 +1,7 @@
 /* AtaFit yapay zekâ cevabı (Google Gemini).
-   Anahtar yalnızca bu tarayıcıda (localStorage) saklanır ve doğrudan Google'a gönderilir; AtaFit sunucusuna gitmez.
+   Varsayılan: istek AtaFit'in aracısına (config.js'teki ATAFIT_YZ, yz-vekil/worker.js) gider; sitenin anahtarı
+   orada gizli durur, kullanıcı anahtar girmez. Aracı tanımlı değilse kullanıcı kendi anahtarını girebilir; o anahtar
+   yalnızca bu tarayıcıda (localStorage) saklanır ve doğrudan Google'a gönderilir.
    Model yalnızca sitedeki kaynaklı bilgilere ve kullanıcının raporuna dayanarak cevap yazar; her cümlenin sonuna
    dayandığı kaynağın kimliğini [kimlik] biçiminde ekler. Doz ve teşhis soruları buraya hiç gelmez (app.js önce
    güvenlik cevabını gösterir). */
@@ -11,6 +13,7 @@
   const MODELLER = ["gemini-flash-latest", "gemini-3.5-flash-lite", "gemini-2.5-flash"];
   const ADRES = m => `https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`;
 
+  const vekil = () => String(kok.ATAFIT_YZ || "").replace(/\/$/, "");
   const oku = k => { try { return localStorage.getItem(k) || ""; } catch { return ""; } };
   const yaz = (k, v) => { try { v ? localStorage.setItem(k, v) : localStorage.removeItem(k); } catch {} };
 
@@ -71,10 +74,14 @@
   async function cagir(model, anahtar, govde) {
     let yanit;
     try {
-      yanit = await fetch(ADRES(model), {
-        method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": anahtar }, body: JSON.stringify(govde),
-      });
-    } catch { throw new YZHatasi("ag", "Google'a bağlanılamadı. İnternet bağlantını kontrol et."); }
+      yanit = anahtar
+        ? await fetch(ADRES(model), {
+          method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": anahtar }, body: JSON.stringify(govde),
+        })
+        : await fetch(vekil(), {
+          method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ model, govde }),
+        });
+    } catch { throw new YZHatasi("ag", "Yapay zekâya bağlanılamadı. İnternet bağlantını kontrol et."); }
     if (yanit.status === 404) return null;
     const veri = await yanit.json().catch(() => ({}));
     if (!yanit.ok) {
@@ -82,7 +89,8 @@
       if (yanit.status === 400 && /API_KEY|INVALID_ARGUMENT/.test(JSON.stringify(veri)) && /key/i.test(JSON.stringify(veri)))
         throw new YZHatasi("anahtar", "Gemini anahtarı geçersiz görünüyor. Anahtarı kontrol edip yeniden gir.");
       if (yanit.status === 403) throw new YZHatasi("anahtar", "Bu anahtarın Gemini API'ye erişimi yok.");
-      if (yanit.status === 429 || durum === "RESOURCE_EXHAUSTED") throw new YZHatasi("kota", "Gemini'nin ücretsiz kotası doldu; biraz sonra yeniden dene.");
+      if (yanit.status === 429 || durum === "RESOURCE_EXHAUSTED") throw new YZHatasi("kota", "Yapay zekânın kotası doldu; biraz sonra yeniden dene.");
+      if (!anahtar) throw new YZHatasi("diger", `Yapay zekâ şu an cevap vermiyor (${yanit.status}).`);
       throw new YZHatasi("diger", `Gemini cevap vermedi (${yanit.status}).`);
     }
     const aday = (veri.candidates || [])[0];
@@ -93,7 +101,7 @@
 
   async function sor(soru, m, rapor) {
     const anahtar = oku(ANAHTAR);
-    if (!anahtar) throw new YZHatasi("anahtar", "Gemini anahtarı girilmemiş.");
+    if (!anahtar && !vekil()) throw new YZHatasi("anahtar", "Yapay zekâ ayarlanmamış.");
     const { metin, yakin } = baglam(soru, m, rapor);
     const govde = {
       system_instruction: { parts: [{ text: TALIMAT }] },
@@ -242,7 +250,7 @@
 
   async function programDuzenle(m, rapor, profil, metin) {
     const anahtar = oku(ANAHTAR);
-    if (!anahtar) throw new YZHatasi("anahtar", "Gemini anahtarı girilmemiş.");
+    if (!anahtar && !vekil()) throw new YZHatasi("anahtar", "Yapay zekâ ayarlanmamış.");
     const govde = {
       system_instruction: { parts: [{ text: PROGRAM_TALIMAT }] },
       contents: [{ role: "user", parts: [{ text: programBaglam(m, rapor, profil, metin) }] }],
@@ -263,7 +271,9 @@
   }
 
   kok.AtaFitYZ = {
-    anahtarVar: () => !!oku(ANAHTAR),
+    anahtarVar: () => !!oku(ANAHTAR) || !!vekil(),
+    vekilVar: () => !!vekil(),
+    kendiAnahtar: () => !!oku(ANAHTAR),
     anahtarKaydet: k => yaz(ANAHTAR, String(k || "").trim()),
     anahtarSil: () => { yaz(ANAHTAR, ""); yaz(MODEL, ""); },
     sor, programDuzenle, _baglam: baglam, _talimat: TALIMAT,

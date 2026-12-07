@@ -1157,9 +1157,14 @@ function yzMetin(metin) {
   return bloklar.join("");
 }
 
-// Yapay zekâ isteğe bağlı ve gelişmiş bir ayardır: kullanıcı kendi Gemini anahtarını girerse açılır.
+// Yapay zekâ AtaFit'in aracısıyla hazır gelir (anahtar sitede tanımlı). Aracı yoksa kullanıcı kendi anahtarını girebilir.
+const YZ_GIZLILIK = "Soruların ve rapor özetin (hedef, program, kalori ve protein hedefi; tahlil değerlerin hariç) cevap için Google'a gönderilir. Ücretsiz katmanda Google bu verileri ürünlerini geliştirmek için kullanabilir; adını ya da sağlık bilgini yazma.";
 function yzAyarCiz() {
   const kutu = $("#yz-ayar"), var_ = window.AtaFitYZ && AtaFitYZ.anahtarVar();
+  if (window.AtaFitYZ && AtaFitYZ.vekilVar() && !AtaFitYZ.kendiAnahtar()) {
+    kutu.innerHTML = `<p class="ipucu">Hazır cevabı olmayan soruları yapay zekâ (Gemini) yalnızca sitedeki kaynaklara dayanarak cevaplar. ${YZ_GIZLILIK}</p>`;
+    return;
+  }
   kutu.innerHTML = var_
     ? `<p class="yz-durum"><span class="yz-nokta" aria-hidden="true"></span>Yapay zekâ cevapları açık (Gemini, yalnızca sitedeki kaynaklara dayanarak yazar).
         <button type="button" class="metin-buton" id="yz-sil">Kapat ve anahtarı sil</button></p>`
@@ -1168,10 +1173,15 @@ function yzAyarCiz() {
         <form id="yz-form" class="soru-form"><label for="yz-anahtar" class="gizli-etiket">Gemini API anahtarı</label>
           <input id="yz-anahtar" type="password" autocomplete="off" spellcheck="false" placeholder="Gemini API anahtarı">
           <button type="submit" class="ikincil-buton">Kaydet</button></form>
-        <p class="ipucu">Anahtar yalnızca bu tarayıcıda saklanır. Soruların ve rapor özetin (hedef, program, kalori ve protein hedefi; tahlil değerlerin hariç) cevap için Google'a gönderilir. Ücretsiz katmanda Google bu verileri ürünlerini geliştirmek için kullanabilir; adını ya da sağlık bilgini yazma.</p>
+        <p class="ipucu">Anahtar yalnızca bu tarayıcıda saklanır. ${YZ_GIZLILIK}</p>
       </details>`;
 }
-$("#yz-ayar").addEventListener("click", e => { if (e.target.id === "yz-sil") { AtaFitYZ.anahtarSil(); yzAyarCiz(); } });
+$("#yz-ayar").addEventListener("click", e => {
+  if (e.target.id !== "yz-sil") return;
+  AtaFitYZ.anahtarSil(); yzAyarCiz();
+  const blok = $(".yz-program");
+  if (blok && sonProfil && !AtaFitYZ.anahtarVar()) { blok.outerHTML = yzProgramBolumu(); yzProgramBagla(sonProfil); }
+});
 $("#yz-ayar").addEventListener("submit", e => {
   e.preventDefault();
   const k = $("#yz-anahtar").value.trim();

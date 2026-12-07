@@ -661,3 +661,46 @@ def test_yapay_zeka_baglami():
     assert "== Bench press formu ==" in o["metin"] and "[noteboom2024]" in o["metin"]
     assert "doz" in o["talimat"] and "teşhis" in o["talimat"].lower() and "uydurma" in o["talimat"]
     assert {"doz", "teshis"} <= set(o["guv"])                              # bu sorular yapay zekâya hiç gitmez
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node yok")
+def test_yapay_zeka_aracisi():
+    """Aracı anahtarı gizli tutar: yalnızca siteden gelen, izinli modele giden istekleri Google'a iletir; site aracı
+    tanımlıysa kullanıcıdan anahtar istemez ve isteği aracıya yollar."""
+    betik = r"""
+const yol=require('path'),{pathToFileURL}=require('url');
+(async()=>{
+ const isci=(await import(pathToFileURL(process.argv[1]).href)).default;
+ const giden=[];globalThis.fetch=async(url,ayar)=>{giden.push({url,ayar});
+  return new Response(JSON.stringify({candidates:[{content:{parts:[{text:'Cevap [pelland2026]'}]}}]}),{status:200});};
+ const env={GEMINI_API_KEY:'TEST-ANAHTAR'};
+ const istek=(koken,govde)=>new Request('https://vekil.test/',{method:'POST',headers:{Origin:koken,'Content-Type':'application/json'},body:JSON.stringify(govde)});
+ const g={contents:[{role:'user',parts:[{text:'soru'}]}],generationConfig:{maxOutputTokens:999999},tools:[{x:1}]};
+ const iyi=await isci.fetch(istek('https://atacanow.github.io',{model:'gemini-2.5-flash',govde:g}),env);
+ const kotuKoken=await isci.fetch(istek('https://baska.site',{model:'gemini-2.5-flash',govde:g}),env);
+ const kotuModel=await isci.fetch(istek('https://atacanow.github.io',{model:'gemini-ultra',govde:g}),env);
+ const iletilen=JSON.parse(giden[0].ayar.body),ilkUrl=giden[0].url,anahtarBaslik=giden[0].ayar.headers['x-goog-api-key'];
+ // site tarafı: aracı tanımlı, kullanıcı anahtarı yok
+ globalThis.localStorage={getItem:()=>null,setItem(){},removeItem(){}};
+ globalThis.ATAFIT_YZ='https://vekil.test/';
+ const {motor}=require(process.argv[2]);require(process.argv[3]);const fs=require('fs');
+ const m=motor(JSON.parse(fs.readFileSync(process.argv[4])));const Y=globalThis.AtaFitYZ;
+ giden.length=0;
+ const c=await Y.sor('Haftada kaç set yapmalıyım?',m,null);
+ console.log(JSON.stringify({iyi:iyi.status,kotuKoken:kotuKoken.status,kotuModel:kotuModel.status,
+  url:'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent',
+  ilkUrl,anahtarBaslik,iletilen,gidenSayi:0,
+  hazir:Y.anahtarVar(),vekil:Y.vekilVar(),kendi:Y.kendiAnahtar(),
+  siteUrl:giden[0].url,siteBaslik:giden[0].ayar.headers,siteGovde:Object.keys(JSON.parse(giden[0].ayar.body)),
+  cevap:typeof c==='object'}));
+})().catch(e=>{console.error(e);process.exit(1);});
+"""
+    o = json.loads(subprocess.run(["node", "-e", betik, str(KOK / "yz-vekil" / "worker.js"), str(KOK / "docs" / "yerel.js"),
+                                   str(KOK / "docs" / "yz.js"), str(KOK / "docs" / "veri" / "atafit.json")],
+                                  capture_output=True, text=True, check=True).stdout)
+    assert o["iyi"] == 200 and o["kotuKoken"] == 403 and o["kotuModel"] == 400
+    assert o["ilkUrl"] == o["url"] and o["anahtarBaslik"] == "TEST-ANAHTAR"       # anahtarı yalnızca aracı ekler
+    assert o["iletilen"]["generationConfig"]["maxOutputTokens"] == 4096 and "tools" not in o["iletilen"]
+    assert o["hazir"] and o["vekil"] and not o["kendi"]
+    assert o["siteUrl"] == "https://vekil.test" and "x-goog-api-key" not in o["siteBaslik"]
+    assert o["siteGovde"] == ["model", "govde"] and o["cevap"]

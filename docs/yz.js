@@ -9,7 +9,7 @@
   "use strict";
 
   const ANAHTAR = "atafit_gemini_anahtar", MODEL = "atafit_gemini_model";
-  // Sırayla denenir; Google bir modeli kapatırsa (404) sıradakine geçilir.
+  // Sırayla denenir; Google bir modeli kapatırsa (404) ya da model yoğunsa (503) sıradakine geçilir.
   const MODELLER = ["gemini-flash-latest", "gemini-3.5-flash-lite", "gemini-2.5-flash"];
   const ADRES = m => `https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`;
 
@@ -82,7 +82,7 @@
           method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ model, govde }),
         });
     } catch { throw new YZHatasi("ag", "Yapay zekâya bağlanılamadı. İnternet bağlantını kontrol et."); }
-    if (yanit.status === 404) return null;
+    if (yanit.status === 404 || yanit.status === 503) return null;   // kapalı ya da yoğun model: sıradakine geç
     const veri = await yanit.json().catch(() => ({}));
     if (!yanit.ok) {
       const durum = (veri.error || {}).status || "";

@@ -12,6 +12,7 @@
 <p align="center">
   <a href="https://atacanow.github.io/AtaFit/"><b>Siteyi aç →</b></a>
   &nbsp;·&nbsp; <a href="#örnek-iki-kişi-iki-program">Örnekler</a>
+  &nbsp;·&nbsp; <a href="#ödev-özeti">Ödev özeti</a>
   &nbsp;·&nbsp; <a href="#model">Model</a>
   &nbsp;·&nbsp; <a href="#doğrulama">Doğrulama</a>
 </p>
@@ -24,7 +25,7 @@
 
 1. **Yedi kısa adım.** Yaş, boy, kilo, haftalık gün, hedef ve istersen kan değerlerin. Bilgilerin yalnızca tarayıcında kalır.
 2. **Seviye tahmini.** Üç sınıflı lojistik regresyon Başlangıç, Orta ya da İleri seviyeni hesaplar. Model deneyiminden yüksek bir seviye söylerse program güvenlik için bir kademe hafif tutulur.
-3. **Program.** Yeni başlayana haftada 2-3 gün **tüm vücut**, orta seviyeden sonra **İtiş · Çekiş · Bacak** döngüsü (ACSM 2009). Set sayısı, sıra, dinlenme ve hareket seçimi 57 hakemli kaynağa bağlı 12 ölçütle denetlenir.
+3. **Program.** Yeni başlayana haftada 2-3 gün **tüm vücut**, orta seviyeden sonra **İtiş · Çekiş · Bacak** döngüsü (ACSM 2009). Bir seans en fazla 17 çalışma seti; hareketler sinir sistemi yüküne göre sıralanır (önce squat, deadlift, bench gibi ağır çok eklemliler, en son baldır ve karın). Set sayısı, sıra, dinlenme ve hareket seçimi 58 hakemli kaynağa bağlı 12 ölçütle denetlenir.
 4. **Takip.** Setlerini kaydedersin; bir sonraki seansta hangi ağırlıkla başlayacağını söyler. 5 haftalık döngü bitince program yenilenir. Bölünmüş programa geçiş için yalnızca gerçekten yaptığın seanslar sayılır.
 
 <p align="center">
@@ -40,7 +41,7 @@ Aşağıdaki iki profil sitede girilip raporu alındı; sayılar sitenin kendi �
 | **Profil** | Kadın, 21 yaş, 165 cm, 62 kg, yaklaşık 4 aydır spor yapıyor | Erkek, 27 yaş, 178 cm, 80 kg, 2 yıldır spor yapıyor |
 | **İstek** | Kas kazanımı, haftada 3 gün, seans en fazla 60 dk | Kas kazanımı, haftada 4 gün, en fazla 75 dk, öncelik göğüs |
 | **Model** | Başlangıç (%58) | İleri (%80) → deneyimi 3 yıldan az olduğu için **Orta** |
-| **Program** | Tüm vücut, haftada 3 seans: 9 hareket, 20 set, ~60 dk | İtiş · Çekiş · Bacak, haftada 4 seans: 17 / 15 / 24 set, 50 / 45 / 60 dk |
+| **Program** | Tüm vücut, haftada 3 seans: 9 hareket, 17 set, ~55 dk | İtiş · Çekiş · Bacak, haftada 4 seans: 17 / 17 / 17 set, 50 / 45 / 45 dk |
 | **Denetim** | 12 ölçütün 12'si geçti | 12 ölçütün 12'si geçti |
 
 <table>
@@ -82,19 +83,34 @@ Aşağıdaki iki profil sitede girilip raporu alındı; sayılar sitenin kendi �
 
 ## Bilim
 
-Programı en çok şekillendiren bulgular makalelerin kendi sayılarıyla gösterilir; yeşil çubuk programın uyguladığı seçenektir. Altında aranabilir bir kaynak kütüphanesi var. "Soru sor" penceresi bu kaynaklardan kaynaklı cevap verir; ilaç, takviye dozu ya da teşhis için kişiye özel öneri vermez.
+Programı en çok şekillendiren bulgular makalelerin kendi sayılarıyla gösterilir; yeşil çubuk programın uyguladığı seçenektir. Altında aranabilir bir kaynak kütüphanesi var.
+
+"Soru sor" penceresi önce 35 hazır cevaptan en yakınını arar; hazır cevabı olmayan soruları yapay zekâ (Google Gemini) yalnızca sitedeki kaynaklara dayanarak, kaynak etiketiyle cevaplar. Kullanıcı anahtar girmez: istek, anahtarı gizli tutan küçük bir aracı sunucudan ([`yz-vekil/`](yz-vekil/worker.js), Cloudflare Worker) geçer. İlaç, takviye dozu ya da teşhis soruları yapay zekâya hiç gönderilmez.
 
 <p align="center">
   <img src="docs/ekran/bilim.png" alt="Bilim sayfasında öne çıkan bulgular" width="860">
 </p>
 
+## Ödev özeti
+
+| | Ödevde istenen | Projede |
+|---|---|---|
+| **Görev türü** | Sınıflandırma | Antrenman seviyesi tahmini, 3 sınıf: Başlangıç, Orta, İleri |
+| **Yöntem** | Lojistik Regresyon (Logistic Regression) | scikit-learn `LogisticRegression`, çok sınıflı (softmax) · [`atafit/model.py`](atafit/model.py) |
+| **1. Veri seti ve önişleme** | | [Gym Members Exercise Dataset](https://www.kaggle.com/datasets/valakhorasani/gym-members-exercise-dataset), 973 satır, 15 sütun. Eksik değer, aralık dışı ve tekrar kontrolü (üçü de 0); sayısallara `StandardScaler`, cinsiyete one-hot; %80 eğitim / %20 test, sınıf oranı korunarak · [`atafit/veri.py`](atafit/veri.py) |
+| **2. Model eğitimi** | | 9 özellik (yaş, cinsiyet, kilo, boy, BMI, yağ oranı, dinlenik nabız, haftalık gün, su). Yalnızca eğitim verisinde 5 katlı `GridSearchCV`: C ∈ {0,001 … 100}, `class_weight` ∈ {yok, dengeli}; seçilen C = 1, dengeli. Seans süresi hedefi sızdırdığı için çıkarıldı. |
+| **3. EDA** | | Sınıf dağılımı (376 / 406 / 191), değişken özeti ve korelasyonlar · [`atafit/eda.py`](atafit/eda.py) |
+| **4. Değerlendirme ve yorum** | | Doğruluk, dengeli doğruluk, macro F1, ROC-AUC, log loss, karışıklık matrisi, en sık sınıfı tahmin eden taban modelle karşılaştırma ve 5 katlı CV (aşağıda) |
+
+Dört adımın hepsi sitedeki [Model](https://atacanow.github.io/AtaFit/#model) sayfasında grafikleriyle anlatılıyor; ayrıntılı çalışma [`AtaFit.ipynb`](AtaFit.ipynb) defterinde.
+
 ## Model
 
-[Gym Members Exercise Dataset](https://www.kaggle.com/datasets/valakhorasani/gym-members-exercise-dataset) (973 kişi, 15 sütun) ile eğitilen üç sınıflı lojistik regresyon. Ödevin dört adımı (veri ve önişleme, keşifsel analiz, model eğitimi, değerlendirme) sitedeki [Model](https://atacanow.github.io/AtaFit/#model) sayfasında; ayrıntılı çalışma [`AtaFit.ipynb`](AtaFit.ipynb) defterinde.
+[Gym Members Exercise Dataset](https://www.kaggle.com/datasets/valakhorasani/gym-members-exercise-dataset) (973 kişi, 15 sütun) ile eğitilen üç sınıflı lojistik regresyon. Test bölümü 195 kişi.
 
-| Macro F1 | Doğruluk | ROC-AUC | 5 katlı CV |
-|:-:|:-:|:-:|:-:|
-| 0,79 | %75 | 0,93 | 0,84 ± 0,02 |
+| Macro F1 | Doğruluk | Dengeli doğruluk | ROC-AUC | Log loss | 5 katlı CV (macro F1) | Taban model (macro F1) |
+|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
+| 0,79 | %75 | %79 | 0,93 | 0,31 | 0,84 ± 0,02 | 0,20 |
 
 <table>
   <tr>
@@ -107,14 +123,14 @@ Programı en çok şekillendiren bulgular makalelerin kendi sayılarıyla göste
   </tr>
 </table>
 
-En zor ayrılan sınıf Orta (duyarlılık 0,61); hataların çoğu Orta ile Başlangıç arasında. İleri sınıf test bölümünde hatasız ayrıldı.
+**Yorum.** Model, her zaman en kalabalık sınıfı söyleyen taban modelin (0,20) çok üstünde (0,79). En zor ayrılan sınıf Orta (duyarlılık 0,61): 82 Orta'nın 32'si Başlangıç tahmin edildi, çünkü bu iki grubun vücut ölçüleri birbirine yakın. İleri sınıf test bölümünde hatasız ayrıldı. CV'nin standart sapması küçük (0,02), yani sonuç tek bir bölmeye bağlı değil. Katsayılarda seviyeyi en çok ayıran değişkenler haftalık antrenman günü (çok gün → İleri) ve yağ oranı (düşük yağ → İleri).
 
 ## Doğrulama
 
 Program kuralları 900 simüle kullanıcıyla sınandı; her düzeltmeden sonra test yeniden çalıştırıldı.
 
-- **Program turu:** 12 ölçütün tamamını geçen program %0'dan %97'ye çıktı.
-- **1 yıllık simülasyon:** 900 kişilik test setiyle 52 hafta antrenman. İlk programların %86,6'sı bütün ölçütleri geçti (ilk tur %79). Takip her döngüde programı yenilediğinde istenen öncelikli bölgelerin hepsi yıl içinde öncelik aldı (sabit programda %80,5).
+- **Program turu:** 12 ölçütün tamamını geçen program %0'dan %94,6'ya çıktı (son tur 17 set tavanıyla; kalan hatalar çoğunlukla 4-6 günlük programlarda yarım setlik baldır ve karın açığı).
+- **1 yıllık simülasyon:** 900 kişilik test setiyle 52 hafta antrenman. İlk programların %96,6'sı bütün ölçütleri geçti (ilk tur %79). Takip her döngüde programı yenilediğinde istenen öncelikli bölgelerin hepsi yıl içinde öncelik aldı (sabit programda %80,5).
 
 <table>
   <tr>

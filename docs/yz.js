@@ -9,8 +9,9 @@
   "use strict";
 
   const ANAHTAR = "atafit_gemini_anahtar", MODEL = "atafit_gemini_model";
-  // Sırayla denenir; Google bir modeli kapatırsa (404) ya da model yoğunsa (503) sıradakine geçilir.
-  const MODELLER = ["gemini-flash-latest", "gemini-3.5-flash-lite", "gemini-2.5-flash"];
+  // Sırayla denenir; Google bir modeli kapatırsa (404), model yoğunsa (503) ya da süre içinde cevap vermezse
+  // sıradakine geçilir. En son cevap veren model bir sonraki soruda önce denenir.
+  const MODELLER = ["gemini-3.5-flash-lite", "gemini-flash-latest", "gemini-2.5-flash"];
   const ADRES = m => `https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`;
 
   const vekil = () => String(kok.ATAFIT_YZ || "").replace(/\/$/, "");
@@ -71,19 +72,24 @@
 
   class YZHatasi extends Error { constructor(tur, mesaj) { super(mesaj); this.tur = tur; } }
 
-  async function cagir(model, anahtar, govde) {
+  async function cagir(model, anahtar, govde, sureSn = 20) {
     let yanit;
+    const iptal = new AbortController(), zaman = setTimeout(() => iptal.abort(), sureSn * 1000);
     try {
       yanit = anahtar
         ? await fetch(ADRES(model), {
-          method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": anahtar }, body: JSON.stringify(govde),
+          method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": anahtar }, body: JSON.stringify(govde), signal: iptal.signal,
         })
         : await fetch(vekil(), {
-          method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ model, govde }),
+          method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ model, govde }), signal: iptal.signal,
         });
-    } catch { throw new YZHatasi("ag", "Yapay zekâya bağlanılamadı. İnternet bağlantını kontrol et."); }
+    } catch {
+      if (iptal.signal.aborted) return null;                       // model süre içinde cevap vermedi: sıradakine geç
+      throw new YZHatasi("ag", "Yapay zekâya bağlanılamadı. İnternet bağlantını kontrol et."); }
     if (yanit.status === 404 || yanit.status === 503) return null;   // kapalı ya da yoğun model: sıradakine geç
     const veri = await yanit.json().catch(() => ({}));
+    clearTimeout(zaman);
+    if (iptal.signal.aborted) return null;
     if (!yanit.ok) {
       const durum = (veri.error || {}).status || "";
       if (yanit.status === 400 && /API_KEY|INVALID_ARGUMENT/.test(JSON.stringify(veri)) && /key/i.test(JSON.stringify(veri)))
@@ -124,7 +130,7 @@
       });
       return { metin: temiz, kaynaklar: [...kullanilan], model, yakin };
     }
-    throw new YZHatasi("model", "Kullanılabilir bir Gemini modeli bulunamadı.");
+    throw new YZHatasi("model", "Yapay zekâ şu an yoğun ve cevap vermedi; biraz sonra yeniden dene.");
   }
 
   /* ---------------- Programı kişiye göre düzenleme ----------------
@@ -258,7 +264,7 @@
     };
     const sira = [oku(MODEL), ...MODELLER].filter((x, i, a) => x && a.indexOf(x) === i);
     for (const model of sira) {
-      const cevap = await cagir(model, anahtar, govde);
+      const cevap = await cagir(model, anahtar, govde, 45);
       if (cevap == null) continue;
       yaz(MODEL, model);
       let j;
@@ -267,7 +273,7 @@
       const sonuc = uygula(m, rapor, Array.isArray(j.degisiklikler) ? j.degisiklikler : []);
       return { ...sonuc, ozet: String(j.ozet || ""), uyari: String(j.uyari || ""), model };
     }
-    throw new YZHatasi("model", "Kullanılabilir bir Gemini modeli bulunamadı.");
+    throw new YZHatasi("model", "Yapay zekâ şu an yoğun ve cevap vermedi; biraz sonra yeniden dene.");
   }
 
   kok.AtaFitYZ = {

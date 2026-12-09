@@ -55,14 +55,15 @@
     }
   },
   "baseline_macro_f1": 0.1974,
+  "egitim_dogruluk": 0.8432,
   "cv5_macro_f1_ort": 0.8404,
   "cv5_macro_f1_std": 0.0172,
+  "egitim_sayisi": 778,
+  "test_sayisi": 195,
   "en_iyi_parametre": {
     "clf__C": 1,
     "clf__class_weight": "balanced"
   },
   "cv_macro_f1": 0.8591,
-  "egitim_sayisi": 778,
-  "test_sayisi": 195,
-  "egitim_dogruluk": 0.8432
+  "sizinti_testi_macro_f1": 0.9023
 }

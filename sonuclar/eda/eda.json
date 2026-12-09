@@ -1,26 +1,53 @@
 {
   "ornek_sayisi": 973,
-  "kaynaklar": {
-    "kaggle": 973
+  "sutun_sayisi": 15,
+  "veri_tipleri": {
+    "Age": "int64",
+    "Gender": "str",
+    "Weight (kg)": "float64",
+    "Height (m)": "float64",
+    "Max_BPM": "int64",
+    "Avg_BPM": "int64",
+    "Resting_BPM": "int64",
+    "Session_Duration (hours)": "float64",
+    "Calories_Burned": "float64",
+    "Workout_Type": "str",
+    "Fat_Percentage": "float64",
+    "Water_Intake (liters)": "float64",
+    "Workout_Frequency (days/week)": "int64",
+    "Experience_Level": "int64",
+    "BMI": "float64"
   },
+  "eksik_deger": 0,
+  "tekrar_eden_satir": 0,
   "sinif_dagilimi": {
-    "1-Başlangıç": 376,
-    "2-Orta": 406,
-    "3-İleri": 191
+    "Başlangıç": 376,
+    "Orta": 406,
+    "İleri": 191
   },
   "azinlik_orani": 0.196,
   "hedefle_korelasyon": {
-    "haftalik_gun": 0.837,
-    "yag_orani": -0.654,
-    "su": 0.304,
-    "yas": -0.019,
-    "bmi": 0.016,
-    "boy": -0.01,
-    "kilo": 0.003,
-    "dinlenik_nabiz": 0.002
+    "Workout_Frequency (days/week)": 0.837,
+    "Fat_Percentage": -0.654,
+    "Water_Intake (liters)": 0.304,
+    "Age": -0.019,
+    "BMI": 0.016,
+    "Height (m)": -0.01,
+    "Weight (kg)": 0.003,
+    "Resting_BPM": 0.002
+  },
+  "aykiri_deger_iqr": {
+    "Age": 0,
+    "Weight (kg)": 9,
+    "Height (m)": 0,
+    "BMI": 25,
+    "Fat_Percentage": 0,
+    "Resting_BPM": 0,
+    "Workout_Frequency (days/week)": 0,
+    "Water_Intake (liters)": 0
   },
   "tanimlayici": {
-    "yas": {
+    "Age": {
       "count": 973.0,
       "mean": 38.68,
       "std": 12.18,
@@ -30,7 +57,7 @@
       "75%": 49.0,
       "max": 59.0
     },
-    "kilo": {
+    "Weight (kg)": {
       "count": 973.0,
       "mean": 73.85,
       "std": 21.21,
@@ -40,7 +67,7 @@
       "75%": 86.0,
       "max": 129.9
     },
-    "boy": {
+    "Height (m)": {
       "count": 973.0,
       "mean": 1.72,
       "std": 0.13,
@@ -50,7 +77,7 @@
       "75%": 1.8,
       "max": 2.0
     },
-    "bmi": {
+    "BMI": {
       "count": 973.0,
       "mean": 24.91,
       "std": 6.66,
@@ -60,7 +87,7 @@
       "75%": 28.56,
       "max": 49.84
     },
-    "yag_orani": {
+    "Fat_Percentage": {
       "count": 973.0,
       "mean": 24.98,
       "std": 6.26,
@@ -70,7 +97,7 @@
       "75%": 29.3,
       "max": 35.0
     },
-    "dinlenik_nabiz": {
+    "Resting_BPM": {
       "count": 973.0,
       "mean": 62.22,
       "std": 7.33,
@@ -80,7 +107,7 @@
       "75%": 68.0,
       "max": 74.0
     },
-    "haftalik_gun": {
+    "Workout_Frequency (days/week)": {
       "count": 973.0,
       "mean": 3.32,
       "std": 0.91,
@@ -90,7 +117,7 @@
       "75%": 4.0,
       "max": 5.0
     },
-    "su": {
+    "Water_Intake (liters)": {
       "count": 973.0,
       "mean": 2.63,
       "std": 0.6,
@@ -101,55 +128,36 @@
       "max": 3.7
     }
   },
-  "yuksek_korelasyonlu_ciftler": [
-    [
-      "kilo",
-      "bmi",
-      0.853
-    ]
-  ],
-  "aykiri_deger_iqr": {
-    "yas": 0,
-    "kilo": 9,
-    "boy": 0,
-    "bmi": 25,
-    "yag_orani": 0,
-    "dinlenik_nabiz": 0,
-    "haftalik_gun": 0,
-    "su": 0
-  },
-  "eksik_deger": 0,
-  "tekrar_eden_satir": 0,
   "seviyeye_gore_ortalama": {
     "Başlangıç": {
-      "yas": 38.92,
-      "kilo": 73.5,
-      "boy": 1.73,
-      "bmi": 24.62,
-      "yag_orani": 27.63,
-      "dinlenik_nabiz": 62.29,
-      "haftalik_gun": 2.48,
-      "su": 2.53
+      "Age": 38.92,
+      "Weight (kg)": 73.5,
+      "Height (m)": 1.73,
+      "BMI": 24.62,
+      "Fat_Percentage": 27.63,
+      "Resting_BPM": 62.29,
+      "Workout_Frequency (days/week)": 2.48,
+      "Water_Intake (liters)": 2.53
     },
     "Orta": {
-      "yas": 38.65,
-      "kilo": 74.38,
-      "boy": 1.72,
-      "bmi": 25.26,
-      "yag_orani": 27.31,
-      "dinlenik_nabiz": 62.07,
-      "haftalik_gun": 3.53,
-      "su": 2.48
+      "Age": 38.65,
+      "Weight (kg)": 74.38,
+      "Height (m)": 1.72,
+      "BMI": 25.26,
+      "Fat_Percentage": 27.31,
+      "Resting_BPM": 62.07,
+      "Workout_Frequency (days/week)": 3.53,
+      "Water_Intake (liters)": 2.48
     },
     "İleri": {
-      "yas": 38.29,
-      "kilo": 73.43,
-      "boy": 1.72,
-      "bmi": 24.75,
-      "yag_orani": 14.79,
-      "dinlenik_nabiz": 62.41,
-      "haftalik_gun": 4.53,
-      "su": 3.12
+      "Age": 38.29,
+      "Weight (kg)": 73.43,
+      "Height (m)": 1.72,
+      "BMI": 24.75,
+      "Fat_Percentage": 14.79,
+      "Resting_BPM": 62.41,
+      "Workout_Frequency (days/week)": 4.53,
+      "Water_Intake (liters)": 3.12
     }
   }
 }

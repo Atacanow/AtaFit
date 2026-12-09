@@ -78,7 +78,7 @@ python -m pytest -q tests # sonuçların testi dahil bütün testler
 - test kişilerinden hiçbiri eğitimde kullanılmış mı;
 - sitede çalışan model test kişilerine aynı olasılıkları veriyor mu.
 
-**Not: [`AtaFit.ipynb`](AtaFit.ipynb).** Bu defter projenin ilk keşif çalışması. Oradaki asistan modeli seans süresini de kullandığı için %88 doğruluk / 0,90 macro F1 veriyor. Sonradan bu sütunun hedefi sızdırdığı görüldü ve son modelden çıkarıldı. Ödevin son sonuçları `odev.py` ve `sonuclar/` klasöründekilerdir.
+**Defter: [`AtaFit.ipynb`](AtaFit.ipynb).** Aynı çalışmanın adım adım açıklamalı hâli (Colab'da çalışır). Asistan modeli `odev.py` ile aynı 9 özelliği kullanır ve aynı sonucu verir; seans süresinin eklendiği sızıntı testi (macro F1 0,90) de defterde karşılaştırma olarak duruyor.
 
 ---
 

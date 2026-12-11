@@ -3,6 +3,10 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- Güvenlik: yalnızca bu sitenin, yapay zekâ aracısının, Google yazı tiplerinin ve pdf.js'in (cdnjs) kaynakları yüklenebilir.
+       eval kapalı; satır içi betik yok. Yeni bir dış adres eklenirse buraya da yazılmalı. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' blob: https://atafit-yz.yz-vekil.workers.dev https://generativelanguage.googleapis.com https://cdnjs.cloudflare.com; worker-src 'self' blob: https://cdnjs.cloudflare.com; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-src 'none'">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
   <title>AtaFit — Kişisel sporcu asistanın</title>
   <meta name="description" content="Seviyeni tahmin eden, sana özel tüm vücut ya da İtiş-Çekiş-Bacak programı çıkaran ve her önerisini hakemli bir araştırmaya dayandıran ücretsiz antrenman asistanı.">
   <meta name="theme-color" content="#1E2227">
@@ -267,6 +271,6 @@
   <script src="yerel.js?v=20261217"></script>
   <script src="poz3d.js?v=20261217"></script>
   <script src="yz.js?v=20261218"></script>
-  <script src="app.js?v=20261217"></script>
+  <script src="app.js?v=20261218"></script>
 </body>
 </html>

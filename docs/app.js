@@ -1350,7 +1350,7 @@ function ilerlemeGrafik(noktalar, ad) {
     ${adimlar.map(v => `<line x1="${sol}" x2="${G - sag}" y1="${y(v)}" y2="${y(v)}" class="izgara"/><text x="${sol - 8}" y="${y(v) + 4}" text-anchor="end" class="eksen">${Math.round(v)}</text>`).join("")}
     <path d="${noktalar.map((n, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(n.e1).toFixed(1)}`).join("")}" class="cizgi"/>
     ${noktalar.map((n, i) => `<g class="nokta" tabindex="0"><circle cx="${x(i)}" cy="${y(n.e1)}" r="5"/>
-      <circle cx="${x(i)}" cy="${y(n.e1)}" r="15" class="vurgu-alan"><title>${tarihTr(n.tarih)}: ${n.setler}\nTahmini 1RM ${tr(n.e1)} kg</title></circle>
+      <circle cx="${x(i)}" cy="${y(n.e1)}" r="15" class="vurgu-alan"><title>${kacis(tarihTr(n.tarih))}: ${kacis(n.setler)}\nTahmini 1RM ${tr(n.e1)} kg</title></circle>
       ${etiketler.has(i) ? `<text x="${x(i)}" y="${Y - 8}" text-anchor="middle" class="eksen">${tarihTr(n.tarih)}</text>` : ""}</g>`).join("")}
     <text x="${sol}" y="12" class="eksen">kg (tahmini 1RM)</text></svg>`;
 }
@@ -1382,10 +1382,10 @@ async function takipCiz(durum = "") {
     const sonYazi = ham ? ham.setler.map(s => `${tr(s.kg)} × ${s.tekrar}`).join(", ") : "";
     return `<article class="hareket-kart durum-${o.durum}">
       <header><h3>${kacis(h.ad)}${h.superset ? ` <span class="ss-etiket" title="Süperset: aynı etiketli hareketle dinlenmeden art arda">${kacis(h.superset)}</span>` : ""}</h3>
-        <span class="hedef">${setSay} × ${kacis(h.tekrar)}${h.dinlenme && h.dinlenme !== "–" ? ` · ${kacis(h.dinlenme)}` : ""}</span></header>
+        <span class="hedef">${Number(setSay) || 0} × ${kacis(h.tekrar)}${h.dinlenme && h.dinlenme !== "–" ? ` · ${kacis(h.dinlenme)}` : ""}</span></header>
       ${formDugme(h.ad)}
       <p class="oneri">${kacis(o.mesaj)}</p>
-      ${sonYazi ? `<p class="gecen">Geçen sefer: ${sonYazi}</p>` : ""}
+      ${sonYazi ? `<p class="gecen">Geçen sefer: ${kacis(sonYazi)}</p>` : ""}
       <div class="setler">${Array.from({ length: setSay }, (_, k) => setSatiri(h, i, k, o)).join("")}</div></article>`;
   }).join("");
 
@@ -1405,13 +1405,13 @@ async function takipCiz(durum = "") {
       ${ilerlemeGrafik(noktalar, takipHareket)}
       <p class="ipucu">Tahmini 1RM, en iyi setinden Epley denklemiyle hesaplanır (kg × (1 + tekrar / 30)). Deload seansları grafikte yok.</p>`;
   }
-  const gecmisListe = v.seanslar.slice(-6).reverse().map(s => `<li><b>${tarihTr(s.tarih)}</b> ${kacis(p.gunler[s.gun] ? p.gunler[s.gun].gun : "")}${s.deload ? " (deload)" : ""}
+  const gecmisListe = v.seanslar.slice(-6).reverse().map(s => `<li><b>${kacis(tarihTr(s.tarih))}</b> ${kacis(p.gunler[s.gun] ? p.gunler[s.gun].gun : "")}${s.deload ? " (deload)" : ""}
     <span>${s.hareketler.length} hareket, ${s.hareketler.reduce((t, h) => t + h.setler.length, 0)} set</span></li>`).join("");
 
   kutu.innerHTML = `
     <section class="kart takip-hafta">
       <div><p class="takip-hafta-no">${hb.dongu}. döngü, ${hb.hafta}. hafta: ${kacis(hb.ad)}</p>
-        <p>${hb.deload ? "Hafif hafta: her harekette tek set, ağırlık %10 düşük." : `Setleri tükenişe ${hb.rir} tekrar kala bitir.`} Bu hafta ${buHafta}/${p.seans || p.gunler.length} seans. Sıradaki gün: <b>${kacis(g.gun)}</b>.</p></div>
+        <p>${hb.deload ? "Hafif hafta: her harekette tek set, ağırlık %10 düşük." : `Setleri tükenişe ${Number(hb.rir) || 0} tekrar kala bitir.`} Bu hafta ${Number(buHafta) || 0}/${Number(p.seans) || p.gunler.length} seans. Sıradaki gün: <b>${kacis(g.gun)}</b>.</p></div>
       <label class="secici">Haftayı düzelt <select id="takip-hafta">${[1, 2, 3, 4, 5].map(n => `<option value="${n}" ${n === hb.hafta ? "selected" : ""}>${n}. hafta</option>`).join("")}</select></label>
     </section>
     ${eskiProgram ? `<section class="kart genis-kart takip-eski">
@@ -1518,16 +1518,73 @@ function disaAktar() {
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 
+// Yedek dosyası dışarıdan gelir: yalnızca beklenen alanlar, beklenen türde ve aralıkta alınır, gerisi atılır.
+// Böylece hazırlanmış bir dosya sayfaya HTML ya da kod sokamaz.
+function yedekTemizle(v) {
+  const hata = () => { throw new Error("Bu dosya bir AtaFit takip yedeği değil ya da bozuk"); };
+  const nesne = x => (x && typeof x === "object" && !Array.isArray(x) ? x : hata());
+  const metin = (x, n = 120) => (typeof x === "string" && x.length <= n ? x : hata());
+  const sayi = (x, en, ek, tam = false) =>
+    (typeof x === "number" && Number.isFinite(x) && x >= en && x <= ek && (!tam || Number.isInteger(x)) ? x : hata());
+  const dizi = (x, n) => (Array.isArray(x) && x.length <= n ? x : hata());
+  const tarih = x => (typeof x === "string" && /^\d{4}-\d{2}-\d{2}$/.test(x) && !isNaN(Date.parse(x)) ? x : hata());
+  const secimli = (x, f) => (x === undefined || x === null ? undefined : f(x));
+  // Profil yalnızca program yenilemede motora girer: sayı, kısa metin, mantıksal değer ve bunlardan oluşan liste/nesne
+  const sade = (x, d = 0) => {
+    if (x === null || typeof x === "boolean") return x;
+    if (typeof x === "number") return Number.isFinite(x) ? x : hata();
+    if (typeof x === "string") return metin(x, 200);
+    if (d < 3 && Array.isArray(x)) return dizi(x, 50).map(y => sade(y, d + 1));
+    if (d < 3 && typeof x === "object") {
+      const g = Object.entries(x); if (g.length > 60) hata();
+      return Object.fromEntries(g.map(([k, y]) => [metin(k, 40), sade(y, d + 1)]));
+    }
+    return hata();
+  };
+  nesne(v);
+  const seanslar = dizi(v.seanslar, 5000).map(s => (nesne(s), {
+    id: secimli(s.id, x => sayi(x, 0, 1e15, true)), tarih: tarih(s.tarih), gun: sayi(s.gun, 0, 9, true),
+    dongu: secimli(s.dongu, x => sayi(x, 1, 1000, true)), hafta: secimli(s.hafta, x => sayi(x, 1, 5, true)),
+    rir: secimli(s.rir, x => sayi(x, 0, 5, true)), deload: s.deload === true,
+    hareketler: dizi(s.hareketler, 30).map(h => (nesne(h), {
+      ad: metin(h.ad), tekrar: secimli(h.tekrar, x => metin(x, 40)),
+      setler: dizi(h.setler, 20).map(x => (nesne(x), { kg: sayi(x.kg, 0, 1000), tekrar: sayi(x.tekrar, 0, 100, true) })),
+    })),
+  }));
+  let program = null;
+  if (v.program !== null) {
+    const p = nesne(v.program);
+    program = {
+      hedef: secimli(p.hedef, x => metin(x, 40)), seviye: secimli(p.seviye, x => sayi(x, 1, 3, true)),
+      mezosiklus: dizi(p.mezosiklus, 5).length === 5 ? p.mezosiklus.map(m => (nesne(m), {
+        hafta: secimli(m.hafta, x => sayi(x, 1, 5, true)), ad: metin(m.ad), aciklama: secimli(m.aciklama, x => metin(x, 400)),
+        rir: sayi(m.rir, 0, 5, true), deload: m.deload === true,
+      })) : hata(),
+      baslangic: tarih(p.baslangic), seans: secimli(p.seans, x => sayi(x, 1, 7, true)),
+      profil: secimli(p.profil, x => sade(nesne(x))), dongu: secimli(p.dongu, x => sayi(x, 1, 1000, true)),
+      oncelik: dizi(p.oncelik ?? [], 10).map(x => metin(x, 40)),
+      gunler: (dizi(p.gunler, 7).length ? p.gunler : hata()).map(g => (nesne(g), {
+        gun: metin(g.gun, 60),
+        hareketler: dizi(g.hareketler, 20).map(h => (nesne(h), {
+          ad: metin(h.ad), set: sayi(h.set, 1, 10, true), tekrar: metin(h.tekrar, 40),
+          dinlenme: secimli(h.dinlenme, x => metin(x, 40)) ?? "", superset: secimli(h.superset, x => metin(x, 10)) ?? "",
+        })),
+      })),
+    };
+  }
+  if (program && seanslar.some(s => s.gun >= program.gunler.length)) hata();
+  return { program, seanslar };
+}
+
 async function iceAktar(e) {
   const dosya = e.target.files[0], sonuc = $("#takip-ice-sonuc");
   if (!dosya) return;
   try {
-    const v = JSON.parse(await dosya.text());
-    const gecerli = v && Array.isArray(v.seanslar) && (v.program === null || (v.program && Array.isArray(v.program.gunler)
-      && Array.isArray(v.program.mezosiklus) && typeof v.program.baslangic === "string"))
-      && v.seanslar.every(s => typeof s.tarih === "string" && Array.isArray(s.hareketler));
-    if (!gecerli) throw new Error("Bu dosya bir AtaFit takip yedeği değil");
-    takipYaz({ program: v.program, seanslar: v.seanslar }); takipGun = null;
+    if (dosya.size > 5_000_000) throw new Error("Dosya çok büyük");
+    let ham;
+    try { ham = JSON.parse(await dosya.text()); } catch { throw new Error("Bu dosya bir AtaFit takip yedeği değil"); }
+    const v = yedekTemizle(ham);
+    takipYaz(v); takipGun = null;
     takipCiz(`Yedek yüklendi: ${v.seanslar.length} seans.`);
   } catch (err) {
     sonuc.textContent = `Yüklenemedi: ${err.message}.`;

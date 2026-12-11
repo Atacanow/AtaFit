@@ -1,6 +1,5 @@
 # Geliştirme ve testler için: uygulama paketleri + test araçları
 -r requirements.txt
 pytest==9.2.0
-httpx==0.28.1
 # pytest üzerinden gelen; bilinen açığı kapatan en düşük sürüm
 pygments>=2.20.0

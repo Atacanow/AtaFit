@@ -9,11 +9,8 @@ const ADIMLAR = ["Seni tanıyalım", "Antrenman düzenin", "Yağ oranın", "Kan 
 const ADIM_SAYISI = ADIMLAR.length;
 let adim = 1, sonProfil = null, sonRapor = null;
 
-// Sunucu adresi: config.js'ten gelir. Boşsa sayfa ile aynı sunucu kullanılır (yerel çalışma).
-const API = (window.ATAFIT_API || "").replace(/\/$/, "");
-const api = (yol, ayar) => fetch(API + yol, ayar);
-// Sunucuya ulaşılamazsa (ör. GitHub Pages'te sunucu uyurken) rapor tarayıcıda, aynı modelle üretilir.
-let sunucuVar = false, yerel = null, paketHam = null;
+// Site sunucusuzdur: rapor, PDF okuma ve takip tarayıcıda, Python'la aynı modelle (docs/veri/atafit.json) çalışır.
+let yerel = null, paketHam = null;
 const yerelHazir = fetch("veri/atafit.json").then(r => r.json())
   .then(paket => { paketHam = paket; yerel = AtaFitYerel.motor(paket); return yerel; })
   .catch(() => null);
@@ -151,7 +148,7 @@ function yagModu() {
 $$("input[name=yag_mod], input[name=cinsiyet]").forEach(r => r.addEventListener("change", yagModu));
 
 /* ------------------------------------------------ kan değerleri */
-yerelHazir.then(m => m ? m.testler() : api("/kan/testler").then(r => r.json())).then(testler => {
+yerelHazir.then(m => m ? m.testler() : []).then(testler => {
   $("#kan-alanlar").innerHTML = testler.map(t =>
     `<label>${kacis(t.ad)} <span>${kacis(t.birim)}</span><input type="number" step="any" min="0" data-kan="${t.anahtar}"></label>`).join("");
 }).catch(() => {});
@@ -161,18 +158,10 @@ $("#pdf").addEventListener("change", async e => {
   if (!dosya) return;
   const durum = $("#pdf-durum");
   durum.textContent = "PDF okunuyor…";
-  const veri = new FormData(); veri.append("dosya", dosya);
   try {
-    let j;
-    if (sunucuVar) {
-      const r = await api(`/kan/oku?cinsiyet=${encodeURIComponent(form.cinsiyet.value)}`, { method: "POST", body: veri });
-      j = await r.json();
-      if (!r.ok) throw new Error(j.detail || "PDF okunamadı");
-    } else {
-      const m = await yerelHazir;
-      if (!m) throw new Error("PDF okunamadı");
-      j = { degerler: m.kanMetnindenOku(await AtaFitYerel.pdfMetni(dosya), form.cinsiyet.value) };
-    }
+    const m = await yerelHazir;
+    if (!m) throw new Error("PDF okunamadı");
+    const j = { degerler: m.kanMetnindenOku(await AtaFitYerel.pdfMetni(dosya), form.cinsiyet.value) };
     for (const [k, v] of Object.entries(j.degerler)) {
       const alan = $(`[data-kan="${k}"]`);
       if (alan) alan.value = v.deger;
@@ -246,23 +235,9 @@ async function raporIste() {
   buton.disabled = true; buton.textContent = "Hazırlanıyor…";
   try {
     const p = profilTopla();
-    let j = null;
-    if (sunucuVar) {
-      try {
-        const r = await api("/yardim-et", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(p) });
-        const yanit = await r.json();
-        if (r.status === 422) throw new Error(yanit.detail.map(d => d.msg).join(", "));
-        if (r.ok) j = yanit;
-      } catch (err) {
-        if (!(err instanceof TypeError)) throw err;   // ağ hatası: tarayıcı motoruna geç
-        sunucuVar = false;
-      }
-    }
-    if (!j) {
-      const m = await yerelHazir;
-      if (!m) throw new Error("Model dosyası yüklenemedi. Sayfayı yenile.");
-      j = m.yardimEt(p);
-    }
+    const m = await yerelHazir;
+    if (!m) throw new Error("Model dosyası yüklenemedi. Sayfayı yenile.");
+    const j = m.yardimEt(p);
     sonProfil = p; sonRapor = j; yzTemizle();
     ilerlemeCiz(ADIM_SAYISI + 1);
     raporCiz(j, p);
@@ -312,7 +287,7 @@ function kanBolumu(k) {
 }
 
 /* ------------------------------------------------ kanıt katmanı */
-// Kaynak bilgisi tarayıcı paketinden gelir (sunucu raporu da aynı kimlikleri kullanır)
+// Kaynak bilgisi tarayıcı paketinden gelir (Python raporu da aynı kimlikleri kullanır)
 const kaynakBul = id => (yerel ? yerel.kaynaklar() : []).find(k => k.id === id);
 const kisaYazar = k => k.yazar.split(/[,(]/)[0].replace(" ve ark.", "").trim();
 const atif = ids => ids.map(id => {
@@ -444,19 +419,6 @@ function raporCiz(r, p) {
       <section class="blok" ${sira()}>${hacimBolumu(r.bilim)}</section>
       ${r.bilim.denetim ? `<section class="blok genis" ${sira()}>${denetimBolumu(r.bilim.denetim)}</section>` : ""}
       <section class="blok genis" ${sira()}>${kanitBolumu(r.bilim.kanitlar)}</section>` : ""}
-      <section class="blok genis katki" ${sira()}>
-        <h2>Modeli birlikte geliştirelim</h2>
-        <p class="ipucu">Bench, squat veya deadlift ağırlıklarını girersen seviyeni kuvvetine göre de ölçeriz. İzin verirsen ölçümlerin modelin bir sonraki eğitiminde kullanılır. Bu bölüm isteğe bağlıdır.</p>
-        <div class="izgara">${["bench", "squat", "deadlift"].map(h => `
-          <label>${buyukHarf(h)} (kg)<input type="number" min="0" step="2.5" data-kald="${h}_kg"></label>
-          <label>Tekrar<input type="number" min="1" max="10" value="1" data-kald="${h}_tekrar"></label>`).join("")}</div>
-        <div class="rizalar">
-          <label><input type="checkbox" id="riza-egitim"> Ölçümlerimin model eğitiminde kullanılmasına izin veriyorum.</label>
-          <label><input type="checkbox" id="riza-saglik"> Yüklediğim tahlil PDF'inin şifreli olarak saklanmasına açık rıza veriyorum.</label>
-        </div>
-        <button type="button" class="ikincil-buton" id="kaydet">Ölçümlerimi kaydet</button>
-        <p id="kaydet-sonuc" role="status"></p>
-      </section>
     </div>
     <div class="rapor-alt">
       <button type="button" class="ikincil-buton" id="duzenle">Bilgilerimi düzenle</button>
@@ -476,7 +438,6 @@ function raporCiz(r, p) {
   };
   $(".gun-sekmeleri").addEventListener("click", e => { const b = e.target.closest(".gun-sekme"); if (b) gunGoster(b.dataset.gun); });
   gunGoster(0);
-  $("#kaydet").addEventListener("click", kaydet);
   $("#yazdir").addEventListener("click", () => window.print());
   $("#takibe-al").addEventListener("click", () => { takibeAl(r); takipGun = 0; sayfaAc("takip"); });
   $("#duzenle").addEventListener("click", () => { yzTemizle(); kutu.classList.add("gizli"); $("#sihirbaz").classList.remove("gizli"); adimGoster(1, "geri"); });
@@ -576,49 +537,6 @@ function yzProgramBagla(p) {
   });
 }
 
-/* ------------------------------------------------ canlı veriye katkı */
-async function kaydet() {
-  const sonuc = $("#kaydet-sonuc");
-  if (!sunucuVar && !(await sunucuyuDene())) {
-    sonuc.className = "hata";
-    sonuc.textContent = "Ölçüm kaydı için sunucuya ulaşılamadı. Raporun tarayıcında hazırlandı; kayıt için biraz sonra tekrar dene.";
-    return;
-  }
-  const rizaEgitim = $("#riza-egitim").checked, rizaSaglik = $("#riza-saglik").checked;
-  const json = govde => ({ method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(govde) });
-  try {
-    let kid = null;
-    try { kid = localStorage.getItem("atafit_kid"); } catch {}
-    if (kid) {
-      const r = await api(`/kullanicilar/${kid}/riza`, { ...json({ riza_egitim: rizaEgitim, riza_saglik: rizaSaglik }), method: "PATCH" });
-      if (!r.ok) kid = null;   // sunucu sıfırlandıysa yeni kullanıcı aç
-    }
-    if (!kid) {
-      kid = (await (await api("/kullanicilar", json({ riza_egitim: rizaEgitim, riza_saglik: rizaSaglik }))).json()).kullanici_id;
-      try { localStorage.setItem("atafit_kid", kid); } catch {}
-    }
-    const olcum = { ...sonProfil };
-    delete olcum.kan; delete olcum.hedef; delete olcum.zayif_bolgeler; delete olcum.kisisel;
-    $$("[data-kald]").forEach(i => { if (i.value !== "") olcum[i.dataset.kald] = Number(i.value); });
-    const r = await api(`/kullanicilar/${kid}/olcumler`, json(olcum));
-    const j = await r.json();
-    if (!r.ok) throw new Error(Array.isArray(j.detail) ? j.detail.map(d => d.msg).join(", ") : j.detail);
-
-    const pdf = $("#pdf").files[0];
-    if (pdf && rizaSaglik) {
-      const veri = new FormData(); veri.append("dosya", pdf);
-      await api(`/kan/oku?kullanici_id=${kid}`, { method: "POST", body: veri });
-    }
-    const ad = { 1: "Başlangıç", 2: "Orta", 3: "İleri" }[j.objektif_seviye];
-    sonuc.className = "basari";
-    sonuc.textContent = j.objektif_seviye
-      ? `Kaydedildi. Kuvvetine göre seviyen: ${ad}.${rizaEgitim ? " Bu ölçüm bir sonraki eğitimde kullanılacak." : ""}`
-      : "Kaydedildi. Kuvvete göre seviye için en az bir kaldırış ağırlığı gir.";
-  } catch (err) {
-    sonuc.className = "hata"; sonuc.textContent = `Kaydedilemedi: ${err.message}`;
-  }
-}
-
 /* ------------------------------------------------ yöntem sayfası */
 const SINIF_AD = ["Başlangıç", "Orta", "İleri"];
 const OZELLIK_AD = { yas: "Yaş", kilo: "Kilo (kg)", boy: "Boy (m)", bmi: "Vücut kitle indeksi", yag_orani: "Yağ oranı (%)",
@@ -660,8 +578,7 @@ async function modelYukle() {
   if (kutu.dataset.dolu) return;
   try {
     const m = await yerelHazir;
-    let j = sunucuVar ? await (await api("/model")).json().catch(() => null) : null;
-    if (!j || !j.yayinda) j = m.modelDurumu();
+    const j = m.modelDurumu();
     const y = j.yayinda;
     if (!y) { kutu.innerHTML = `<p>Henüz yayında model yok.</p>`; return; }
     const M = paketHam ? paketHam.model : null;
@@ -1607,17 +1524,7 @@ $("#kur").addEventListener("click", async () => {
 });
 window.addEventListener("appinstalled", () => { $("#kur").hidden = true; });
 
-/* ------------------------------------------------ sunucu kontrolü */
-// Ücretsiz sunucu uyuyorsa ilk istek bir dakika sürebilir; bu sırada site tarayıcı motoruyla çalışır.
-async function sunucuyuDene(bekle = 4000) {
-  try {
-    const r = await api("/saglik", { signal: AbortSignal.timeout(bekle) });
-    sunucuVar = r.ok && (await r.json()).durum === "ok";
-  } catch { sunucuVar = false; }
-  return sunucuVar;
-}
 
 yagModu();
 ilerlemeCiz(1);
 sayfaGoster(location.hash.slice(1) || "asistan", false);
-sunucuyuDene(60000);

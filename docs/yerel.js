@@ -1,4 +1,4 @@
-/* AtaFit tarayıcı motoru: sunucuya ulaşılamadığında raporu tarayıcıda üretir.
+/* AtaFit tarayıcı motoru: raporu tarayıcıda üretir (site sunucusuzdur).
    Model katsayıları ve kurallar Python tarafında üretilen veri/atafit.json dosyasından gelir
    (python -m atafit.web_paketi). Hesaplar atafit/ paketindeki Python koduyla birebir aynıdır;
    tests/test_atafit.py bunu yüzlerce profil üzerinde karşılaştırır. */

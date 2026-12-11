@@ -1,39 +1,28 @@
 """Eğitim hattı: veri → ön işleme → EDA → eğitim → değerlendirme → kayıt → (koşullu) yayın → tarayıcı paketi.
 
 Kullanım:
-    python -m atafit.egitim            # canlı veri yeterliyse canlı, değilse Kaggle verisiyle eğitir
-    python -m atafit.egitim --kaggle   # Kaggle verisiyle eğitimi zorla
+    python -m atafit.egitim            # Kaggle verisiyle eğitir
+
+Model yalnızca Kaggle verisiyle eğitilir; site kullanıcı verisi toplamaz (veriler kullanıcının tarayıcısında kalır).
 """
-import argparse
 import json
 
 from sklearn.metrics import f1_score
 from sklearn.model_selection import train_test_split
 
-from . import ayarlar, db
+from . import ayarlar
 from . import model as M
 from .eda import eda_raporu
-from .veri import HEDEF, OZ_CANLI, OZ_TEMEL, kaggle_yukle, on_isle
+from .veri import HEDEF, OZ_TEMEL, kaggle_yukle, on_isle
 
 
-def veri_sec(con, zorla_kaggle=False):
-    if not zorla_kaggle:
-        canli = db.egitim_verisi(con)
-        if len(canli) >= ayarlar.CANLI_MIN_ORNEK:
-            temiz, rapor = on_isle(canli, OZ_CANLI)
-            sinif = temiz[HEDEF].value_counts()
-            if len(sinif) == 3 and sinif.min() >= ayarlar.CANLI_MIN_SINIF:
-                return "canli", temiz, OZ_CANLI, rapor
-            print(f"Canlı veri var ama sınıflar yetersiz: {sinif.to_dict()} → Kaggle modeli kullanılacak.")
-        else:
-            print(f"Canlı etiketli kullanıcı: {len(canli)} / {ayarlar.CANLI_MIN_ORNEK} → Kaggle modeli kullanılacak.")
+def veri_sec():
     temiz, rapor = on_isle(kaggle_yukle(), OZ_TEMEL)
     return "kaggle", temiz, OZ_TEMEL, rapor
 
 
-def calistir(zorla_kaggle=False, con=None):
-    con = con or db.baglan()
-    tur, df, oz, on_rapor = veri_sec(con, zorla_kaggle)
+def calistir():
+    tur, df, oz, on_rapor = veri_sec()
     print(f"[1] Veri: {tur}, {on_rapor}")
 
     surum_tahmini = f"v{len(M.kayit_oku()['surumler']) + 1}"
@@ -78,6 +67,4 @@ def calistir(zorla_kaggle=False, con=None):
 
 
 if __name__ == "__main__":
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--kaggle", action="store_true", help="Kaggle verisiyle eğitimi zorla")
-    calistir(ap.parse_args().kaggle)
+    calistir()

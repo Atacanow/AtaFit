@@ -14,16 +14,14 @@ sys.path.insert(0, str(KOK))
 
 @pytest.fixture()
 def ortam(tmp_path, monkeypatch):
-    """Her test için ayrı veritabanı, model ve rapor klasörü."""
+    """Her test için ayrı model ve rapor klasörü."""
     (tmp_path / "data").mkdir()
     csv = KOK / "data" / "gym_members_exercise_tracking.csv"
     if csv.exists():
         (tmp_path / "data" / csv.name).write_bytes(csv.read_bytes())
     monkeypatch.setenv("ATAFIT_KOK", str(tmp_path))
-    monkeypatch.setenv("ATAFIT_DB", str(tmp_path / "test.db"))
-    monkeypatch.setenv("ATAFIT_CANLI_MIN", "150")
-    import atafit.ayarlar, atafit.model, atafit.db, atafit.egitim, atafit.asistan
-    for m in (atafit.ayarlar, atafit.model, atafit.db, atafit.egitim, atafit.asistan):
+    import atafit.ayarlar, atafit.model, atafit.egitim, atafit.asistan
+    for m in (atafit.ayarlar, atafit.model, atafit.egitim, atafit.asistan):
         importlib.reload(m)
     return tmp_path
 
@@ -147,89 +145,34 @@ def test_denetim_ve_simulasyon_olcutleri():
     assert denetim.seans_suresi(b) < denetim.seans_suresi(a)
 
 
-def test_render_anahtari(ortam, monkeypatch):
-    from atafit import db
-    monkeypatch.setenv("ATAFIT_ANAHTAR", "render-uretti-rastgele-metin")
-    f = db._fernet()
-    assert f.decrypt(f.encrypt(b"x")) == b"x"
-
-
-def test_kvkk_riza_sifreleme_silme(ortam):
-    from atafit import db
-    con = db.baglan()
-    kid = db.kullanici_olustur(con, riza_saglik=False)
-    with pytest.raises(PermissionError):
-        db.kan_kaydet(con, kid, {"ferritin": 20})
-    db.riza_guncelle(con, kid, riza_saglik=True)
-    db.kan_kaydet(con, kid, {"ferritin": 20})
-    ham = con.execute("SELECT veri FROM kan_sonuclari").fetchone()["veri"]
-    assert b"ferritin" not in ham                                        # veritabanında şifreli
-    assert db.kan_son(con, kid) == {"ferritin": 20}
-    db.riza_guncelle(con, kid, riza_saglik=False)                        # rıza geri çekilince silinir
-    assert db.kan_son(con, kid) is None
-    db.sil(con, kid)
-    assert db.kullanici(con, kid) is None
-
-
-def test_egitim_hatti_kaggle_sonra_canli(ortam):
-    from atafit import db, egitim
+def test_egitim_hatti(ortam):
+    from atafit import egitim
     from atafit import model as M
-    sys.path.insert(0, str(KOK / "scripts"))
-    from demo_veri_uret import uret
-
-    con = db.baglan()
-    s1 = egitim.calistir(con=con)                                        # canlı veri yok → Kaggle
+    s1 = egitim.calistir()                                               # Kaggle verisiyle
     assert s1["tur"] == "kaggle" and s1["metrikler"]["macro_f1"] > 0.7
     assert (ortam / "reports" / "v1" / "eda.json").exists()
-
-    uret(400, con)                                                       # simülasyon kullanıcıları
-    egitim_df = db.egitim_verisi(con)
-    assert "bench_kg" in egitim_df and set(egitim_df["seviye"].dropna()) <= {1, 2, 3}
-    s2 = egitim.calistir(con=con)
-    assert s2["tur"] == "canli"
-    assert {"spor_yili", "dinlenme_sn"} <= set(M.kayit_oku()["surumler"][1]["ozellikler"])
-    assert "seans_suresi" not in M.kayit_oku()["surumler"][0]["ozellikler"]
-    assert "bench_kg" not in M.kayit_oku()["surumler"][1]["ozellikler"]  # etiket sızıntısı yok
+    assert "seans_suresi" not in M.kayit_oku()["surumler"][0]["ozellikler"]   # sızıntılı sütun modele girmez
+    assert M.kayit_oku()["yayinda"] == s1["surum"]
+    s2 = egitim.calistir()                                               # aynı veriyle ikinci eğitim: terfi kuralı çalışır
     assert "sonuc" in s2["terfi"]
     json.loads((ortam / "reports" / "v2" / "metrikler.json").read_text())
 
-
-def test_api_uctan_uca(ortam):
-    from fastapi.testclient import TestClient
-    from atafit import egitim
-    egitim.calistir(zorla_kaggle=True)
-    import api.main
-    importlib.reload(api.main)
-    c = TestClient(api.main.app)
-
-    kid = c.post("/kullanicilar", json={"riza_saglik": True, "riza_egitim": True}).json()["kullanici_id"]
-    olcum = {"yas": 24, "cinsiyet": "Erkek", "kilo": 82, "boy_cm": 178, "boyun_cm": 39, "bel_cm": 88,
-             "dinlenik_nabiz": 64, "haftalik_gun": 4, "dinlenme_sn": 180, "su": 2.8, "spor_yili": 2,
-             "bench_kg": 85, "bench_tekrar": 5, "squat_kg": 110, "squat_tekrar": 5}
-    r = c.post(f"/kullanicilar/{kid}/olcumler", json=olcum)
-    assert r.status_code == 200 and r.json()["objektif_seviye"] == 2
-
-    rapor = c.post("/yardim-et", json={**olcum, "hedef": "kas_kazanimi", "zayif_bolgeler": ["omuz"],
-                                         "kan": {"vitamin_d": 14, "ferritin": 22}}).json()
+def test_asistan_raporu_uctan_uca(ortam):
+    from atafit import bilim, egitim
+    from atafit.asistan import Asistan
+    egitim.calistir()
+    profil = {"yas": 24, "cinsiyet": "Erkek", "kilo": 82, "boy_cm": 178, "olculer": {"boyun_cm": 39, "bel_cm": 88},
+              "dinlenik_nabiz": 64, "haftalik_gun": 4, "dinlenme_sn": 180, "su": 2.8, "spor_yili": 2,
+              "hedef": "kas_kazanimi", "zayif_bolgeler": ["omuz"]}
+    rapor = Asistan().yardim_et(profil, kan={"vitamin_d": 14, "ferritin": 22})
     assert rapor["yag"]["oran"] == 18.0
     assert rapor["seviye"]["seviye"] <= 2 and rapor["program"]["gun_sayisi"] == 4
     assert rapor["bilim"]["beslenme"]["kalori"][0] > rapor["bilim"]["beslenme"]["idame"]       # kas kazanımı: fazla
     assert any("ais_demir" in k["kaynak"] for k in rapor["bilim"]["kanitlar"])                  # ferritin 22 < 35
-    assert len(c.get("/bilim/kaynaklar").json()) == len(__import__("atafit.bilim").bilim.KAYNAKLAR)
+    assert len(bilim.kaynak_listesi()) == len(bilim.KAYNAKLAR)
     assert "D Vitamini (25-OH)" in sum(rapor["kan"]["gidilecek_branslar"].values(), [])
     assert "uygun" in rapor["program"]["dinlenme"]["yorum"]               # kas için 3 dk uygun
     assert all("toplam_set" in g for g in rapor["program"]["gunler"])
-
-    assert c.post("/yardim-et", json={**olcum, "yas": 5, "hedef": "kuvvet"}).status_code == 422
-    assert c.post("/admin/yeniden-egit", headers={"x-admin-anahtar": "yanlis"}).status_code == 401
-    assert c.get("/model").json()["yayinda"]["surum"] == "v1"
-    assert "AtaFit" in c.get("/").text and c.get("/app.js").status_code == 200       # arayüz
-    assert c.get("/saglik").json()["durum"] == "ok"
-    cors = c.get("/saglik", headers={"Origin": "https://atacanow.github.io"})
-    assert cors.headers["access-control-allow-origin"] == "https://atacanow.github.io"
-    assert c.get(f"/kullanicilar/{kid}/verilerim").json()["olcumler"]
-    assert c.delete(f"/kullanicilar/{kid}").json()["silindi"]
-    assert c.get(f"/kullanicilar/{kid}/verilerim").status_code == 404
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="node yok")
@@ -237,7 +180,7 @@ def test_tarayici_motoru_python_ile_ayni(ortam):
     """docs/yerel.js, Python asistanıyla aynı raporu üretmeli (GitHub Pages'te sunucusuz çalışma)."""
     from atafit import egitim
     from atafit.asistan import Asistan
-    egitim.calistir(zorla_kaggle=True)
+    egitim.calistir()
     paket = ortam / "docs" / "veri" / "atafit.json"
     assert paket.exists()
     profiller = [
@@ -486,16 +429,12 @@ def test_ilerleme_kurali():
     assert ilerleme_oner("Lateral raise", "tükenişe kadar", [{"setler": S((10, 15))}])["durum"] == "tukenis"
 
 
-def test_soru_ve_takip_api(ortam):
-    from fastapi.testclient import TestClient
-    import api.main as m
-    importlib.reload(m)
-    c = TestClient(m.app)
-    assert c.get("/soru", params={"q": "setler arası kaç dakika dinlenmeliyim"}).json()["sonuclar"][0]["id"] == "dinlenme"
-    assert c.get("/soru", params={"q": "x"}).status_code == 422
-    r = c.post("/takip/oneri", json={"hareket": "Squat", "tekrar": "4-6", "rir": 2,
-                                     "gecmis": [{"rir": 2, "setler": [{"kg": 100, "tekrar": 6}, {"kg": 100, "tekrar": 6}]}]})
-    assert r.json()["durum"] == "artir" and r.json()["kg"] == 105
+def test_soru_ve_takip():
+    from atafit.sss import cevapla
+    from atafit.takip import ilerleme_oner
+    assert cevapla("setler arası kaç dakika dinlenmeliyim")["sonuclar"][0]["id"] == "dinlenme"
+    o = ilerleme_oner("Squat", "4-6", [{"rir": 2, "setler": [{"kg": 100, "tekrar": 6}, {"kg": 100, "tekrar": 6}]}], False, 2)
+    assert o["durum"] == "artir" and o["kg"] == 105
 
 
 # ---------------------------------------------------------------- hareket gösterimi

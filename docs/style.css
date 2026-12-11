@@ -202,11 +202,6 @@ summary { cursor: pointer; font-weight: 600; color: var(--mavi); }
 .notlar { margin: 16px 0 0; padding-left: 18px; }
 .notlar li { margin-bottom: 6px; }
 
-.katki .izgara { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 10px; }
-.katki label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; font-weight: 600; color: var(--celik); }
-.katki input[type=number] { font: 600 17px var(--govde); border: 1.5px solid var(--cizgi); border-radius: 8px; padding: 8px 10px; width: 100%; }
-.rizalar { display: grid; gap: 8px; margin: 16px 0; }
-.rizalar label { flex-direction: row; align-items: flex-start; gap: 10px; font-size: 15px; color: var(--demir); font-weight: 500; }
 input[type=checkbox] { accent-color: var(--mavi); width: 18px; height: 18px; margin: 2px 0 0; flex: none; }
 .ikincil-buton { font: 800 19px var(--baslik); padding: 11px 20px; border-radius: 10px; border: 2px solid var(--demir); background: none; cursor: pointer; transition: all .2s; }
 .ikincil-buton:hover { background: var(--demir); color: var(--tebesir); }
@@ -526,7 +521,7 @@ input[type=checkbox] { accent-color: var(--mavi); width: 18px; height: 18px; mar
 /* ---------- yazdırma: yalnızca program, beslenme ve hacim ---------- */
 @media print {
   body { background: #fff; font-size: 11pt; }
-  .ust nav, #sihirbaz, #karsilama, .katki, .rapor-alt, .gun-sekmeleri, #gun-icerik, .yazdir-buton,
+  .ust nav, #sihirbaz, #karsilama, .rapor-alt, .gun-sekmeleri, #gun-icerik, .yazdir-buton,
   .rapor-bas, .sunucu-durum, .kanitlar .atif { display: none !important; }
   .ust { background: none; color: #000; padding: 0 0 8pt; border-bottom: 2pt solid #000; }
   main { max-width: none; padding: 0; }

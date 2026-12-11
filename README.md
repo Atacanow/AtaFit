@@ -33,7 +33,7 @@
 | **Projenin amacı** | Kullanıcının cihazsız bilebileceği 9 bilgiden (yaş, cinsiyet, kilo, boy, BMI, yağ oranı, dinlenik nabız, haftalık gün, su) seviyesini tahmin edip ona uygun antrenman programını kurmak. Model aşağıdaki sitede canlı çalışıyor. |
 
 ```bash
-pip install -r requirements.txt
+pip install -r requirements-dev.txt   # uygulama + test paketleri (sürümler sabit)
 python odev.py            # 1-4. adımlar; grafikler, metrikler ve rapor sonuclar/ klasörüne yazılır
 python -m pytest -q tests # sonuçların testi dahil bütün testler
 ```
@@ -173,7 +173,7 @@ Program kuralları 900 simüle kullanıcıyla sınandı; her düzeltmeden sonra 
 ## Çalıştırma
 
 ```bash
-pip install -r requirements.txt
+pip install -r requirements-dev.txt   # uygulama + test paketleri (sürümler sabit)
 python odev.py                     # ödev: EDA grafikleri, model ve test sonuçları (sonuclar/ klasörü)
 python -m pytest -q tests          # testler (sonuçlar, Python ve tarayıcı motoru aynı sonucu veriyor mu)
 python -m atafit.web_paketi        # tarayıcı paketini yeniden üret

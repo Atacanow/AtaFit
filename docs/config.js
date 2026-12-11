@@ -1,7 +1,7 @@
-// GitHub Pages'te arayüz, Render'daki Python sunucusuna bağlanır.
-// Render adresin farklıysa sadece bu satırı değiştir.
-// Yerelde (uvicorn ile) çalışırken boş kalır, aynı sunucu kullanılır.
-window.ATAFIT_API = location.hostname.endsWith("github.io") ? "https://atafit.onrender.com" : "";
+// Python sunucusu (api/) yalnızca yerelde (uvicorn ile) aynı adresten kullanılır. Yayındaki site sunucusuz çalışır:
+// rapor tarayıcıda üretilir, veriler kullanıcının tarayıcısında kalır. Yayında bir sunucu adresi tanımlanmaz;
+// sahibi olunmayan bir adres buraya yazılırsa kullanıcı verisi o adrese gidebilir.
+window.ATAFIT_API = "";
 // Yapay zekâ aracısının adresi (yz-vekil/worker.js, Cloudflare Worker). Doluysa kullanıcı anahtar girmeden
 // yapay zekâ cevabı alır; sitenin Gemini anahtarı aracıda gizli durur. Boşsa "Gelişmiş" bölümünde kendi anahtarını girer.
 window.ATAFIT_YZ = "https://atafit-yz.yz-vekil.workers.dev";

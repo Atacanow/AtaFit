@@ -95,6 +95,7 @@
       if (yanit.status === 400 && /API_KEY|INVALID_ARGUMENT/.test(JSON.stringify(veri)) && /key/i.test(JSON.stringify(veri)))
         throw new YZHatasi("anahtar", "Gemini anahtarı geçersiz görünüyor. Anahtarı kontrol edip yeniden gir.");
       if (yanit.status === 403) throw new YZHatasi("anahtar", "Bu anahtarın Gemini API'ye erişimi yok.");
+      if (durum === "RATE_LIMITED") throw new YZHatasi("kota", "Kısa sürede çok fazla soru gönderildi; bir dakika sonra yeniden dene.");
       if (yanit.status === 429 || durum === "RESOURCE_EXHAUSTED") throw new YZHatasi("kota", "Yapay zekânın kotası doldu; biraz sonra yeniden dene.");
       if (!anahtar) throw new YZHatasi("diger", `Yapay zekâ şu an cevap vermiyor (${yanit.status}).`);
       throw new YZHatasi("diger", `Gemini cevap vermedi (${yanit.status}).`);

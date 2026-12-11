@@ -4,3 +4,12 @@ compatibility_date = "2026-12-01"
 
 # Anahtar burada yazmaz. Bir kez şu komutla gizli değişken olarak eklenir:
 #   npx wrangler secret put GEMINI_API_KEY
+
+# IP başına istek sınırı: sayaç Durable Object'te (worker.js'teki Sayac, DAKIKA_SINIRI).
+[[durable_objects.bindings]]
+name = "SAYAC"
+class_name = "Sayac"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Sayac"]

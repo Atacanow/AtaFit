@@ -805,3 +805,25 @@ def test_oncelik_koruma_programi():
         o = {x["id"]: x for x in d["olcutler"]}
         assert o["oncelik"]["gecti"], (gun, o["oncelik"]["detay"])
         assert all("(koruma)" in x for x in o["hacim_alt"]["detay"].split(", ") if x), (gun, o["hacim_alt"]["detay"])
+
+
+def test_koruma_raporu(ortam):
+    from atafit import bilim, egitim
+    from atafit.asistan import Asistan
+    egitim.calistir()
+    for k in ("krieger2010", "schoenfeld2019_hacim", "bickel2011", "spiering2021"):
+        assert bilim.KAYNAKLAR[k]["url"].startswith("https://pubmed.ncbi.nlm.nih.gov/")
+    p = dict(yas=30, cinsiyet="Erkek", kilo=85, boy_cm=180, yag_orani=14, dinlenik_nabiz=58, haftalik_gun=6,
+             dinlenme_sn=120, su=3, spor_yili=8, hedef="kas_kazanimi", zayif_bolgeler=["omuz", "kol"],
+             kisisel={"seans_set": 16})
+    a = Asistan()
+    r = a.yardim_et(p)
+    kaynak = lambda r: {k for n in r["bilim"]["kanitlar"] for k in n["kaynak"]}
+    assert r["program"]["koruma"] is True and {"bickel2011", "spiering2021", "krieger2010"} <= kaynak(r)
+    assert any("Bir seans en fazla 16 çalışma seti." in n["metin"] for n in r["bilim"]["kanitlar"])
+    assert any("en fazla 16 set" in n for n in r["program"]["notlar"])
+    yasli = a.yardim_et(dict(p, yas=65))
+    assert yasli["program"]["koruma"] is False and "bickel2011" not in kaynak(yasli)
+    dar = a.yardim_et(dict(p, haftalik_gun=4, zayif_bolgeler=["bacak", "baldır"], kisisel={"seans_set": 12}))
+    assert any("yetmedi" in n for n in dar["program"]["notlar"])
+    assert not any("yetmedi" in n for n in r["program"]["notlar"])

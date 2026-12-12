@@ -37,6 +37,32 @@ KAYNAKLAR = {
         url="https://doi.org/10.1007/s40279-016-0543-8",
         ozet="Hacim eşitlendiğinde bir kası haftada 2 kez çalışmak, 1 kez çalışmaktan daha fazla büyüme sağladı; "
              "3 kezin 2 kezden üstün olup olmadığı belirsiz."),
+    "krieger2010": dict(
+        yazar="Krieger", yil=2010, dergi="Journal of Strength and Conditioning Research",
+        baslik="Kas hipertrofisi için tek set ve çoklu set (meta-analiz)",
+        url="https://pubmed.ncbi.nlm.nih.gov/20300012/",
+        ozet="Hareket başına çoklu set, tek sete göre yaklaşık %40 daha büyük hipertrofi etkisiyle ilişkili; etki "
+             "büyüklüğü 1 sette 0,24, 2-3 sette 0,34, 4-6 sette 0,44. Antrenmanlı ve antrenmansız kişilerde benzer."),
+    "schoenfeld2019_hacim": dict(
+        yazar="Schoenfeld, Contreras, Krieger ve ark.", yil=2019, dergi="Medicine & Science in Sports & Exercise",
+        baslik="Antrenman hacmi antrenmanlı erkeklerde kas büyümesini artırıyor, kuvveti artırmıyor",
+        url="https://pubmed.ncbi.nlm.nih.gov/30153194/",
+        ozet="Antrenmanlı 34 erkek 8 hafta, haftada 3 seans, hareket başına 1, 3 ya da 5 set yaptı. Kuvvet ve "
+             "dayanıklılık üç grupta benzer arttı; kas büyümesi kol bükücülerde ve uylukta set sayısıyla arttı."),
+    "bickel2011": dict(
+        yazar="Bickel, Cross, Bamman", yil=2011, dergi="Medicine & Science in Sports & Exercise",
+        baslik="Direnç antrenmanı kazanımlarını korumak için gereken doz: genç ve yaşlı yetişkinler",
+        url="https://pubmed.ncbi.nlm.nih.gov/21131862/",
+        ozet="16 haftalık antrenmandan sonra 32 hafta boyunca haftalık hacmin üçte biri ya da dokuzda biri (haftada 1 "
+             "gün, yük aynı) 20-35 yaşta kas lifi büyümesini korudu, 60-75 yaşta korumadı. Kuvvet iki yaş grubunda da "
+             "korundu."),
+    "spiering2021": dict(
+        yazar="Spiering, Mujika, Sharp, Foulis", yil=2021, dergi="Journal of Strength and Conditioning Research",
+        baslik="Performansı korumak için gereken en az egzersiz dozu (derleme)",
+        url="https://pubmed.ncbi.nlm.nih.gov/33629972/",
+        ozet="Kuvvet ve kas boyutu (en azından gençlerde) haftada 1 seans ve hareket başına 1 setle 32 haftaya kadar "
+             "korunabiliyor, yeter ki yük korunsun; yaşlılarda haftada 2 seans ve 2-3 set gerekebiliyor. Korumada "
+             "belirleyici değişken yoğunluk. Sporcular için yeterli veri yok."),
     "ramos_campo2024": dict(
         yazar="Ramos-Campo, Benito-Peinado, Andreu-Caravaca, Rojo-Tirado, Rubio-Arias", yil=2024,
         dergi="Journal of Strength and Conditioning Research",
@@ -443,13 +469,13 @@ def _erkek(c):
 
 
 # ------------------------------------------------------------------ hacim
-def haftalik_hacim(gunler, seviye, zayif_bolgeler=(), kisisel=None, seans=None):
+def haftalik_hacim(gunler, seviye, zayif_bolgeler=(), kisisel=None, seans=None, koruma=False):
     """Kas başına haftalık fraksiyonel set (Pelland 2026), haftalık sıklık ve kişiye özel hedef aralığı.
 
     gunler bir döngüdür (tüm vücut ya da İtiş-Çekiş-Bacak); haftada `seans` gün çalışılır."""
     seans = seans or len(gunler)
     haftalik, gun_sayisi, _, _ = denetim.hacim_hesapla(gunler, seans)
-    aralik = denetim.hedef_araligi(seviye, seans, zayif_bolgeler, kisisel, len(gunler) or denetim.DONGU_GUN)
+    aralik = denetim.hedef_araligi(seviye, seans, zayif_bolgeler, kisisel, len(gunler) or denetim.DONGU_GUN, koruma)
     sonuc = []
     for k in denetim.KASLAR:
         s, (alt, ust) = denetim.yuvarla(haftalik[k], 0.5), aralik[k]
@@ -537,8 +563,20 @@ def kanitlar(p, seviye, hacim, yag_kaynagi, kan_sonuclari=None, program=None):
     k.append({"metin": "Hareketler sinir sistemi yüküne göre sıralı: önce squat ve deadlift gibi ağır, çok eklemli "
                        "hareketler, sonra makine ve tek eklemliler, en son baldır ve karın. Ağır çok eklemli hareket en "
                        "uzun toparlanmayı isteyen yüklenme; seansın başındaki hareket kuvvette daha çok gelişiyor. Bir "
-                       "seans en fazla 17 çalışma seti.",
+                       f"seans en fazla {denetim.seans_set_ust((program or {}).get('kisisel'))} çalışma seti.",
               "kaynak": ["thomas2018", "simao2012", "nunes2021"]})
+    if (program or {}).get("koruma"):
+        k.append({"metin": "Öncelik vermediğin bölgeler bu döngüde koruma hacminde: hareket başına 1-2 set. Set az olsa "
+                           "da ağırlığı düşürme; kası korumanın anahtarı yükü korumak. 20-35 yaşlarında haftada 3 set, "
+                           "yük korunduğunda kas lifi büyümesini 8 ay korudu; 60 yaş üstünde korumadı, bu yüzden 60 "
+                           "yaşından sonra bu yöntem uygulanmıyor. Bir bölgeyi 8 aydan uzun koruma hacminde bırakma: "
+                           "döngü yenilenirken öncelik verdiğin bölgeleri değiştir. İleri seviye sporcularda bu konuda "
+                           "yeterli veri yok.",
+                  "kaynak": ["bickel2011", "spiering2021"]})
+        k.append({"metin": "Öncelikli bölgeye hareket başına 3 set: set arttıkça kas daha çok büyüyor, ama her ek "
+                           "setin katkısı azalıyor. Seanstaki toplam set sınırı ve \"zayıf bölgeye yüklen, diğerlerini "
+                           "koru\" yöntemi bir bütün olarak test edilmedi; program bu iki bulguyu birleştiriyor.",
+                  "kaynak": ["krieger2010", "schoenfeld2019_hacim", "bickel2011"]})
     if (program or {}).get("zayif_bolgeler"):
         k.append({"metin": "Öncelikli bölgenin hareketi seansın başında: seansın ilk hareketleri en iyi uyarıyı alıyor.",
                   "kaynak": ["simao2012", "nunes2021"]})

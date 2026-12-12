@@ -788,3 +788,11 @@ def test_oncelik_koruma_programi():
     hepsi = pd.concat(t for _, t in program)
     omuz = hepsi[hepsi["Bölge"].str.startswith("omuz")]
     assert not omuz["Bölge"].str.contains("⭐").any() and (omuz["Set"] <= 2).all()
+    # 3 günde koruma tabanı için baldır ve karın hareketi 2 seti geçmez (gerekirse yeni hareket eklenir)
+    program, ayar = program_olustur(3, "kas_kazanimi", 3, ["kol"], yas=25)
+    hepsi = pd.concat(t for _, t in program)
+    assert (hepsi[~hepsi["Bölge"].str.contains("⭐") & (hepsi["Bölge"] != "kardiyo")]["Set"] <= 2).all()
+    gunler = [{"gun": g, "hareketler": t.to_dict("records")} for g, t in program]
+    d = D.denetle({"gunler": gunler, "gun_sayisi": ayar["seans"], "mezosiklus": mezosiklus(3),
+                   "kisisel": ayar["kisisel"], "koruma": True}, 3, ayar["oncelik"])
+    assert next(o for o in d["olcutler"] if o["id"] == "oncelik")["gecti"]

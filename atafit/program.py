@@ -390,6 +390,14 @@ def haftalik_seans(seviye, haftalik_gun):
 
 
 EN_FAZLA_SET = 4
+KORUMA_SET = 2     # koruma açıkken öncelikli olmayan hareketin en fazla seti; fazlası için yeni hareket eklenir
+
+
+def _set_siniri(h, koruma):
+    """Hacim dengelemede harekete verilebilecek en fazla set."""
+    return KORUMA_SET if koruma and "⭐" not in h["Bölge"] else EN_FAZLA_SET
+
+
 # Mevcut hareketlere set eklemek yetmezse eklenecek hareket (kas -> anahtar)
 EK_HAREKET = {"göğüs": "fly", "sırt": "kablo_row", "omuz": "lateral", "pazu": "hammer", "arka kol": "pushdown",
               "ön bacak": "leg_ext", "arka bacak": "leg_curl_yat", "kalça": "hip_thrust", "baldır": "calf_otur",
@@ -548,7 +556,8 @@ def hacim_dengele(gunler, seviye, zayif, satir=None, supersetler=False, kisisel=
     Her adımda açığı en büyük kas seçilir; o kası doğrudan çalıştıran hareketlerden, eklenen set hiçbir kası
     haftalık üst sınırın ya da seans başına 11 setin üstüne çıkarmıyorsa ve seans süresini ve seans set tavanını
     aşmıyorsa, en az setli olana (eşitlikte en kısa seanstakine) bir set eklenir. Sığmıyorsa o kas olduğu gibi
-    kalır. Koruma açıkken öncelikli olmayan kasların hedefi koruma hacmidir.
+    kalır. Koruma açıkken öncelikli olmayan kasların hedefi koruma hacmidir ve öncelikli olmayan hareket 2 seti
+    geçmez (KORUMA_SET); açık kalırsa yeni hareket eklenir (_hareket_ekle).
     """
     kisisel = kisisel or {}
     aralik = denetim.dongu_araligi(seviye, seans or len(gunler), len(gunler), zayif, kisisel, koruma)
@@ -569,7 +578,7 @@ def hacim_dengele(gunler, seviye, zayif, satir=None, supersetler=False, kisisel=
             for gi, (_, liste) in enumerate(gunler):
                 for hi, h in enumerate(liste):
                     kayit = denetim.KAS_KATKI.get(h["Hareket"])
-                    if not kayit or kayit[1].get(kas, 0) < 1 or h["Set"] >= EN_FAZLA_SET:
+                    if not kayit or kayit[1].get(kas, 0) < 1 or h["Set"] >= _set_siniri(h, koruma):
                         continue
                     katki = {m: c for m, c in kayit[1].items() if m in haftalik}
                     if any(haftalik[m] + c > aralik[m][1] or seanslar[gi][m] + c > denetim.SEANS_UST
@@ -587,17 +596,18 @@ def hacim_dengele(gunler, seviye, zayif, satir=None, supersetler=False, kisisel=
             if satir and _hareket_ekle(gunler, kas, satir, haftalik, aralik, seanslar, supersetler, kisisel):
                 eklendi = True
                 break
-            if _set_aktar(gunler, kas, haftalik, aralik, seanslar, sinir):
+            if _set_aktar(gunler, kas, haftalik, aralik, seanslar, sinir, koruma):
                 eklendi = True
                 break
         if not eklendi:
             return gunler
 
 
-def _set_aktar(gunler, kas, haftalik, aralik, seanslar, sinir):
+def _set_aktar(gunler, kas, haftalik, aralik, seanslar, sinir, koruma=False):
     """Seans süresi dolduğu için eksik kasa set eklenemiyorsa aynı seansta hedefinin üstünde kalan bir kastan set
     alınır: veren hareketin çalıştırdığı her kas set alındıktan sonra da hedefinde kalmalı, öncelikli (⭐) hareketler
-    ve son setler verilmez. Eksik kasların açığı her adımda küçüldüğü için döngü biter."""
+    ve son setler verilmez. Koruma açıkken alan öncelikli olmayan hareket 2 seti geçmez. Eksik kasların açığı her
+    adımda küçüldüğü için döngü biter."""
     eps = 1e-9
     en = None
     acik = aralik[kas][0] - haftalik[kas]
@@ -606,7 +616,7 @@ def _set_aktar(gunler, kas, haftalik, aralik, seanslar, sinir):
             kayit = denetim.KAS_KATKI.get(h["Hareket"])
             # yarım setlik açığı yardımcı olarak çalıştıran hareket de kapatabilir (ör. kalçaya squat)
             if not kayit or kayit[1].get(kas, 0) < min(1, acik) - eps or kayit[1].get(kas, 0) == 0 \
-                    or h["Set"] >= EN_FAZLA_SET:
+                    or h["Set"] >= _set_siniri(h, koruma):
                 continue
             katki = {m: c for m, c in kayit[1].items() if m in haftalik}
             if any(haftalik[m] + c > aralik[m][1] or seanslar[gi][m] + c > denetim.SEANS_UST for m, c in katki.items()):

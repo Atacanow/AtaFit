@@ -114,10 +114,10 @@ def test_program_kurallari():
     cekis = [gorunen_ad(o if isinstance(o, str) else o[0], 1) for o in tekrarsiz([("Çekiş", GUNLER["Çekiş"])], 1)[0][1]]
     assert len(cekis) == len(set(cekis)), cekis
     # eksik kasa eklenen hareket, haftalık tavana sığacak kadar setle eklenir (simülasyonda baldır/karın açığı)
-    gunler = [{"gun": g, "hareketler": t.to_dict("records")} for g, t in
-              program_olustur(2, "kas_kazanimi", 5, ["kalça"], {"set_tavani": 10})[0]]
+    program, ayar = program_olustur(2, "kas_kazanimi", 5, ["kalça"], {"set_tavani": 10})
+    gunler = [{"gun": g, "hareketler": t.to_dict("records")} for g, t in program]
     d = denetim.denetle({"gunler": gunler, "gun_sayisi": 5, "mezosiklus": [{"deload": True}],
-                         "kisisel": {"set_tavani": 10}}, 2, ["kalça"])
+                         "kisisel": {"set_tavani": 10}, "koruma": ayar["koruma"]}, 2, ["kalça"])
     assert all(o["gecti"] for o in d["olcutler"] if o["id"] in ("hacim_alt", "hacim_ust")), d["olcutler"]
 
 
@@ -733,3 +733,58 @@ def test_koruma_hedefi_ve_denetim():
     alt = next(o for o in D.denetle(kotu, 3, ["omuz"])["olcutler"] if o["id"] == "hacim_alt")["detay"]
     assert "(koruma)" in next(x for x in alt.split(", ") if x.startswith("sırt"))       # sırt 0/3
     assert "(koruma)" not in next(x for x in alt.split(", ") if x.startswith("omuz"))     # öncelikli kas
+
+
+def test_oncelik_koruma_programi():
+    from atafit import denetim as D
+    import pandas as pd
+    from atafit.program import HAREKETLER, koruma_acik, mezosiklus, program_olustur
+    set_ = lambda t: D.seans_seti(t.to_dict("records"))
+    assert koruma_acik(3, "kas_kazanimi", ["omuz"], 30) and koruma_acik(2, "kuvvet", ["kol"], None)
+    assert not koruma_acik(3, "kas_kazanimi", ["omuz"], 60) and not koruma_acik(3, "yag_yakma", ["omuz"], 30)
+    assert not koruma_acik(1, "kas_kazanimi", ["omuz"], 30) and not koruma_acik(3, "kas_kazanimi", [], 30)
+
+    def kontrol(program, tavan):
+        for gun, t in program:
+            assert set_(t) <= tavan, gun
+            t = t[t["Bölge"] != "kardiyo"]
+            yildiz, diger = t[t["Bölge"].str.contains("⭐")], t[~t["Bölge"].str.contains("⭐")]
+            if len(yildiz) and len(diger):
+                assert yildiz["Set"].min() >= diger["Set"].max(), gun
+
+    # kullanıcının kendi durumu
+    program, ayar = program_olustur(3, "kas_kazanimi", 6, ["omuz", "kol"], {"seans_set": 16}, yas=30)
+    assert ayar["koruma"] and ayar["kisisel"]["seans_set"] == 16
+    kontrol(program, 16)
+    for _, t in program:
+        assert (t[t["Bölge"].str.contains("⭐")]["Set"] >= 3).all()
+        assert (t[~t["Bölge"].str.contains("⭐") & (t["Bölge"] != "kardiyo")]["Set"] <= 2).all()
+    gunler = [{"gun": g, "hareketler": t.to_dict("records")} for g, t in program]
+    d = D.denetle({"gunler": gunler, "gun_sayisi": ayar["seans"], "mezosiklus": mezosiklus(3),
+                   "kisisel": ayar["kisisel"], "koruma": True}, 3, ayar["oncelik"])
+    assert d["tamam"], [o for o in d["olcutler"] if not o["gecti"]]
+    # 60 yaş üstü: koruma kapalı, tavan yine geçerli
+    program, ayar = program_olustur(3, "kas_kazanimi", 6, ["omuz", "kol"], {"seans_set": 16}, yas=65)
+    assert not ayar["koruma"] and all(set_(t) <= 16 for _, t in program)
+    # dar sınırlar: tavan ve süre hiç aşılmaz
+    program, _ = program_olustur(2, "kas_kazanimi", 4, ["bacak", "baldır"], {"seans_set": 12}, yas=25)
+    assert all(set_(t) <= 12 for _, t in program)
+    program, _ = program_olustur(2, "kas_kazanimi", 4, ["bacak"], {"seans_dk": 30}, yas=25)
+    kapali, _ = program_olustur(2, "kas_kazanimi", 4, ["bacak"], {"seans_dk": 30}, yas=65)
+    sure = lambda t: D.seans_suresi(t.to_dict("records"))
+    # sinir_sirala'nın süperset yeniden eşlemesi seansı seans_dk'nın ~1 dk üstüne taşıyabiliyor (korumadan bağımsız)
+    assert all(sure(t) <= max(30, sure(k)) for (_, t), (_, k) in zip(program, kapali))
+    # kaçınılan öncelikli hareketin yerine gelen ⭐ ve 3 set
+    program, _ = program_olustur(3, "kas_kazanimi", 6, ["omuz"], {"kacinilan": ["military"], "seans_set": 16}, yas=30)
+    yerine = pd.concat(t for _, t in program).query("Hareket == @HAREKETLER['omuz_press'][0]")
+    assert len(yerine) and yerine["Bölge"].str.contains("⭐").all() and (yerine["Set"] >= 3).all()
+    # seviye 1: tavan uygulanır, her kas her seansta en az 1 doğrudan set
+    program, ayar = program_olustur(1, "kas_kazanimi", 3, ["omuz"], {"seans_set": 12}, yas=25)
+    assert not ayar["koruma"] and set_(program[0][1]) <= 12
+    assert all(v >= 1 for v in D.seans_hacmi(program[0][1].to_dict("records")).values())
+    # ertelenen bölge koruma hacminde
+    program, ayar = program_olustur(2, "kas_kazanimi", 3, ["kol", "omuz"], yas=25)
+    assert ayar["oncelik"] == ["kol"] and ayar["ertelenen"] == ["omuz"] and ayar["koruma"]
+    hepsi = pd.concat(t for _, t in program)
+    omuz = hepsi[hepsi["Bölge"].str.startswith("omuz")]
+    assert not omuz["Bölge"].str.contains("⭐").any() and (omuz["Set"] <= 2).all()

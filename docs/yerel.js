@@ -127,7 +127,10 @@
     const kasListesi = z => (z || []).flatMap(b => D.bolge_kas[b] || []);
 
     const sureUst = kisisel => (kisisel || {}).seans_dk || D.sure_ust;
-    function hedefAraligi(seviye, gunSayisi, zayif, kisisel = null, donguGun = D.dongu_gun) {
+    // Kullanıcının seçtiği seans başına en fazla set; seçmediyse 17 (denetim.py seans_set_ust)
+    const seansSetUst = kisisel => (kisisel || {}).seans_set || D.seans_set_ust;
+    // koruma: öncelikli olmayan kaslarda alt hedef en çok koruma_alt olur
+    function hedefAraligi(seviye, gunSayisi, zayif, kisisel = null, donguGun = D.dongu_gun, koruma = false) {
       let [alt, ust] = D.hedef_hacim[String(seviye)];
       if (String(gunSayisi) in D.gun_kisiti) alt = Math.min(alt, D.gun_kisiti[String(gunSayisi)]);
       const karinAlt = D.karin_alt[String(gunSayisi)] ?? 5, zayifEkAlt = D.zayif_ek[String(gunSayisi)] ?? 2;
@@ -138,11 +141,18 @@
         karin = Math.trunc(karinAlt * dk / D.sure_ust);
         zayifEk = Math.trunc(zayifEkAlt * dk / D.sure_ust);
       }
+      const ss = (kisisel || {}).seans_set;
+      if (ss && ss < D.seans_set_ust) {
+        alt = Math.min(alt, Math.trunc(alt * ss / D.seans_set_ust));
+        karin = Math.trunc(karin * ss / D.seans_set_ust);
+        zayifEk = Math.trunc(zayifEk * ss / D.seans_set_ust);
+      }
       const zk = kasListesi(zayif), sonuc = {};
       const sigan = Math.floor(D.seans_ust * gunSayisi / donguGun);
       for (const k of D.kaslar) {
         let a = k === "karın" ? karin : alt, u = ust;
         if (zk.includes(k)) { a = Math.min(a + zayifEk, Math.max(sigan, a)); u = D.zayif_ust; }
+        else if (koruma) a = Math.min(a, D.koruma_alt);
         if (tavan) { u = Math.min(u, tavan); a = Math.min(a, Math.max(tavan - 2, 2)); }
         sonuc[k] = [a, u];
       }
@@ -157,8 +167,8 @@
       }
       return seans;
     }
-    function donguAraligi(seviye, seans, donguGun, zayif, kisisel = null) {
-      const oran = donguGun / seans, h = hedefAraligi(seviye, seans, zayif, kisisel, donguGun);
+    function donguAraligi(seviye, seans, donguGun, zayif, kisisel = null, koruma = false) {
+      const oran = donguGun / seans, h = hedefAraligi(seviye, seans, zayif, kisisel, donguGun, koruma);
       return Object.fromEntries(Object.entries(h).map(([k, [a, u]]) => [k, [a * oran, u * oran]]));
     }
     function hacimHesapla(gunler, seans = null) {
@@ -212,13 +222,15 @@
     const g5 = x => String(yuvarla(x, 0.5));
 
     function denetle(program, seviye, zayif) {
-      const gunler = program.gunler, kisisel = program.kisisel || null;
+      const gunler = program.gunler, kisisel = program.kisisel || null, koruma = Boolean(program.koruma);
       const seans = program.gun_sayisi || gunler.length;
       const [haftalik, gunSayisi, seansEn, bilinmeyen] = hacimHesapla(gunler, seans);
-      const aralik = hedefAraligi(seviye, seans, zayif, kisisel, gunler.length);
+      const aralik = hedefAraligi(seviye, seans, zayif, kisisel, gunler.length, koruma);
       const s = {}, eps = 1e-9;
       const eksik = D.kaslar.filter(k => haftalik[k] < aralik[k][0] - eps);
-      s.hacim_alt = [!eksik.length, eksik.map(k => `${k} ${g5(haftalik[k])}/${aralik[k][0]}`).join(", ")];
+      const zayifKaslar = kasListesi(zayif);
+      s.hacim_alt = [!eksik.length, eksik.map(k => `${k} ${g5(haftalik[k])}/${aralik[k][0]}`
+        + (koruma && !zayifKaslar.includes(k) ? " (koruma)" : "")).join(", ")];
       const fazla = D.kaslar.filter(k => haftalik[k] > aralik[k][1] + eps);
       s.hacim_ust = [!fazla.length, fazla.map(k => `${k} ${g5(haftalik[k])}`).join(", ")];
       const dongude = donguHacmi(gunler)[1];
@@ -258,13 +270,27 @@
         }
         if (!basta) oncHata.push(`${b} seans başında değil`);
       }
+      if (koruma) {
+        for (const g of gunler) {
+          const satirlar = g.hareketler.filter(h => h["Bölge"] !== "kardiyo");
+          const diger = satirlar.filter(h => !h["Bölge"].includes("⭐")).map(h => h.Set);
+          for (const h of satirlar)
+            if (h["Bölge"].includes("⭐") && diger.length && h.Set < Math.max(...diger)) oncHata.push(`${g.gun}: ${h.Hareket} ${h.Set} set`);
+        }
+        for (const b of zayif || []) for (const kas of D.bolge_kas[b] || []) {
+          const toplamlar = gunler.map(g => g.hareketler.filter(h => h["Bölge"] !== "kardiyo" && h.Hareket in D.kas_katki
+            && (D.kas_katki[h.Hareket][1][kas] || 0) >= 1).reduce((t, h) => t + h.Set, 0));
+          const enIyi = toplamlar.length ? Math.max(...toplamlar) : 0;
+          if (enIyi < 3) oncHata.push(`${kas} en iyi seansta ${enIyi} doğrudan set`);
+        }
+      }
       s.oncelik = [!oncHata.length, oncHata.join("; ")];
       const kaliplar = new Set([...adlar].filter(a => a in D.kas_katki && D.kas_katki[a][2]).map(a => D.kas_katki[a][2]));
       const eksikKalip = Object.keys(D.kaliplar).filter(k => !kaliplar.has(k)).map(k => D.kaliplar[k]);
       s.temel = [!eksikKalip.length, eksikKalip.join(", ")];
       const sureler = gunler.map(g => [g.gun, seansSuresi(g.hareketler)]);
       const uzun = sureler.filter(([, dk]) => dk > sureUst(kisisel)).map(([ad, dk]) => `${ad} ${yuvarla(dk)} dk`);
-      gunler.forEach(g => { if (seansSeti(g.hareketler) > D.seans_set_ust) uzun.push(`${g.gun} ${seansSeti(g.hareketler)} set`); });
+      gunler.forEach(g => { if (seansSeti(g.hareketler) > seansSetUst(kisisel)) uzun.push(`${g.gun} ${seansSeti(g.hareketler)} set`); });
       s.sure = [!uzun.length, uzun.join("; ")];
       const mezo = program.mezosiklus || [];
       s.deload = [mezo.some(h => h.deload), mezo.length ? "" : "mezosiklus yok"];
@@ -289,11 +315,13 @@
     const oge = o => Array.isArray(o) ? [o[0], o[1]] : [o, null];
     const cokMu = anahtar => K.cok_eklemli.includes(K.hareketler[anahtar][2]);
 
-    function satir(anahtar, seviye, hedef, zayif, setSayisi = null) {
+    function satir(anahtar, seviye, hedef, zayif, setSayisi = null, koruma = false) {
       let [ad, bolge, rol, kolay] = K.hareketler[anahtar];
       if (rol === "kardiyo") return { "Bölge": "kardiyo", Hareket: ad, Set: 1, Tekrar: "30 dk", Dinlenme: "–", "Süperset": "" };
       if (seviye === 1 && kolay) ad = kolay;
-      let setler = setSayisi || (K.uc_setlik.includes(anahtar) ? 3 : 2);
+      // koruma açıkken öncelikli olmayan baldır ve karın da 2 set
+      const ucSet = K.uc_setlik.includes(anahtar) && (zayif.includes(bolge) || !koruma);
+      let setler = setSayisi || (ucSet ? 3 : 2);
       setler += zayif.includes(bolge) ? 1 : 0;
       const tekrar = K.tukenise_kadar.includes(anahtar) && seviye >= 2 ? "tükenişe kadar"
         : (seviye === 1 ? K.tekrar_baslangic : K.tekrar[hedef])[rol];
@@ -383,20 +411,49 @@
     }
     const kucukMu = (a, b) => { for (let i = 0; i < a.length; i++) { if (a[i] < b[i]) return true; if (a[i] > b[i]) return false; } return false; };
 
-    function tasmaDuzelt(gunler, seviye, zayif, kisisel = {}, seans = null) {
-      const aralik = donguAraligi(seviye, seans || gunler.length, gunler.length, zayif, kisisel);
-      const sinir = sureUst(kisisel), kisiselVar = Boolean(kisisel.set_tavani || kisisel.seans_dk);
+    /* Koruma açıkken hareketin set kesme aşaması (küçük olan önce kesilir); kesilemiyorsa null (program.py _koruma_asamasi).
+       Öncelikli olmayan: 0 = 2'nin üstü, 1 = 2 → 1, 2 = 1 setlik tek eklemli çıkar.
+       Öncelikli (⭐): 3 = 3'ün üstü, 4 = 3 → 2, 5 = 2 → 1, 6 = 1 setlik tek eklemli çıkar. 2, 5 ve 6 yalnızca zorunluyken. */
+    function korumaAsamasi(gunler, h, kayit, zorunlu) {
+      const s = h.Set;
+      const asama = !h["Bölge"].includes("⭐") ? (s > 2 ? 0 : s === 2 ? 1 : 2) : (s > 3 ? 3 : s === 3 ? 4 : s === 2 ? 5 : 6);
+      if ([2, 5, 6].includes(asama) && !zorunlu) return null;
+      if ((asama === 2 || asama === 6) && (kayit[0] !== "tek" || vazgecilmez(gunler, h))) return null;
+      return asama;
+    }
+    // Hareketten bir set alınırsa öncelikli bir kasın bu seanstaki doğrudan seti oncelikli_set'in altına iniyorsa true
+    function ucunAltina(liste, kayit, oncelikli) {
+      for (const kas of oncelikli) {
+        if ((kayit[1][kas] || 0) < 1) continue;
+        const dogrudan = liste.filter(x => ((D.kas_katki[x.Hareket] || ["", {}])[1][kas] || 0) >= 1).reduce((t, x) => t + x.Set, 0);
+        if (dogrudan - 1 < K.oncelikli_set && K.oncelikli_set <= dogrudan) return true;
+      }
+      return false;
+    }
+
+    function tasmaDuzelt(gunler, seviye, zayif, kisisel = {}, seans = null, koruma = false) {
+      const aralik = donguAraligi(seviye, seans || gunler.length, gunler.length, zayif, kisisel, koruma);
+      const sinir = sureUst(kisisel), setUst = seansSetUst(kisisel);
+      const kisiselVar = Boolean(kisisel.set_tavani || kisisel.seans_dk || kisisel.seans_set);
+      const oncelikli = new Set(kasListesi(zayif));
       for (;;) {
         const [haftalik, seanslar, sureler] = durum(gunler);
         let en = null;
         gunler.forEach(([, liste], gi) => {
           const asan = D.kaslar.filter(k => seanslar[gi][k] > D.seans_ust || haftalik[k] > aralik[k][1]);
-          const cokSet = seansSeti(liste) > D.seans_set_ust;
+          const cokSet = seansSeti(liste) > setUst;
           const uzun = sureler[gi] > sinir || cokSet, zorunlu = kisiselVar || cokSet;
           if (!asan.length && !uzun) return;
           liste.forEach((h, hi) => {
             const kayit = D.kas_katki[h.Hareket];
             if (!kayit || !(uzun || asan.some(k => (kayit[1][k] || 0) > 0))) return;
+            if (koruma) {
+              const asama = korumaAsamasi(gunler, h, kayit, zorunlu);
+              if (asama === null) return;
+              const aday = [asama, ucunAltina(liste, kayit, oncelikli) ? 1 : 0, kayit[0] === "cok" ? 1 : 0, -h.Set, -hi, gi, hi];
+              if (!en || kucukMu(aday, en)) en = aday;
+              return;
+            }
             let asama;
             if (h.Set > 2) asama = 0;
             else if (zorunlu && h.Set === 2) asama = 1;
@@ -407,12 +464,24 @@
           });
         });
         if (!en) return gunler;
-        if (en[0] === 2) { gunler[en[5]][1].splice(en[6], 1); supersetAta(gunler[en[5]][1]); }
+        // çıkarma aşamaları (koruma kapalıyken yalnızca 2)
+        if (en[0] === 2 || en[0] === 6) { gunler[en[5]][1].splice(en[6], 1); supersetAta(gunler[en[5]][1]); }
         else gunler[en[5]][1][en[6]].Set -= 1;
       }
     }
 
-    function hareketEkle(gunler, kas, yap, haftalik, aralik, seanslar, kisisel = {}) {
+    // Koruma açıkken eklenen hareket seanstaki öncelik düzenini bozmasın (program.py _koruma_uygun)
+    function korumaUygun(liste, yeni, n) {
+      const diger = liste.filter(h => h["Bölge"] !== "kardiyo" && !h["Bölge"].includes("⭐")).map(h => h.Set);
+      const yildiz = liste.filter(h => h["Bölge"].includes("⭐")).map(h => h.Set);
+      if (yeni["Bölge"].includes("⭐")) return !diger.length || n >= Math.max(...diger);
+      return !yildiz.length || n <= Math.min(...yildiz);
+    }
+
+    function hareketEkle(gunler, kas, yap, haftalik, aralik, seanslar, kisisel = {}, koruma = false) {
+      // koruma açıkken her güne eklenebilen kas (baldır, karın) önce açığı olan başka bir kasın gününe girmeyen seansa
+      const baskaEksik = koruma && K.her_gune.includes(kas)
+        ? D.kaslar.filter(k => k !== kas && !K.her_gune.includes(k) && haftalik[k] < aralik[k][0]) : [];
       const anahtar = yerine(K.ek_hareket[kas], new Set(kisisel.kacinilan || []), []);
       if (!anahtar) return false;
       const yeni = yap(anahtar);
@@ -422,23 +491,25 @@
         if (ad.startsWith("Kardiyo") || liste.some(h => h.Hareket === yeni.Hareket)) return;
         const yabanci = !(K.gun_kaslari[ad] || [kas]).includes(kas);
         if (yabanci && !K.her_gune.includes(kas)) return;
+        const cakisma = (K.gun_kaslari[ad] || []).some(k => baskaEksik.includes(k));
         // Varsayılan set sayısı haftalık ya da seans sınırını aşıyorsa daha az setle dene (en az 1)
         for (let n = yeni.Set; n > 0; n--) {
           if (katki.some(([m, c]) => haftalik[m] + c * n > aralik[m][1] || seanslar[gi][m] + c * n > D.seans_ust)) continue;
+          if (koruma && !korumaUygun(liste, yeni, n)) continue;
           const deneme = [...liste.map(h => ({ ...h })), { ...yeni, Set: n }];
-          if (seansSeti(deneme) > D.seans_set_ust) continue;
+          if (seansSeti(deneme) > seansSetUst(kisisel)) continue;
           supersetAta(deneme);
           const sure = seansSuresi(deneme);
           if (sure <= sureUst(kisisel)) {
-            const a = [yabanci ? 1 : 0, sure, gi, n];
+            const a = [yabanci ? 1 : 0, cakisma ? 1 : 0, sure, gi, n];
             if (!en || kucukMu(a, en)) en = a;
             break;
           }
         }
       });
       if (!en) return false;
-      yeni.Set = en[3];
-      const liste = gunler[en[2]][1];
+      yeni.Set = en[4];
+      const liste = gunler[en[3]][1];
       if (cokMu(anahtar)) {
         let yer = liste.findIndex(h => (D.kas_katki[h.Hareket] || ["cok"])[0] === "tek" && !h["Bölge"].includes("⭐"));
         if (yer < 0) yer = liste.length;
@@ -448,40 +519,47 @@
       return true;
     }
 
-    function hacimDengele(gunler, seviye, zayif, yap, kisisel = {}, seans = null) {
-      const aralik = donguAraligi(seviye, seans || gunler.length, gunler.length, zayif, kisisel), sinir = sureUst(kisisel);
+    // Hacim dengelemede harekete verilebilecek en fazla set: koruma açıkken öncelikli olmayan hareket koruma_set'i geçmez
+    const setSiniri = (h, koruma) => koruma && !h["Bölge"].includes("⭐") ? K.koruma_set : K.en_fazla_set;
+
+    function hacimDengele(gunler, seviye, zayif, yap, kisisel = {}, seans = null, koruma = false) {
+      const aralik = donguAraligi(seviye, seans || gunler.length, gunler.length, zayif, kisisel, koruma), sinir = sureUst(kisisel);
+      const setUst = seansSetUst(kisisel);
+      // koruma açıkken önce öncelikli kasların açığı kapatılır, sonra koruma hacmi
+      const oncelikli = new Set(koruma ? kasListesi(zayif) : []);
       for (;;) {
         const [haftalik, seanslar, sureler] = durum(gunler);
         const eksikler = D.kaslar.filter(k => haftalik[k] < aralik[k][0])
-          .sort((a, b) => (aralik[b][0] - haftalik[b]) - (aralik[a][0] - haftalik[a]) || D.kaslar.indexOf(a) - D.kaslar.indexOf(b));
+          .sort((a, b) => (oncelikli.has(a) ? 0 : 1) - (oncelikli.has(b) ? 0 : 1)
+            || (aralik[b][0] - haftalik[b]) - (aralik[a][0] - haftalik[a]) || D.kaslar.indexOf(a) - D.kaslar.indexOf(b));
         let eklendi = false;
         for (const kas of eksikler) {
           let aday = null;
           gunler.forEach(([, liste], gi) => liste.forEach((h, hi) => {
             const kayit = D.kas_katki[h.Hareket];
-            if (!kayit || (kayit[1][kas] || 0) < 1 || h.Set >= K.en_fazla_set) return;
+            if (!kayit || (kayit[1][kas] || 0) < 1 || h.Set >= setSiniri(h, koruma)) return;
             const katki = Object.entries(kayit[1]).filter(([m]) => m in haftalik);
             if (katki.some(([m, c]) => haftalik[m] + c > aralik[m][1] || seanslar[gi][m] + c > D.seans_ust)) return;
-            if (sureler[gi] + setSuresi(h) > sinir || seansSeti(liste) + 1 > D.seans_set_ust) return;
+            if (sureler[gi] + setSuresi(h) > sinir || seansSeti(liste) + 1 > setUst) return;
             const a = [h.Set, sureler[gi], gi, hi];
             if (!aday || kucukMu(a, aday)) aday = a;
           }));
           if (aday) { gunler[aday[2]][1][aday[3]].Set += 1; eklendi = true; break; }
-          if (hareketEkle(gunler, kas, yap, haftalik, aralik, seanslar, kisisel)) { eklendi = true; break; }
-          if (setAktar(gunler, kas, haftalik, aralik, seanslar, sinir)) { eklendi = true; break; }
+          if (hareketEkle(gunler, kas, yap, haftalik, aralik, seanslar, kisisel, koruma)) { eklendi = true; break; }
+          if (setAktar(gunler, kas, haftalik, aralik, seanslar, sinir, koruma)) { eklendi = true; break; }
         }
         if (!eklendi) return gunler;
       }
     }
 
     // Süre dolduğu için eksik kasa set eklenemiyorsa aynı seansta hedefinin üstünde kalan kastan set alır (program.py _set_aktar)
-    function setAktar(gunler, kas, haftalik, aralik, seanslar, sinir) {
+    function setAktar(gunler, kas, haftalik, aralik, seanslar, sinir, koruma = false) {
       const eps = 1e-9, acik = aralik[kas][0] - haftalik[kas];
       let en = null;
       gunler.forEach(([, liste], gi) => liste.forEach((h, hi) => {
         const kayit = D.kas_katki[h.Hareket];
         const k = kayit ? (kayit[1][kas] || 0) : 0;
-        if (!kayit || k < Math.min(1, acik) - eps || k === 0 || h.Set >= K.en_fazla_set) return;
+        if (!kayit || k < Math.min(1, acik) - eps || k === 0 || h.Set >= setSiniri(h, koruma)) return;
         const katki = Object.entries(kayit[1]).filter(([m]) => m in haftalik);
         if (katki.some(([m, c]) => haftalik[m] + c > aralik[m][1] || seanslar[gi][m] + c > D.seans_ust)) return;
         liste.forEach((d, di) => {
@@ -510,10 +588,11 @@
 
     function kisiselDuzenle(k) {
       k = k || {};
-      const tavan = Number(k.set_tavani), dk = Number(k.seans_dk);
+      const tavan = Number(k.set_tavani), dk = Number(k.seans_dk), ss = Number(k.seans_set);
       return {
         set_tavani: K.set_tavanlari.includes(tavan) ? tavan : null,
         seans_dk: K.seans_sureleri.includes(dk) ? dk : null,
+        seans_set: K.seans_set_secenekleri.includes(ss) ? ss : null,
         kacinilan: [...new Set((k.kacinilan || []).filter(a => a in K.hareketler && a !== "kardiyo"))].sort(),
       };
     }
@@ -586,7 +665,13 @@
       return `Haftada ${istenen} gün seçtin; program haftada ${verilen} gün, en az bir gün dinlen.`;
     }
 
-    function programOlustur(seviye, hedef, haftalikGun, zayifBolgeler, kisiselHam = null) {
+    // Orta ve ileri seviyede öncelik verilen bölge varsa diğer bölgeler koruma hacminde kalır; 60 yaş ve üstünde ve
+    // yağ yakmada uygulanmaz. Yaş bilinmiyorsa uygulanır (program.py koruma_acik).
+    function korumaAcik(seviye, hedef, oncelik, yas) {
+      return Boolean(seviye >= 2 && (oncelik || []).length && hedef !== K.koruma_disi_hedef && (yas == null || yas < K.koruma_yas));
+    }
+
+    function programOlustur(seviye, hedef, haftalikGun, zayifBolgeler, kisiselHam = null, yas = null) {
       let kisisel = kisiselDuzenle(kisiselHam);
       if (seviye === 1 && kisisel.seans_dk && kisisel.seans_dk < K.tam_vucut_en_kisa)
         kisisel = { ...kisisel, seans_dk: K.tam_vucut_en_kisa };
@@ -595,6 +680,7 @@
       const gecerli = (zayifBolgeler || []).filter(b => K.bolgeler.includes(b));
       const sinir = K.oncelik_siniri[String(gun)];
       const zayif = gecerli.slice(0, sinir), ertelenen = gecerli.slice(sinir);
+      const koruma = korumaAcik(seviye, hedef, zayif, yas);
       let gunler = hareketDegistir((seviye === 1 ? K.tam_vucut : K.dongu).map(ad => [ad, [...K.gunler[ad]]]), kacinilan);
       for (const b of zayif) {
         if (!gunler.some(([, l]) => l.some(o => K.hareketler[oge(o)[0]][1] === b))) {
@@ -609,16 +695,16 @@
         }
       }
       gunler = oncelikSirasi(tekrarsiz(gunler, seviye, kacinilan), zayif);
-      const yap = (anahtar, setSayisi = null) => satir(anahtar, seviye, hedef, zayif, setSayisi);
+      const yap = (anahtar, setSayisi = null) => satir(anahtar, seviye, hedef, zayif, setSayisi, koruma);
       const satirlar = gunler.map(([ad, liste]) => [ad, liste.map(o => yap(...oge(o)))]);
       satirlar.forEach(([, l]) => supersetAta(l));
-      tasmaDuzelt(satirlar, seviye, zayif, kisisel, gun);
-      hacimDengele(satirlar, seviye, zayif, yap, kisisel, gun);
+      tasmaDuzelt(satirlar, seviye, zayif, kisisel, gun, koruma);
+      hacimDengele(satirlar, seviye, zayif, yap, kisisel, gun, koruma);
       satirlar.forEach(([, l]) => sinirSirala(l));
       const program = satirlar.map(([ad, liste]) => ({
         gun: ad, toplam_set: toplamSet(liste), sure_dk: yuvarla(seansSuresi(liste), 5), hareketler: liste,
       }));
-      return { program, ayar: { ...K.hedef_ayar[hedef], oncelik: zayif, ertelenen, kisisel, seans: gun } };
+      return { program, ayar: { ...K.hedef_ayar[hedef], oncelik: zayif, ertelenen, kisisel, seans: gun, koruma } };
     }
     function haftalikSeans(seviye, haftalikGun) {
       const [alt, ust] = K.seans_araligi[seviye === 1 ? "1" : "2"];
@@ -650,10 +736,10 @@
     /* ---------- kanıta dayalı katman (atafit/bilim.py) ---------- */
     const kgYaz = x => yuvarla(x, 0.05).toFixed(2).replace(".", ",");
 
-    function haftalikHacim(gunler, seviye, zayif, kisisel = null, seans = null) {
+    function haftalikHacim(gunler, seviye, zayif, kisisel = null, seans = null, koruma = false) {
       seans = seans || gunler.length;
       const [haftalik, gunSayisi] = hacimHesapla(gunler, seans);
-      const aralik = hedefAraligi(seviye, seans, zayif, kisisel, gunler.length || D.dongu_gun);
+      const aralik = hedefAraligi(seviye, seans, zayif, kisisel, gunler.length || D.dongu_gun, koruma);
       return D.kaslar.map(k => {
         const s = yuvarla(haftalik[k], 0.5), [alt, ust] = aralik[k];
         let durum, yorum;
@@ -716,7 +802,11 @@
         k.push({ metin: "Aynı harfle eşlenen iki hareket süperset: birini bitirip dinlenmeden diğerine geç, sonra dinlen. Hacim düşmeden seans kısalıyor.", kaynak: ["zhang2025"] });
       if (((program || {}).kisisel || {}).set_tavani)
         k.push({ metin: "Haftalık set sayısı senin söylediğin tavanla sınırlandı. Hacme verilen yanıt kişiden kişiye değişiyor; hacmi kişinin kendi toparlanmasına göre ayarlamak herkese aynı hacmi vermekten daha iyi sonuç veriyor.", kaynak: ["scarpelli2022", "hammarstrom2020"] });
-      k.push({ metin: "Hareketler sinir sistemi yüküne göre sıralı: önce squat ve deadlift gibi ağır, çok eklemli hareketler, sonra makine ve tek eklemliler, en son baldır ve karın. Ağır çok eklemli hareket en uzun toparlanmayı isteyen yüklenme; seansın başındaki hareket kuvvette daha çok gelişiyor. Bir seans en fazla 17 çalışma seti.", kaynak: ["thomas2018", "simao2012", "nunes2021"] });
+      k.push({ metin: `Hareketler sinir sistemi yüküne göre sıralı: önce squat ve deadlift gibi ağır, çok eklemli hareketler, sonra makine ve tek eklemliler, en son baldır ve karın. Ağır çok eklemli hareket en uzun toparlanmayı isteyen yüklenme; seansın başındaki hareket kuvvette daha çok gelişiyor. Bir seans en fazla ${seansSetUst((program || {}).kisisel)} çalışma seti.`, kaynak: ["thomas2018", "simao2012", "nunes2021"] });
+      if ((program || {}).koruma) {
+        k.push({ metin: "Öncelik vermediğin bölgeler bu döngüde koruma hacminde: hareket başına 1-2 set. Set az olsa da ağırlığı düşürme; kası korumanın anahtarı yükü korumak. 20-35 yaşlarında haftada 3 set, yük korunduğunda kas lifi büyümesini 8 ay korudu; 60 yaş üstünde korumadı, bu yüzden 60 yaşından sonra bu yöntem uygulanmıyor. Bir bölgeyi 8 aydan uzun koruma hacminde bırakma: döngü yenilenirken öncelik verdiğin bölgeleri değiştir. İleri seviye sporcularda bu konuda yeterli veri yok.", kaynak: ["bickel2011", "spiering2021"] });
+        k.push({ metin: "Öncelikli bölgeye hareket başına 3 set: set arttıkça kas daha çok büyüyor, ama her ek setin katkısı azalıyor. Seanstaki toplam set sınırı ve \"zayıf bölgeye yüklen, diğerlerini koru\" yöntemi bir bütün olarak test edilmedi; program bu iki bulguyu birleştiriyor.", kaynak: ["krieger2010", "schoenfeld2019_hacim", "bickel2011"] });
+      }
       if (((program || {}).zayif_bolgeler || []).length)
         k.push({ metin: "Öncelikli bölgenin hareketi seansın başında: seansın ilk hareketleri en iyi uyarıyı alıyor.", kaynak: ["simao2012", "nunes2021"] });
       k.push({ metin: "Çift ilerleme: tekrar aralığının üstüne iki sette ulaşınca ağırlığı artır. Tekrar artırmak da ağırlık artırmak kadar kas büyütüyor.", kaynak: ["plotkin2022"] });
@@ -788,7 +878,7 @@
       const s = seviyeTahmin(p);
       rapor.seviye = s;
 
-      const { program, ayar } = programOlustur(s.seviye, p.hedef, p.haftalik_gun, p.zayif_bolgeler || [], p.kisisel);
+      const { program, ayar } = programOlustur(s.seviye, p.hedef, p.haftalik_gun, p.zayif_bolgeler || [], p.kisisel, p.yas);
       const kisisel = ayar.kisisel;
       const dinlenme = dinlenmeYorumu(p.dinlenme_sn, p.hedef);
       const notlar = [dinlenme.yorum,
@@ -806,13 +896,17 @@
         notlar.push(`Haftada ${ayar.seans} gün antrenmanda aynı anda en fazla ${ayar.oncelik.length} bölgeye öncelik verilir. Şimdilik ${ayar.oncelik.join(", ")}; ${ayar.ertelenen.join(", ")} sırada: Takip sayfası 5 haftalık döngü bitince öncelikleri sırayla değiştirerek programını yeniler.`);
       if (kisisel.set_tavani)
         notlar.push(`Bir kas için haftada en fazla ${kisisel.set_tavani} set kaldırabildiğini söyledin; program bu sınırı aşmıyor. Toparlanman iyiyse bir sonraki döngüde tavanı 2 set artırmayı dene.`);
+      if (kisisel.seans_set)
+        notlar.push(`Bir antrenmanda en fazla ${kisisel.seans_set} set yapmak istediğini söyledin; program bu sınırı aşmıyor.`);
+      if (ayar.koruma && program.some(g => g.hareketler.some(h => h["Bölge"].includes("⭐") && h.Set < 3)))
+        notlar.push("Seçtiğin sınırlar (set tavanı ya da seans süresi) öncelikli bölgelerin her hareketine 3 set vermeye yetmedi. Daha az bölge seç ya da sınırı yükselt.");
       if (kisisel.kacinilan.length)
         notlar.push("Yapamadığını işaretlediğin hareketler aynı kası çalıştıran alternatifleriyle değiştirildi. Ağrı yüzünden kaçınıyorsan bir hekime ya da fizyoterapiste danış.");
       if (kan && rapor.kan.sonuclar.some(r => ["Hemoglobin", "Ferritin"].includes(r.Test) && r.Durum.includes("Düşük")))
         notlar.push("Demir/hemoglobin değerin düşük görünüyor. Doktor kontrolüne kadar yorgunluk hissedersen yoğunluğu azalt.");
       rapor.program = { hedef: ayar.ad, gun_sayisi: ayar.seans, zayif_bolgeler: ayar.oncelik, gunler: program,
-                        kardiyo: ayar.kardiyo, dinlenme, notlar, mezosiklus: mezosiklus(s.seviye), kisisel };
-      const hacim = haftalikHacim(program, s.seviye, ayar.oncelik, kisisel, ayar.seans);
+                        kardiyo: ayar.kardiyo, dinlenme, notlar, mezosiklus: mezosiklus(s.seviye), kisisel, koruma: ayar.koruma };
+      const hacim = haftalikHacim(program, s.seviye, ayar.oncelik, kisisel, ayar.seans, ayar.koruma);
       rapor.bilim = {
         hacim, hacim_kaynak: B.hacim_kaynak,
         beslenme: beslenme(p.cinsiyet, p.yas, p.kilo, p.boy_cm, p.yag_orani, p.hedef, p.haftalik_gun, s.seviye),
@@ -961,7 +1055,7 @@
       // Kişiselleştirme: hareket kataloğu, seçenekler, bir hareketin program satırı ve seans süresi
       hareketKatalog: () => Object.entries(K.hareketler).filter(([a, v]) => v[2] !== "kardiyo")
         .map(([a, v]) => ({ anahtar: a, ad: v[0], bolge: v[1], rol: v[2], kolay: v[3], alternatif: K.alternatif[a] || [] })),
-      kisiselSecenekler: () => ({ set_tavanlari: K.set_tavanlari, seans_sureleri: K.seans_sureleri }),
+      kisiselSecenekler: () => ({ set_tavanlari: K.set_tavanlari, seans_sureleri: K.seans_sureleri, seans_set_secenekleri: K.seans_set_secenekleri }),
       hareketSatiri: satir, seansSuresi, toplamSet, supersetAta,
       kaynaklar: () => Object.entries(B.kaynaklar).map(([id, v]) => ({ id, ...v })),
       olcutler: () => D.olcutler,

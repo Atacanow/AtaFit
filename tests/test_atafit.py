@@ -183,6 +183,10 @@ def test_tarayici_motoru_python_ile_ayni(ortam):
     egitim.calistir()
     paket = ortam / "docs" / "veri" / "atafit.json"
     assert paket.exists()
+    # öncelik ve koruma: kullanıcının durumu, 60 yaş üstü, dar seans set tavanı
+    kullanici = dict(yas=30, cinsiyet="Erkek", kilo=85, boy_cm=180, yag_orani=14, dinlenik_nabiz=58, haftalik_gun=6,
+                     dinlenme_sn=120, su=3, spor_yili=8, hedef="kas_kazanimi", zayif_bolgeler=["omuz", "kol"],
+                     kisisel={"seans_set": 16})
     profiller = [
         dict(yas=24, cinsiyet="Erkek", kilo=82, boy_cm=178, boyun_cm=39, bel_cm=88, dinlenik_nabiz=64, haftalik_gun=4,
              dinlenme_sn=180, su=2.8, spor_yili=2, hedef="kas_kazanimi", zayif_bolgeler=["omuz", "sırt"],
@@ -196,6 +200,16 @@ def test_tarayici_motoru_python_ile_ayni(ortam):
         dict(yas=19, cinsiyet="Kadın", kilo=58, boy_cm=166, yag_orani=24, dinlenik_nabiz=72, haftalik_gun=3,
              dinlenme_sn=90, su=2, spor_yili=0.5, hedef="genel_saglik", zayif_bolgeler=["sırt"],
              kisisel={"set_tavani": 16, "seans_dk": 45, "kacinilan": ["squat", "deadlift"]}),
+        kullanici,
+        dict(kullanici, yas=65),
+        dict(kullanici, haftalik_gun=4, zayif_bolgeler=["bacak", "baldır"], kisisel={"seans_set": 12}),
+        # aynı aşamada kesme sırası (öncelikli kası 3 doğrudan setin altına düşürmeyen önce) ve haftalık set tavanı
+        dict(yas=26, cinsiyet="Kadın", kilo=61, boy_cm=167, yag_orani=23, dinlenik_nabiz=66, haftalik_gun=4,
+             dinlenme_sn=120, su=2.4, spor_yili=3, hedef="kas_kazanimi", zayif_bolgeler=["bacak", "baldır"],
+             kisisel={"seans_set": 16}),
+        dict(yas=34, cinsiyet="Erkek", kilo=78, boy_cm=176, yag_orani=16, dinlenik_nabiz=62, haftalik_gun=4,
+             dinlenme_sn=150, su=2.8, spor_yili=2, hedef="kas_kazanimi", zayif_bolgeler=["omuz"],
+             kisisel={"set_tavani": 8}),
     ]
     a = Asistan()
     beklenen = []
@@ -223,10 +237,14 @@ def test_tarayici_motoru_python_ile_ayni(ortam):
     sys.path.insert(0, str(KOK / "scripts"))
     import simulasyon_testi as S
     rng = np.random.default_rng(11)
+    krng = np.random.default_rng(12)        # seans set tavanı ayrı akıştan: profiller eskisiyle aynı kalır
     profiller = []
     for _ in range(300):
         p = S.profil_uret(rng)
         p["hedef"] = str(rng.choice(["kas_kazanimi", "yag_yakma", "kuvvet", "genel_saglik"]))
+        t = krng.choice([0, 12, 14, 16, 18, 20])
+        if t:
+            p["kisisel"] = {"seans_set": int(t)}
         profiller.append(p)
     girdi = ortam / "profiller.json"
     girdi.write_text(json.dumps(profiller, ensure_ascii=False))
@@ -324,6 +342,16 @@ def test_tarayici_motoru_python_ile_ayni(ortam):
                                     capture_output=True, text=True, check=True).stdout)
     assert json.loads(json.dumps([sss.cevapla(q, r) for q in sorular for r in (None, rapor)], ensure_ascii=False)) == js5["sss"]
     assert json.loads(json.dumps([takip.ilerleme_oner(*g) for g in girdiler], ensure_ascii=False)) == js5["takip"]
+
+    # Takip döngü yenilemesi seans set tavanını ve yaşı korur (koruma açık kalır); sihirbazın seans set seçenekleri
+    betik7 = ("const {motor}=require(process.argv[1]);const fs=require('fs');"
+              "const m=motor(JSON.parse(fs.readFileSync(process.argv[2])));"
+              "const r=m.yardimEt(m.donguProfili(JSON.parse(process.argv[3]),5,['omuz']));"
+              "console.log(JSON.stringify({koruma:r.program.koruma,seans_set:r.program.kisisel.seans_set,"
+              "secenek:m.kisiselSecenekler().seans_set_secenekleri}))")
+    o = json.loads(subprocess.run(["node", "-e", betik7, str(KOK / "docs" / "yerel.js"), str(paket), json.dumps(kullanici)],
+                                  capture_output=True, text=True, check=True).stdout)
+    assert o == {"koruma": True, "seans_set": 16, "secenek": [12, 14, 16, 18, 20]}
 
 
 def test_bilim_katmani():

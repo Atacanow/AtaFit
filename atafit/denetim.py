@@ -106,6 +106,8 @@ ZAYIF_UST = 24
 SEANS_UST = 11          # Remmert ve ark. 2025: seans başına ~11 fraksiyonel set sonrası getiri azalıyor
 SURE_UST = 80           # dakika (pratik sınır)
 SEANS_SET_UST = 17      # bir seansta en fazla çalışma seti (pratik sınır: kaliteyi düşüren uzun seans olmasın)
+KORUMA_ALT = 3          # öncelik seçilince öncelikli olmayan kasta haftalık koruma hacmi (en az bu kadar set)
+SEANS_SET_SECENEKLERI = (12, 14, 16, 18, 20)   # kişinin seçebileceği "bir antrenmanda en fazla set"
 DONGU_GUN = 3           # İtiş, Çekiş, Bacak (tüm vücut programında döngü tek gün)
 
 OLCUTLER = [
@@ -121,9 +123,9 @@ OLCUTLER = [
      ["simao2012", "nunes2021", "thomas2018"]),
     ("dinlenme", "Çok eklemlilerde en az 2 dk, tüm hareketlerde en az 60 sn dinlenme",
      ["schoenfeld2016_dinlenme", "singer2024"]),
-    ("oncelik", "Öncelikli bölge fazladan set alıyor ve seansın başında", ["simao2012", "pelland2026"]),
+    ("oncelik", "Öncelikli bölge fazladan set alıyor ve seansın başında; diğer bölgeler ondan fazla set almıyor", ["simao2012", "pelland2026"]),
     ("temel", "Beş temel hareket kalıbı haftada en az bir kez", ["acsm2009"]),
-    ("sure", "Seans seçtiğin süreyi (seçmediysen 80 dakika) ve 17 çalışma setini aşmıyor", []),
+    ("sure", "Seans seçtiğin süreyi (seçmediysen 80 dakika) ve set tavanını (seçmediysen 17) aşmıyor", []),
     ("deload", "Deload haftası olan bir mezosiklus planı var", ["bell2023", "rogerson2024"]),
     ("baslangic", "Başlangıçta haftada en fazla 3 seans, tükenişe gitme yok", ["acsm2009", "refalo2023"]),
 ]
@@ -153,13 +155,19 @@ def sure_ust(kisisel=None):
     return (kisisel or {}).get("seans_dk") or SURE_UST
 
 
-def hedef_araligi(seviye, gun_sayisi, zayif_bolgeler=(), kisisel=None, dongu_gun=DONGU_GUN):
+def seans_set_ust(kisisel=None):
+    """Kullanıcının seçtiği seans başına en fazla set; seçmediyse SEANS_SET_UST."""
+    return (kisisel or {}).get("seans_set") or SEANS_SET_UST
+
+
+def hedef_araligi(seviye, gun_sayisi, zayif_bolgeler=(), kisisel=None, dongu_gun=DONGU_GUN, koruma=False):
     """Kas başına (alt, üst) haftalık fraksiyonel set hedefi.
 
     kisisel: {"set_tavani": kas başına haftalık en fazla set, "seans_dk": seans süresi}. Hacme verilen yanıt kişiden
     kişiye değişiyor ve kişinin kendi geçmiş hacmine göre ayarlanan program standart programdan daha çok büyütüyor
     (Hammarström 2020, Scarpelli 2022): kullanıcının söylediği tavan üst sınır olur. Kısa seansta alt hedef
-    süreyle orantılı küçülür.
+    süreyle orantılı küçülür; kişinin seçtiği seans set tavanı (seans_set) 17'nin altındaysa aynı biçimde.
+    koruma: öncelikli olmayan kaslarda alt hedef en çok KORUMA_ALT olur.
     """
     alt, ust = HEDEF_HACIM[seviye]
     alt = min(alt, GUN_KISITI.get(gun_sayisi, alt))
@@ -171,6 +179,11 @@ def hedef_araligi(seviye, gun_sayisi, zayif_bolgeler=(), kisisel=None, dongu_gun
         alt = min(alt, int(alt * dk / SURE_UST))
         karin = int(karin_alt * dk / SURE_UST)
         zayif_ek = int(zayif_ek_alt * dk / SURE_UST)
+    ss = k.get("seans_set")
+    if ss and ss < SEANS_SET_UST:
+        alt = min(alt, int(alt * ss / SEANS_SET_UST))
+        karin = int(karin * ss / SEANS_SET_UST)
+        zayif_ek = int(zayif_ek * ss / SEANS_SET_UST)
     zayif = _kas_listesi(zayif_bolgeler)
     # Her kas her döngüde bir seans çalışır; seansta 11 setten sonrası getiri sağlamadığı için (Remmert 2025)
     # alt hedef, haftalık seans sayısının izin verdiği kadar olabilir.
@@ -180,6 +193,8 @@ def hedef_araligi(seviye, gun_sayisi, zayif_bolgeler=(), kisisel=None, dongu_gun
         a, u = (karin if kas == "karın" else alt), ust
         if kas in zayif:
             a, u = min(a + zayif_ek, max(sigan, a)), ZAYIF_UST
+        elif koruma:
+            a = min(a, KORUMA_ALT)
         if tavan:
             u = min(u, tavan)
             a = min(a, max(tavan - 2, 2))
@@ -187,12 +202,12 @@ def hedef_araligi(seviye, gun_sayisi, zayif_bolgeler=(), kisisel=None, dongu_gun
     return sonuc
 
 
-def dongu_araligi(seviye, seans, dongu_gun, zayif_bolgeler=(), kisisel=None):
+def dongu_araligi(seviye, seans, dongu_gun, zayif_bolgeler=(), kisisel=None, koruma=False):
     """Haftalık hedefin bir döngüye (İtiş-Çekiş-Bacak) düşen kısmı: haftada `seans` gün çalışan kişi bir haftada
     seans / dongu_gun döngü tamamlar."""
     oran = dongu_gun / seans
     return {k: (a * oran, u * oran)
-            for k, (a, u) in hedef_araligi(seviye, seans, zayif_bolgeler, kisisel, dongu_gun).items()}
+            for k, (a, u) in hedef_araligi(seviye, seans, zayif_bolgeler, kisisel, dongu_gun, koruma).items()}
 
 
 def _kas_listesi(zayif_bolgeler):
@@ -287,13 +302,17 @@ def denetle(program, seviye, zayif_bolgeler=()):
     """program: raporun 'program' bölümü ({'gunler': [...], 'mezosiklus': ...}). Sonuç JSON uyumludur."""
     gunler = program["gunler"]
     kisisel = program.get("kisisel")
+    koruma = bool(program.get("koruma"))
     seans = program.get("gun_sayisi") or len(gunler)
     haftalik, gun_sayisi, seans_en, bilinmeyen = hacim_hesapla(gunler, seans)
-    aralik = hedef_araligi(seviye, seans, zayif_bolgeler, kisisel, len(gunler))
+    aralik = hedef_araligi(seviye, seans, zayif_bolgeler, kisisel, len(gunler), koruma)
     sonuc = {}
     eps = 1e-9
     eksik = [k for k in KASLAR if haftalik[k] < aralik[k][0] - eps]
-    sonuc["hacim_alt"] = (not eksik, ", ".join(f"{k} {yuvarla(haftalik[k], .5):g}/{aralik[k][0]}" for k in eksik))
+    zayif_kaslar = set(_kas_listesi(zayif_bolgeler))
+    sonuc["hacim_alt"] = (not eksik, ", ".join(
+        f"{k} {yuvarla(haftalik[k], .5):g}/{aralik[k][0]}" + (" (koruma)" if koruma and k not in zayif_kaslar else "")
+        for k in eksik))
     fazla = [k for k in KASLAR if haftalik[k] > aralik[k][1] + eps]
     sonuc["hacim_ust"] = (not fazla, ", ".join(f"{k} {yuvarla(haftalik[k], .5):g}" for k in fazla))
     _, dongude, _, _ = _dongu_hacmi(gunler)
@@ -342,6 +361,20 @@ def denetle(program, seviye, zayif_bolgeler=()):
                 basta = True
         if not basta:
             oncelik_hata.append(f"{b} seans başında değil")
+    if koruma:
+        for g in gunler:
+            satirlar = [h for h in g["hareketler"] if h["Bölge"] != "kardiyo"]
+            diger = [h["Set"] for h in satirlar if "⭐" not in h["Bölge"]]
+            for h in satirlar:
+                if "⭐" in h["Bölge"] and diger and h["Set"] < max(diger):
+                    oncelik_hata.append(f"{g['gun']}: {h['Hareket']} {h['Set']} set")
+        for b in zayif_bolgeler or []:
+            for kas in BOLGE_KAS.get(b, []):
+                en_iyi = max((sum(h["Set"] for h in g["hareketler"]
+                                  if h["Bölge"] != "kardiyo" and h["Hareket"] in KAS_KATKI
+                                  and KAS_KATKI[h["Hareket"]][1].get(kas, 0) >= 1) for g in gunler), default=0)
+                if en_iyi < 3:
+                    oncelik_hata.append(f"{kas} en iyi seansta {en_iyi} doğrudan set")
     sonuc["oncelik"] = (not oncelik_hata, "; ".join(oncelik_hata))
 
     kaliplar = {KAS_KATKI[a][2] for a in adlar if a in KAS_KATKI and KAS_KATKI[a][2]}
@@ -351,7 +384,7 @@ def denetle(program, seviye, zayif_bolgeler=()):
     sureler = [(g["gun"], seans_suresi(g["hareketler"])) for g in gunler]
     uzun = [f"{ad} {yuvarla(dk):g} dk" for ad, dk in sureler if dk > sure_ust(kisisel)]
     uzun += [f"{g['gun']} {seans_seti(g['hareketler'])} set" for g in gunler
-             if seans_seti(g["hareketler"]) > SEANS_SET_UST]
+             if seans_seti(g["hareketler"]) > seans_set_ust(kisisel)]
     sonuc["sure"] = (not uzun, "; ".join(uzun))
 
     mezo = program.get("mezosiklus") or []

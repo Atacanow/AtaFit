@@ -702,3 +702,34 @@ def test_veri_seti_ve_model_sonuclari(tmp_path):
     p = np.exp(skor - skor.max(axis=1, keepdims=True)); p /= p.sum(axis=1, keepdims=True)
     sira = t.set_index("satir").loc[test.index]
     assert np.allclose(p, sira[["olasilik_baslangic", "olasilik_orta", "olasilik_ileri"]].to_numpy(), atol=2e-4)
+
+
+def test_koruma_hedefi_ve_denetim():
+    from atafit import denetim as D
+    assert D.seans_set_ust(None) == 17 and D.seans_set_ust({"seans_set": 16}) == 16
+    acik = D.hedef_araligi(3, 6, ["omuz", "kol"], None, 3, koruma=True)
+    kapali = D.hedef_araligi(3, 6, ["omuz", "kol"], None, 3)
+    assert kapali["göğüs"] == (10, 20) and acik["göğüs"] == (3, 20) and acik["karın"] == (3, 20)
+    assert acik["omuz"] == kapali["omuz"] and acik["pazu"] == kapali["pazu"]      # öncelikli kas değişmez
+    assert D.hedef_araligi(2, 2, ["kol"], None, 3, koruma=True)["göğüs"][0] == 3    # min(büyüme_alt, 3)
+    assert D.hedef_araligi(3, 6, [], {"seans_set": 12}, 3)["göğüs"][0] == 7         # int(10 * 12 / 17)
+
+    def seans(*h):
+        return [{"Bölge": b, "Hareket": ad, "Set": s, "Tekrar": "8-10", "Dinlenme": "2-3 dk", "Süperset": ""}
+                for b, ad, s in h]
+    iyi = {"gunler": [{"gun": "İtiş", "hareketler": seans(("omuz ⭐", "Military press (ayakta barbell)", 3),
+                                                          ("göğüs", "Bench press", 2))}], "koruma": True}
+    kotu = {"gunler": [{"gun": "İtiş", "hareketler": seans(("omuz ⭐", "Military press (ayakta barbell)", 2),
+                                                           ("göğüs", "Bench press", 3))}], "koruma": True}
+    oncelik = lambda d: next(o for o in d["olcutler"] if o["id"] == "oncelik")
+    assert oncelik(D.denetle(iyi, 3, ["omuz"]))["gecti"]
+    o = oncelik(D.denetle(kotu, 3, ["omuz"]))
+    assert not o["gecti"] and "Military press" in o["detay"]
+    assert oncelik(D.denetle(dict(kotu, koruma=False), 3, ["omuz"]))["gecti"]          # koruma kapalı: eski kural
+    uzun = {"gunler": [{"gun": "G", "hareketler": seans(*[("göğüs", "Bench press", 4)] * 4)}],
+            "kisisel": {"seans_set": 14}}
+    assert "G 16 set" in next(o for o in D.denetle(uzun, 3, [])["olcutler"] if o["id"] == "sure")["detay"]
+    assert "set tavanını" in dict((i, ad) for i, ad, _ in D.OLCUTLER)["sure"]
+    alt = next(o for o in D.denetle(kotu, 3, ["omuz"])["olcutler"] if o["id"] == "hacim_alt")["detay"]
+    assert "(koruma)" in next(x for x in alt.split(", ") if x.startswith("sırt"))       # sırt 0/3
+    assert "(koruma)" not in next(x for x in alt.split(", ") if x.startswith("omuz"))     # öncelikli kas

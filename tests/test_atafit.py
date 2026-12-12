@@ -599,6 +599,7 @@ const s=Y._uygula(m,r,[
 console.log(JSON.stringify({u:s.uygulanan.length,red:s.reddedilen.map(d=>d.red),
  den:s.rapor.bilim.denetim.olcutler.filter(o=>!o.gecti).map(o=>o.id),
  once:r.bilim.denetim.olcutler.filter(o=>!o.gecti).map(o=>o.id),ayni:JSON.stringify(r)===once,
+ koruma:r.program.koruma,hedef:[r.bilim.hacim,s.rapor.bilim.hacim].map(h=>h.find(x=>x.kas==='göğüs')).map(x=>[x.alt,x.ust]),
  baglam:Y._programBaglam(m,r,p,'test'),talimat:Y._programTalimat}));
 """
     o = json.loads(subprocess.run(["node", "-e", betik, str(KOK / "docs" / "yerel.js"), str(KOK / "docs" / "yz.js"),
@@ -609,6 +610,8 @@ console.log(JSON.stringify({u:s.uygulanan.length,red:s.reddedilen.map(d=>d.red),
     # uygulanan değişiklik denetimde yeni bir hata açmadı
     assert not ({"hacim_alt", "hacim_ust", "seans_hacmi", "sure"} & set(o["den"])) - set(o["once"])
     assert o["ayni"]                                          # kurallı rapor değişmeden kalır (geri alınabilir)
+    # sırt öncelikli 28 yaş: koruma açık; düzenlemeden sonra hacim tablosu aynı (koruma) hedefleriyle hesaplanır
+    assert o["koruma"] is True and o["hedef"][0] == o["hedef"][1], o["hedef"]
     from atafit import bilim
     assert all(f"[{k}]" in o["baglam"] for k in bilim.KAYNAKLAR) and "deadlift" in o["baglam"]
     assert "doz" in o["talimat"] and "teşhis" in o["talimat"] and "uydurma" in o["talimat"]

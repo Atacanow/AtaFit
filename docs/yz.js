@@ -250,7 +250,7 @@
       }
       uygulanan.push({ ...d, kaynak });
     }
-    r.bilim.hacim = m._hacim(p.gunler, s, p.zayif_bolgeler, k, p.gun_sayisi);
+    r.bilim.hacim = m._hacim(p.gunler, s, p.zayif_bolgeler, k, p.gun_sayisi, p.koruma);
     r.bilim.denetim = denetle();
     return { rapor: r, uygulanan, reddedilen };
   }

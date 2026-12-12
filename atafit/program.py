@@ -338,6 +338,7 @@ ONCELIK_SINIRI = {2: 1, 3: 1, 4: 2, 5: 3, 6: 3}
 # büyümesini korumadı (Bickel 2011). Yağ yakmada da uygulanmaz: koruma kanıtı kalori açığında toplanmadı.
 KORUMA_YAS = 60
 KORUMA_DISI_HEDEF = "yag_yakma"
+ONCELIKLI_SET = 3   # öncelikli kasın kendi seansında en az doğrudan seti (koruma açıkken)
 
 
 def koruma_acik(seviye, hedef, oncelik, yas):
@@ -494,6 +495,18 @@ def _koruma_asamasi(gunler, h, kayit, zorunlu):
     return asama
 
 
+def _ucun_altina(liste, kayit, oncelikli):
+    """Hareketten bir set alınırsa öncelikli bir kasın bu seanstaki doğrudan seti ONCELIKLI_SET'in altına
+    iniyorsa True."""
+    for kas in oncelikli:
+        if kayit[1].get(kas, 0) >= 1:
+            dogrudan = sum(x["Set"] for x in liste
+                           if denetim.KAS_KATKI.get(x["Hareket"], ("", {}, None))[1].get(kas, 0) >= 1)
+            if dogrudan - 1 < ONCELIKLI_SET <= dogrudan:
+                return True
+    return False
+
+
 def tasma_duzelt(gunler, seviye, zayif, kisisel=None, seans=None, koruma=False):
     """Öncelikli bölgeye eklenen setler bir sınırı aşarsa (seans süresi, seans set tavanı: seçilmediyse 17,
     seansta kas başına 11 set, haftalık üst sınır) 2'den fazla setli hareketlerden set geri alınır: önce öncelikli
@@ -505,13 +518,15 @@ def tasma_duzelt(gunler, seviye, zayif, kisisel=None, seans=None, koruma=False):
 
     Koruma açıkken (koruma_acik) öncelikli setler en sona kalır: önce öncelikli olmayan hareketler 2'ye, 1'e iner
     ve çıkar; bunlar yetmezse öncelikli hareketler aynı sırayla (önce 3'ün üstü 3'e) kesilir (_koruma_asamasi).
-    Öncelikli olmayan 2 → 1 adımı koruma açıkken her zaman açıktır.
+    Öncelikli olmayan 2 → 1 adımı koruma açıkken her zaman açıktır. Aynı aşamada önce, öncelikli bir kası o
+    seansta 3 doğrudan setin altına düşürmeyen hareket kesilir (_ucun_altina).
     """
     kisisel = kisisel or {}
     aralik = denetim.dongu_araligi(seviye, seans or len(gunler), len(gunler), zayif, kisisel, koruma)
     sinir = denetim.sure_ust(kisisel)
     set_ust = denetim.seans_set_ust(kisisel)
     kisisel_var = bool(kisisel.get("set_tavani") or kisisel.get("seans_dk") or kisisel.get("seans_set"))
+    oncelikli = {k for b in zayif for k in denetim.BOLGE_KAS.get(b, [])}
     while True:
         haftalik, seanslar, sureler = _durum(gunler)
         adaylar = []
@@ -529,7 +544,8 @@ def tasma_duzelt(gunler, seviye, zayif, kisisel=None, seans=None, koruma=False):
                 if koruma:
                     asama = _koruma_asamasi(gunler, h, kayit, zorunlu)
                     if asama is not None:
-                        adaylar.append((asama, kayit[0] == "cok", -h["Set"], -hi, gi, hi))
+                        adaylar.append((asama, _ucun_altina(liste, kayit, oncelikli), kayit[0] == "cok",
+                                        -h["Set"], -hi, gi, hi))
                     continue
                 if h["Set"] > 2:
                     asama = 0
@@ -557,12 +573,14 @@ def hacim_dengele(gunler, seviye, zayif, satir=None, supersetler=False, kisisel=
     haftalık üst sınırın ya da seans başına 11 setin üstüne çıkarmıyorsa ve seans süresini ve seans set tavanını
     aşmıyorsa, en az setli olana (eşitlikte en kısa seanstakine) bir set eklenir. Sığmıyorsa o kas olduğu gibi
     kalır. Koruma açıkken öncelikli olmayan kasların hedefi koruma hacmidir ve öncelikli olmayan hareket 2 seti
-    geçmez (KORUMA_SET); açık kalırsa yeni hareket eklenir (_hareket_ekle).
+    geçmez (KORUMA_SET); açık kalırsa yeni hareket eklenir (_hareket_ekle). Koruma açıkken önce öncelikli kasların
+    açığı kapatılır, sonra koruma hacmi.
     """
     kisisel = kisisel or {}
     aralik = denetim.dongu_araligi(seviye, seans or len(gunler), len(gunler), zayif, kisisel, koruma)
     sinir = denetim.sure_ust(kisisel)
     set_ust = denetim.seans_set_ust(kisisel)
+    oncelikli = {k for b in zayif for k in denetim.BOLGE_KAS.get(b, [])} if koruma else set()
     while True:
         haftalik = {k: 0.0 for k in denetim.KASLAR}
         seanslar = [denetim.seans_hacmi(liste) for _, liste in gunler]
@@ -571,7 +589,7 @@ def hacim_dengele(gunler, seviye, zayif, satir=None, supersetler=False, kisisel=
                 haftalik[k] += seans[k]
         sureler = [denetim.seans_suresi(liste) for _, liste in gunler]
         eksikler = sorted((k for k in denetim.KASLAR if haftalik[k] < aralik[k][0]),
-                          key=lambda k: (-(aralik[k][0] - haftalik[k]), denetim.KASLAR.index(k)))
+                          key=lambda k: (k not in oncelikli, -(aralik[k][0] - haftalik[k]), denetim.KASLAR.index(k)))
         eklendi = False
         for kas in eksikler:
             aday = None
@@ -593,7 +611,8 @@ def hacim_dengele(gunler, seviye, zayif, satir=None, supersetler=False, kisisel=
                 gunler[aday[2]][1][aday[3]]["Set"] += 1
                 eklendi = True
                 break
-            if satir and _hareket_ekle(gunler, kas, satir, haftalik, aralik, seanslar, supersetler, kisisel):
+            if satir and _hareket_ekle(gunler, kas, satir, haftalik, aralik, seanslar, supersetler, kisisel,
+                                       koruma):
                 eklendi = True
                 break
             if _set_aktar(gunler, kas, haftalik, aralik, seanslar, sinir, koruma):
@@ -655,9 +674,23 @@ def _set_aktar(gunler, kas, haftalik, aralik, seanslar, sinir, koruma=False):
     return True
 
 
-def _hareket_ekle(gunler, kas, satir, haftalik, aralik, seanslar, supersetler, kisisel=None):
-    """Kasa yeni bir hareket ekler: hareketin henüz olmadığı, eklenince seans süresini aşmayan en kısa seansa."""
+def _koruma_uygun(liste, yeni, n):
+    """Koruma açıkken eklenen hareket seanstaki öncelik düzenini bozmasın: öncelikli (⭐) hareket öncelikli
+    olmayanlardan az, öncelikli olmayan hareket öncelikli olanlardan çok set almaz."""
+    diger = [h["Set"] for h in liste if h["Bölge"] != "kardiyo" and "⭐" not in h["Bölge"]]
+    yildiz = [h["Set"] for h in liste if "⭐" in h["Bölge"]]
+    if "⭐" in yeni["Bölge"]:
+        return not diger or n >= max(diger)
+    return not yildiz or n <= min(yildiz)
+
+
+def _hareket_ekle(gunler, kas, satir, haftalik, aralik, seanslar, supersetler, kisisel=None, koruma=False):
+    """Kasa yeni bir hareket ekler: hareketin henüz olmadığı, eklenince seans süresini aşmayan en kısa seansa.
+    Koruma açıkken seanstaki öncelik düzenini bozacak set sayısıyla eklenmez (_koruma_uygun); her güne eklenebilen
+    kas (baldır, karın) için önce, açığı olan başka bir kasın gününe girmeyen seans denenir."""
     kisisel = kisisel or {}
+    baska_eksik = {k for k in denetim.KASLAR if k != kas and k not in HER_GUNE and haftalik[k] < aralik[k][0]} \
+        if koruma and kas in HER_GUNE else set()
     anahtar = _yerine(EK_HAREKET[kas], set(kisisel.get("kacinilan") or []), [])
     if not anahtar:
         return False
@@ -670,10 +703,13 @@ def _hareket_ekle(gunler, kas, satir, haftalik, aralik, seanslar, supersetler, k
         yabanci = kas not in GUN_KASLARI.get(ad, [kas])
         if yabanci and kas not in HER_GUNE:
             continue
+        cakisma = bool(baska_eksik & set(GUN_KASLARI.get(ad, [])))
         # Varsayılan set sayısı haftalık ya da seans sınırını aşıyorsa daha az setle dene (en az 1)
         for n in range(yeni["Set"], 0, -1):
             if any(haftalik[m] + c * n > aralik[m][1] or seanslar[gi][m] + c * n > denetim.SEANS_UST
                    for m, c in katki.items()):
+                continue
+            if koruma and not _koruma_uygun(liste, yeni, n):
                 continue
             deneme = [dict(h) for h in liste] + [dict(yeni, Set=n)]
             if denetim.seans_seti(deneme) > denetim.seans_set_ust(kisisel):
@@ -682,7 +718,7 @@ def _hareket_ekle(gunler, kas, satir, haftalik, aralik, seanslar, supersetler, k
                 superset_ata(deneme)
             sure = denetim.seans_suresi(deneme)
             if sure <= denetim.sure_ust(kisisel):
-                adaylar.append((yabanci, sure, gi, n))
+                adaylar.append((yabanci, cakisma, sure, gi, n))
                 break
     if not adaylar:
         return False

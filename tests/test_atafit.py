@@ -796,3 +796,12 @@ def test_oncelik_koruma_programi():
     d = D.denetle({"gunler": gunler, "gun_sayisi": ayar["seans"], "mezosiklus": mezosiklus(3),
                    "kisisel": ayar["kisisel"], "koruma": True}, 3, ayar["oncelik"])
     assert next(o for o in d["olcutler"] if o["id"] == "oncelik")["gecti"]
+    # iki alt vücut önceliği, kişisel sınır yok: öncelik ölçütü geçer, eksik kalan yalnızca koruma hacmi
+    for gun in (4, 6):
+        program, ayar = program_olustur(2, "kas_kazanimi", gun, ["bacak", "baldır"], yas=25)
+        gunler = [{"gun": g, "hareketler": t.to_dict("records")} for g, t in program]
+        d = D.denetle({"gunler": gunler, "gun_sayisi": ayar["seans"], "mezosiklus": mezosiklus(2),
+                       "kisisel": ayar["kisisel"], "koruma": True}, 2, ayar["oncelik"])
+        o = {x["id"]: x for x in d["olcutler"]}
+        assert o["oncelik"]["gecti"], (gun, o["oncelik"]["detay"])
+        assert all("(koruma)" in x for x in o["hacim_alt"]["detay"].split(", ") if x), (gun, o["hacim_alt"]["detay"])

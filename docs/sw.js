@@ -8,7 +8,8 @@ const KABUK = [
 ];
 
 self.addEventListener("install", e => {
-  e.waitUntil(caches.open(SURUM).then(c => c.addAll(KABUK)).then(() => self.skipWaiting()));
+  // kurulumda HTTP önbelleği atlanır: yeni sürüm eski dosyalarla kurulmasın
+  e.waitUntil(caches.open(SURUM).then(c => c.addAll(KABUK.map(u => new Request(u, { cache: "reload" })))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener("activate", e => {

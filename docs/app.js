@@ -11,7 +11,8 @@ let adim = 1, sonProfil = null, sonRapor = null;
 
 // Site sunucusuzdur: rapor, PDF okuma ve takip tarayıcıda, Python'la aynı modelle (docs/veri/atafit.json) çalışır.
 let yerel = null, paketHam = null;
-const yerelHazir = fetch("veri/atafit.json").then(r => r.json())
+// JSON'lar her açılışta sunucuyla doğrulanır: yeni kod eski paketle eşleşmesin
+const yerelHazir = fetch("veri/atafit.json", { cache: "no-cache" }).then(r => r.json())
   .then(paket => { paketHam = paket; yerel = AtaFitYerel.motor(paket); return yerel; })
   .catch(() => null);
 const kacis = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -815,13 +816,19 @@ async function dogrulamaYukle() {
   const kutu = $("#dogrulama-icerik");
   if (kutu.dataset.dolu) return;
   try {
-    const v = await (await fetch("veri/dogrulama.json")).json();
+    const v = await (await fetch("veri/dogrulama.json", { cache: "no-cache" })).json();
     const m = await yerelHazir;
     const olcutler = m ? m.olcutler() : [];
     const p = v.bolumler.program, k = v.bolumler.kan, s = v.bolumler.seviye, t = v.bolumler.takip || [], q = v.bolumler.soru;
     const pSon = p[p.length - 1], kSon = k[k.length - 1], tSon = t[t.length - 1];
     const qYeni = q ? q.turlar.filter(x => x.yeni !== null) : [];
     const gunler = Object.entries(pSon.gun).map(([g, x]) => `<li><b>%${Math.round(x.tamam * 100)}</b><span>${g} gün seçen ${x.n} kişi</span></li>`).join("");
+    const tavanlar = pSon.seans_set ? ["yok", "12", "14", "16", "18", "20"].filter(ad => pSon.seans_set[ad]).map(ad => { const x = pSon.seans_set[ad];
+      return `<li><b>%${kacis(Math.round(x.tamam * 100))}</b><span>${kacis(ad === "yok" ? "tavan seçmeyen" : `${ad} set seçen`)} ${kacis(x.n)} kişi</span></li>`; }).join("") : "";
+    // başarısız programlarda en sık neden: "ölçüt: bölge" anahtarı, ölçüt adı paketteki olcutler listesinden
+    const neden = Object.entries(pSon.nedenler || {}).reduce((en, x) => (!en || x[1] > en[1] ? x : en), null);
+    const nedenCumle = neden ? (() => { const [id, ...bolge] = neden[0].split(": "), o = olcutler.find(x => x.id === id);
+      return ` Başarısız programlarda en sık neden: ${kacis(o ? o.ad : id)}, ${kacis(bolge.join(": "))} (${kacis(neden[1])} program).`; })() : "";
     const govde = `
       <div class="ozet-sayilar">
         <div><b>%${Math.round(pSon.genel * 100)}</b><span>programın 12 ölçütün tamamını geçti (ilk tur %${Math.round(p[0].genel * 100)})</span></div>
@@ -830,13 +837,14 @@ async function dogrulamaYukle() {
         ${qYeni.length ? `<div><b>%${Math.round(qYeni[qYeni.length - 1].yeni * 100)}</b><span>soru motorunun ilk kez gördüğü sorularda doğru cevap (ilk ölçüm %${Math.round(qYeni[0].yeni * 100)})</span></div>` : ""}
       </div>
       <div class="kart"><h3 style="margin-top:0">Program kalitesi, tur tur</h3>
-        <p class="ipucu">${v.n} simüle kas kazanımı profili (yaş, cinsiyet, seviye, haftalık gün, öncelikli bölge rastgele). Her tur bir düzeltmeden sonraki ölçüm; noktanın üstüne gelince ne değiştiği görünür.</p>
+        <p class="ipucu">${v.n} simüle kas kazanımı profili (yaş, cinsiyet, seviye, haftalık gün, öncelikli bölge rastgele; Tur 11'den beri bir antrenmandaki set tavanı da). Her tur bir düzeltmeden sonraki ölçüm; noktanın üstüne gelince ne değiştiği görünür.</p>
         ${cizgiGrafik(p, t => t.genel * 100, "Tüm ölçütleri geçen program yüzdesi")}
         <ol class="tur-listesi">${p.map(t => `<li><b>${kacis(t.tur)}</b> ${kacis(t.aciklama)}</li>`).join("")}</ol></div>
       <div class="kart"><h3 style="margin-top:0">Ölçüt başına geçme oranı (%)</h3>${isiTablo(p, olcutler)}</div>
       <div class="kart"><h3 style="margin-top:0">Son turda gün sayısına göre</h3><ul class="gun-kirilim">${gunler}</ul>
         <p class="ipucu" style="margin-top:12px">${(() => { const [g, x] = Object.entries(pSon.gun).filter(([, x]) => x.n).sort((a, b) => a[1].tamam - b[1].tamam)[0];
-          return `En düşük oran haftada ${g} gün seçenlerde (%${Math.round(x.tamam * 100)}): az günde bir kasın haftalık hedef seti, seans süresine ve bir seansta 11 set sınırına sığmıyor. Rapor bu kişilere gün sayısının nedenini yazar.`; })()}</p></div>
+          return `En düşük oran haftada ${kacis(g)} gün seçenlerde (%${kacis(Math.round(x.tamam * 100))}).${nedenCumle}`; })()}</p></div>
+      ${tavanlar ? `<div class="kart"><h3 style="margin-top:0">Son turda set tavanına göre</h3><ul class="gun-kirilim">${tavanlar}</ul></div>` : ""}
       ${yillikKart(v.bolumler.yillik)}
       <div class="kart"><h3 style="margin-top:0">Tahlil okuyucu</h3>${cizgiGrafik(k, t => t.rapor_tam * 100, "Hatasız okunan rapor yüzdesi", 560)}
         <ol class="tur-listesi">${k.map(t => `<li><b>${kacis(t.tur)}</b> ${kacis(t.aciklama)}</li>`).join("")}</ol>
@@ -870,10 +878,10 @@ async function guncellemelerYukle() {
   const kutu = $("#guncellemeler-icerik");
   if (kutu.dataset.dolu) return;
   try {
-    const v = await (await fetch("veri/guncellemeler.json")).json();
+    const v = await (await fetch("veri/guncellemeler.json", { cache: "no-cache" })).json();
     kutu.innerHTML = v.guncellemeler.map(g => `
       <div class="kart"><h3 style="margin-top:0">${kacis(g.baslik)} ${g.etiket ? `<span class="etiket">${kacis(g.etiket)}</span>` : ""}</h3>
-        <p class="ipucu" style="margin-top:0">${kacis(new Date(g.tarih).toLocaleDateString("tr-TR", { day: "numeric", month: "long", year: "numeric" }))}</p>
+        <p class="ipucu" style="margin-top:0">${kacis(new Date(g.tarih).toLocaleDateString("tr-TR", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }))}</p>
         <ul>${g.maddeler.map(m => `<li>${kacis(m)}</li>`).join("")}</ul></div>`).join("");
     kutu.dataset.dolu = "1";
   } catch (err) {

@@ -33,13 +33,15 @@ SSS = [
                   "haftada kac set"],
          cevap="Haftalık set arttıkça büyüme artıyor ama her ek setin katkısı azalıyor. Haftada 10 ve üzeri set, "
                "5'ten aza göre belirgin daha çok büyüme sağladı. AtaFit seviyene ve haftalık gün sayına göre kas "
-               "başına 3-20 set hedefler; bir seans en fazla 17 set olduğundan az günde hedef düşük kalır. Doğrudan çalışan set 1, yardımcı set 0,5 sayılır.",
+               "başına 3-20 set hedefler; bir seans en fazla 17 set (bir antrenmandaki set tavanını seçtiysen o sayı) "
+               "olduğundan az günde hedef düşük kalır. Doğrudan çalışan set 1, yardımcı set 0,5 sayılır.",
          kaynak=["schoenfeld2017_hacim", "pelland2026", "baz2022_hacim"], kisisel="hacim"),
     dict(id="iki_set", konu="Program", soru="Neden her harekette sadece 2 set var?",
          anahtar=["2 set", "iki set", "az set", "sadece 2", "neden 2", "neden iki", "3 set", "4 set", "set az"],
          cevap="Old school düzen: az set, yüksek efor. Büyümeyi belirleyen kas başına haftalık toplam set ve setlerin "
                "tükenişe yakınlığı; bir seansta bir kasa yaklaşık 11 setten sonra getiri belirgin düzleşiyor. "
-               "Bir kas hedefin altında kalırsa program o kasa set ya da hareket ekler.",
+               "Bir kas hedefin altında kalırsa program o kasa set ya da hareket ekler. Orta ve ileri seviyede bölge "
+               "seçtiysen öncelikli olmayan bölgelerin hareketleri bilerek 1-2 set alır: amaç o kasları korumak.",
          kaynak=["remmert2025", "pelland2026", "refalo2023"], kisisel="hacim"),
     dict(id="tekrar", konu="Program", soru="Kaç tekrar yapmalıyım?",
          anahtar=["kac tekrar", "tekrar$", "tekrar sayisi", "tekrar araligi", "rep", "agir mi hafif", "dusuk tekrar",

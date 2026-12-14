@@ -144,9 +144,10 @@ function halterYap(tur) {
     kovan.position.y = s * (ic + (boy / 2 - ic) / 2);
     g.add(kovan);
     const p1 = silindir(plakaR, 0.055, "plaka", 40);
+    p1.userData.ad = "plaka";
     p1.position.y = s * (ic + 0.04);
     g.add(p1);
-    if (!ez) { const p2 = silindir(plakaR * 0.72, 0.035, "plaka", 40); p2.position.y = s * (ic + 0.1); g.add(p2); }
+    if (!ez) { const p2 = silindir(plakaR * 0.72, 0.035, "plaka", 40); p2.userData.ad = "plaka"; p2.position.y = s * (ic + 0.1); g.add(p2); }
   });
   return g;
 }
@@ -157,12 +158,22 @@ function dambilYap() {
   return g;
 }
 
+// Parçalara ad verir (testler çarpışmayı parça parça ölçer; tutulan parçalar elle iç içe olabilir)
+function etiket(nesne, ad, tutulan = false) {
+  nesne.traverse(o => {
+    if (!o.isMesh) return;
+    if (o.userData.ad) { o.userData.tutulan = false; return; }   // önceden adlanmış parça (plaka) tutulmaz
+    o.userData.ad = ad; o.userData.tutulan = tutulan;
+  });
+  return nesne;
+}
+
 // Ekipman tanımından sahne nesneleri; her biri "guncelle(n)" ile her karede yerleşir
-function ekipmanKur(liste, grup) {
+export function ekipmanKur(liste, grup) {
   const parcalar = [];
   (liste || []).forEach(e => {
     if (e.tur === "halter" || e.tur === "ez") {
-      const h = halterYap(e.tur); grup.add(h);
+      const h = etiket(halterYap(e.tur), "halter", true); grup.add(h);
       parcalar.push(n => {
         let merkez, eksen;
         if (e.yer === "sirt") { merkez = n.sirt; eksen = n.sol; }
@@ -173,69 +184,97 @@ function ekipmanKur(liste, grup) {
     } else if (e.tur === "dambil") {
       // tutamak: makine kolu (yalnızca tutma yeri)
       ["l", "r"].forEach(y => {
-        const d = e.tutamak ? silindir(0.018, 0.16, "koyu") : dambilYap(); grup.add(d);
+        const d = etiket(e.tutamak ? silindir(0.018, 0.16, "koyu") : dambilYap(), "dambil", true); grup.add(d);
         parcalar.push(n => eksenle(d, n[`el_${y}`], n[`kavrama_${y}`]));
       });
     } else if (e.tur === "dambil_tek") {
-      // İki elle tutulan tek dambıl: ön kollar boyunca durur
-      const d = dambilYap(); grup.add(d);
-      parcalar.push(n => eksenle(d, n.eller, n.onKol_l.clone().add(n.onKol_r)));
+      // İki elle tutulan tek dambıl: üst plaka avuçların üstüne oturur, dambıl dikey olarak aşağı sarkar
+      const d = etiket(dambilYap(), "dambil", true); grup.add(d);
+      const yukari = new THREE.Vector3(0, 1, 0);
+      parcalar.push(n => eksenle(d, n.eller.clone().addScaledVector(yukari, -0.075), yukari));
     } else if (e.tur === "tutamak") {
-      const boy = e.boy || 0.5;
-      const bar = silindir(0.014, boy, "metal"); grup.add(bar);
-      const ip = silindir(0.004, 1, "kablo", 8); grup.add(ip);
+      // Düz bar ya da dar (V) tutamak: dar olanda her elde bir kavrama, ikisi kabloya doğru birleşir
+      const ip = etiket(silindir(0.004, 1, "kablo", 8), "kablo"); grup.add(ip);
       const ucNokta = new THREE.Vector3(...e.kablo);
-      const makara = silindir(0.045, 0.03, "koyu"); grup.add(makara);
+      const makara = etiket(silindir(0.045, 0.03, "koyu"), "makara"); grup.add(makara);
       eksenle(makara, ucNokta, new THREE.Vector3(1, 0, 0));
+      const cubuk = (r, boy) => { const c = etiket(silindir(r, boy, "metal"), "tutamak", true); grup.add(c); return c; };
+      const bar = e.dar ? null : cubuk(0.014, e.boy || 0.5);
+      const kavrama = e.dar ? [cubuk(0.016, 0.12), cubuk(0.016, 0.12)] : [];
+      const kol = e.dar ? [cubuk(0.01, 1), cubuk(0.01, 1)] : [];
       parcalar.push(n => {
-        const eksen = e.dar ? n.ileri.clone() : n.el_l.clone().sub(n.el_r);
-        eksenle(bar, n.eller, eksen.lengthSq() > 1e-6 ? eksen : n.sol);
-        const yon = n.eller.clone().sub(ucNokta);
+        let bag = n.eller;
+        if (e.dar) {
+          bag = n.eller.clone().addScaledVector(ucNokta.clone().sub(n.eller).normalize(), 0.1);
+          ["l", "r"].forEach((y, i) => {
+            eksenle(kavrama[i], n[`el_${y}`], n[`kavrama_${y}`]);
+            const d = bag.clone().sub(n[`el_${y}`]);
+            kol[i].scale.set(1, Math.max(d.length(), 0.01), 1);
+            eksenle(kol[i], n[`el_${y}`].clone().addScaledVector(d, 0.5), d);
+          });
+        } else {
+          const eksen = n.el_l.clone().sub(n.el_r);
+          eksenle(bar, n.eller, eksen.lengthSq() > 1e-6 ? eksen : n.sol);
+        }
+        const yon = bag.clone().sub(ucNokta);
         ip.scale.set(1, yon.length(), 1);
         eksenle(ip, ucNokta.clone().addScaledVector(yon, 0.5), yon);
       });
     } else if (e.tur === "ped") {
       // Silindir ped: bilek önü/arkası (makine leg extension, leg curl) ya da diz üstü (oturarak calf raise)
-      const ped = silindir(e.r || 0.05, e.boy || 0.42, "minder"); grup.add(ped);
+      // diz pedinde eller pedin üstünde durur (tutulan: elle temas çarpışma sayılmaz)
+      const ped = etiket(silindir(e.r || 0.05, e.boy || 0.42, "minder"), "ped", e.yer === "diz"); grup.add(ped);
       parcalar.push(n => {
         let m;
-        if (e.yer === "diz") m = n.diz_l.clone().add(n.diz_r).multiplyScalar(0.5).lerp(n.kalca_l.clone().add(n.kalca_r).multiplyScalar(0.5), 0.18).addScaledVector(n.uylukUst, 0.1);
-        else m = n.bilek_l.clone().add(n.bilek_r).multiplyScalar(0.5).lerp(n.diz_l.clone().add(n.diz_r).multiplyScalar(0.5), 0.12).addScaledVector(n.kavalOn, (e.taraf || 1) * 0.085);
+        if (e.yer === "diz") m = n.diz_l.clone().add(n.diz_r).multiplyScalar(0.5).lerp(n.kalca_l.clone().add(n.kalca_r).multiplyScalar(0.5), 0.18).addScaledVector(n.uylukUst, 0.12);
+        else m = n.bilek_l.clone().add(n.bilek_r).multiplyScalar(0.5).lerp(n.diz_l.clone().add(n.diz_r).multiplyScalar(0.5), 0.18).addScaledVector(n.kavalOn, (e.taraf || 1) * 0.11);
         eksenle(ped, m, n.sol);
       });
     } else if (e.tur === "ayaklik") {
       // Leg press ve hack squat platformu: ayak tabanının altında, tabana paralel
-      const p = kutu([0.7, 0.03, 0.5], "iskelet"); grup.add(p);
+      const p = etiket(kutu([0.7, 0.03, 0.5], "iskelet"), "ayaklik"); grup.add(p);
       parcalar.push(n => {
         const t = n.taban;
         const merkez = t.reduce((a, v) => a.add(v), new THREE.Vector3()).multiplyScalar(1 / t.length);
         const boy = t[2].clone().sub(t[0]).normalize();
-        const normal = boy.clone().cross(n.sol).normalize().negate();
-        p.position.copy(merkez).addScaledVector(normal, -0.02);
+        // normal ayak bileğinden tabana doğru (platform tabanın dış yüzünde durur)
+        const normal = boy.clone().cross(n.sol).normalize();
+        if (normal.dot(merkez.clone().sub(n.bilek_l.clone().add(n.bilek_r).multiplyScalar(0.5))) < 0) normal.negate();
+        p.position.copy(merkez).addScaledVector(normal, 0.016);
         p.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(n.sol, normal, n.sol.clone().cross(normal)));
       });
     } else if (e.tur === "sirtped") {
       // Hack squat: sırta ve omuzlara dayanan kızak; gövdeyle birlikte hareket eder
-      const p = kutu([0.5, 0.95, 0.07], "minder"); grup.add(p);
-      const omuzluk = [-1, 1].map(() => { const o = kutu([0.11, 0.07, 0.16], "minder"); grup.add(o); return o; });
+      const p = etiket(kutu([0.5, 0.95, 0.07], "minder"), "sirtped"); grup.add(p);
+      const omuzluk = [-1, 1].map(() => { const o = etiket(kutu([0.09, 0.07, 0.16], "minder"), "sirtped"); grup.add(o); return o; });
+      // omuzluğun yanındaki tutamaklar: eller bunları kavrar, kısa bir boru omuzluğa bağlar
+      const kulp = [0, 1].map(() => { const k = etiket(silindir(0.016, 0.12, "koyu"), "tutamak", true); grup.add(k); return k; });
+      const bag = [0, 1].map(() => { const k = etiket(silindir(0.012, 1, "iskelet", 12), "boru"); grup.add(k); return k; });
       parcalar.push(n => {
         const yuk = n.gogusYon, geri = n.gogusOn.clone().negate();
-        const m = n.legen.clone().lerp(n.boyun, 0.5).addScaledVector(geri, 0.15);
+        const m = n.legen.clone().lerp(n.boyun, 0.5).addScaledVector(geri, 0.175);
         p.position.copy(m);
         p.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(n.sol, yuk, n.sol.clone().cross(yuk)));
         omuzluk.forEach((o, i) => {
-          o.position.copy(n[i ? "omuz_r" : "omuz_l"]).addScaledVector(yuk, 0.09).addScaledVector(geri, 0.02);
+          // omuzluk kürek üstüne, eklemin biraz içine oturur (kol yana açılınca deltoide girmesin)
+          o.position.copy(n[i ? "omuz_r" : "omuz_l"]).addScaledVector(yuk, 0.125).addScaledVector(geri, 0.02).addScaledVector(n.sol, i ? 0.02 : -0.02);
           o.quaternion.copy(p.quaternion);
+          const y = i ? "r" : "l", el = n[`el_${y}`];
+          eksenle(kulp[i], el, n[`kavrama_${y}`]);
+          const uc = o.position.clone().addScaledVector(n.sol, i ? -0.045 : 0.045);
+          const d = el.clone().addScaledVector(n[`kavrama_${y}`], 0.06).sub(uc);
+          bag[i].scale.set(1, Math.max(d.length(), 0.01), 1);
+          eksenle(bag[i], uc.clone().addScaledVector(d, 0.5), d);
         });
       });
     } else if (e.tur === "kutu") {
-      const k = kutu(e.b, e.m || "minder");
+      const k = etiket(kutu(e.b, e.m || "minder"), e.ad || (e.m === "iskelet" ? "iskelet" : "minder"), !!e.tutulan);
       k.position.set(...e.k);
       if (e.ax) k.rotation.x = e.ax * Math.PI / 180;
       grup.add(k);
     } else if (e.tur === "boru") {
       const a = new THREE.Vector3(...e.a), b = new THREE.Vector3(...e.b), d = b.clone().sub(a);
-      const s = silindir(e.r || 0.022, d.length(), e.m || "iskelet", 16);
+      const s = etiket(silindir(e.r || 0.022, d.length(), e.m || "iskelet", 16), e.ad || "boru", !!e.tutulan);
       eksenle(s, a.clone().addScaledVector(d, 0.5), d);
       grup.add(s);
     }
@@ -265,22 +304,39 @@ export async function oynatici(kutuEl, h, ad, azHareket) {
   const P = h.poz3d;
   const parcalar = ekipmanKur(P.ekipman, S.ekipman);
 
-  // Kamera hedefi: iki pozun gövde merkezlerinin ortası
-  const merkez = new THREE.Vector3();
-  [P.baslangic, P.bitis].forEach(p => {
+  // Kamera: hareketin bütün evrelerinde gövdeyi ve ekipmanı içine alan kutu. Her görünüşte kutunun köşeleri
+  // kadraja sığacak kadar uzaklaşır; baş, bar ve ayaklar kesilmez (eski sabit yükseklik sınırı başı kesiyordu).
+  const kapsam = new THREE.Box3(), parca = new THREE.Box3(), boyut = new THREE.Vector3();
+  const PAY = { el_l: 0.09, el_r: 0.09, dirsek_l: 0.07, dirsek_r: 0.07, omuz_l: 0.09, omuz_r: 0.09, legen: 0.16,
+    diz_l: 0.08, diz_r: 0.08, bilek_l: 0.08, bilek_r: 0.08, parmak_l: 0.06, parmak_r: 0.06 };
+  for (let i = 0; i <= 8; i++) {
+    const p = pozAt(P, i / 8);
     const n = S.cozucu.uygula(p, p.kok || P.kok);
-    merkez.add(n.legen.clone().lerp(n.boyun, 0.3)).add(n.eller.clone().lerp(n.legen, 0.5));
-  });
-  merkez.multiplyScalar(0.25);
-  merkez.y = Math.max(0.55, Math.min(1.1, merkez.y));
+    const ekle = (v, r) => kapsam.union(parca.setFromCenterAndSize(v, boyut.setScalar(2 * r)));
+    Object.entries(PAY).forEach(([k, r]) => ekle(n[k], r));
+    ekle(n.bas.clone().add(n.bas.clone().sub(n.boyun).normalize().multiplyScalar(0.11)), 0.13);   // başın tepesi
+    parcalar.forEach(f => f(n));
+    S.ekipman.updateMatrixWorld(true);
+    if (S.ekipman.children.length) kapsam.union(parca.setFromObject(S.ekipman));
+  }
+  const merkez = kapsam.getCenter(new THREE.Vector3());
+  const koseler = [0, 1, 2, 3, 4, 5, 6, 7].map(i => new THREE.Vector3(
+    i & 1 ? kapsam.max.x : kapsam.min.x, i & 2 ? kapsam.max.y : kapsam.min.y, i & 4 ? kapsam.max.z : kapsam.min.z).sub(merkez));
+  const sigdir = v => {
+    const sag = new THREE.Vector3(0, 1, 0).cross(v).normalize(), ust = v.clone().cross(sag);
+    const tanD = Math.tan(S.kamera.fov * Math.PI / 360), tanY = tanD * S.kamera.aspect;
+    return koseler.reduce((d, c) => {
+      const z = c.dot(v);
+      return Math.max(d, z + Math.abs(c.dot(ust)) / tanD, z + Math.abs(c.dot(sag)) / tanY);
+    }, 0) * 1.06;
+  };
   const gorunus = ad => {
-    const v = GORUNUS[ad] || GORUNUS.yan, uz = P.uzaklik || 3.6;
-    S.kamera.position.copy(merkez).add(new THREE.Vector3(...v).normalize().multiplyScalar(uz));
+    const v = new THREE.Vector3(...(GORUNUS[ad] || GORUNUS.yan)).normalize();
+    S.kamera.position.copy(merkez).addScaledVector(v, Math.max(2.4, sigdir(v)));
     S.kontrol.target.copy(merkez);
     S.kontrol.update();
     kutuEl.querySelectorAll(".uc-gorunus").forEach(b => b.setAttribute("aria-pressed", b.dataset.gorunus === ad));
   };
-  gorunus(P.gorunus || "capraz");
 
   const boyutla = () => {
     const w = sahneEl.clientWidth || 480, hgt = sahneEl.clientHeight || Math.round(w * 0.72);
@@ -289,6 +345,7 @@ export async function oynatici(kutuEl, h, ad, azHareket) {
     S.kamera.updateProjectionMatrix();
   };
   boyutla();
+  gorunus(P.gorunus || "capraz");
   const gozcu = new ResizeObserver(boyutla);
   gozcu.observe(sahneEl);
 

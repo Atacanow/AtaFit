@@ -37,7 +37,7 @@ function iskeletKur() {
 
 const paket = JSON.parse(readFileSync(path.join(kok, "docs/veri/atafit.json"), "utf8"));
 const POZ = process.env.AF_POZ ? JSON.parse(readFileSync(process.env.AF_POZ, "utf8"))
-  : Object.fromEntries(Object.entries(paket.form.hareketler).map(([k, v]) => [k, v.poz3d]));
+  : Object.fromEntries(Object.entries(paket.kurallar.form.hareketler).map(([k, v]) => [k, v.poz3d]));
 const EVRELER = [0, 0.125, 0.25, 0.375, 0.5, 0.625, 0.75, 0.875, 1];   // her hareket bu evrelerde kurulur (0 başlangıç, 1 bitiş)
 const istenen = process.argv.slice(2);
 const kemikler = iskeletKur();
@@ -57,7 +57,7 @@ for (const [anahtar, h] of Object.entries(POZ)) {
                 el_l: xyz(n.el_l), el_r: xyz(n.el_r), eller: xyz(n.eller), sirt: xyz(n.sirt),
                 bilek_l: xyz(n.bilek_l), bilek_r: xyz(n.bilek_r), parmak_l: xyz(n.parmak_l), parmak_r: xyz(n.parmak_r),
                 omuz_l: xyz(n.omuz_l), kalca_l: xyz(n.kalca_l), diz_l: xyz(n.diz_l), dirsek_l: xyz(n.dirsek_l),
-                bas: xyz(n.bas), legen: xyz(n.legen), taban: n.taban.map(xyz),
+                bas: xyz(n.bas), legen: xyz(n.legen), taban: n.taban.map(xyz), kavrama_l: xyz(n.kavrama_l),
                 fark: Object.fromEntries(Object.entries(n.fark).map(([k, v]) => [k, yuvarla(v)])) };
     // En alçak vücut noktası (zeminin altına girmemeli)
     const t = n.taban;   // [topuk, parmak kökü, parmak ucu] sol, sonra sağ

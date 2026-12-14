@@ -573,6 +573,75 @@ def test_3b_deadlift_squat_formu(tmp_path):
     assert abs(s["row"][0]["eller"][2] - s["row"][0]["orta_ayak"]) < 0.03
 
 
+def test_3b_duraklar_ayni_alanlari_tasiyor():
+    """Oynatıcı yalnızca iki durakta da yazılan sayıları ara değerle geçirir; bir durakta eksik kalan alan hareket boyunca
+    son değerinde donar (calf raise'te topuk hiç kalkmıyordu). Bütün duraklar aynı alanları taşımalı."""
+    from atafit.poz3d import POZ3D
+
+    def alanlar(poz):
+        return {(k, a) for k, v in poz.items() for a in (v if isinstance(v, dict) else [None])}
+
+    for k, h in POZ3D.items():
+        duraklar = [h["baslangic"], *(a["poz"] for a in h.get("ara", [])), h["bitis"]]
+        ilk = alanlar(duraklar[0])
+        assert all(alanlar(d) == ilk for d in duraklar), k
+        assert all(0 < a["u"] < 1 for a in h.get("ara", [])), k
+
+
+# Hareketin tam yapıldığını gösteren en küçük açıklıklar (eklem açısı derece, yol metre); ölçüler poz3d_kontrol.mjs'ten
+ROM_DIRSEK = {"bench": 110, "incline": 110, "incline_db": 90, "dips": 90, "military": 120, "omuz_press": 120,
+              "barfiks": 120, "lat": 110, "lat_dar": 100, "row": 100, "kablo_row": 90, "barbell_curl": 110, "hammer": 110,
+              "incline_curl": 110, "preacher": 90, "skull": 90, "overhead": 80, "pushdown": 90}
+ROM_DIZ = {"deadlift": 60, "squat": 110, "hack": 100, "leg_press": 80, "bulgarian": 55, "leg_ext": 80, "leg_curl": 85,
+           "leg_curl_yat": 95}
+ROM_KALCA = {"deadlift": 120, "rdl": 80, "squat": 90, "hip_thrust": 38, "bacak_kaldir": 85}
+EL_YOLU = {"fly": 0.6, "lateral": 0.6, "delt_fly": 0.6, "wrist": 0.09}       # elin baştan sona yer değiştirmesi
+TOPUK = {"calf": 0.12, "calf_otur": 0.15}                                      # topuğun kalkışı
+OMUZ = {"karin": 0.12, "dips": 0.22, "barfiks": 0.45}                         # omzun inişi ya da kalkışı
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node yok")
+def test_3b_hareketler_tam_yapiliyor(tmp_path):
+    """Her gösterim hareketi tam açıklıkta yapar (yarım tekrar ya da donmuş eklem yok)."""
+    s = _poz3d_olc(tmp_path)
+
+    def aralik(k, f):
+        v = [f(o) for o in s[k]]
+        return max(v) - min(v)
+
+    for tablo, olc in ((ROM_DIRSEK, lambda o: o["acilar"]["dirsek_l"]), (ROM_DIZ, lambda o: o["acilar"]["diz_l"]),
+                       (ROM_KALCA, lambda o: o["acilar"]["kalca_l"]), (TOPUK, lambda o: o["taban"][0][1]),
+                       (OMUZ, lambda o: o["omuz_l"][1])):
+        for k, en_az in tablo.items():
+            assert aralik(k, olc) >= en_az, (k, round(aralik(k, olc), 3), en_az)
+    for k, en_az in EL_YOLU.items():
+        a, b = s[k][0]["el_l"], s[k][-1]["el_l"]
+        assert sum((a[i] - b[i]) ** 2 for i in range(3)) ** 0.5 >= en_az, k
+    # presler kilitte, çekişler en üstte kol düz
+    for k in ("bench", "incline", "military", "omuz_press", "barfiks", "lat", "pushdown", "skull"):
+        assert min(o["acilar"]["dirsek_l"] for o in s[k]) < 15, k
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node yok")
+def test_3b_cisimler_birbirine_girmiyor(tmp_path):
+    """Derinin her köşesi her evrede ekipmanın içine en çok 1,5 cm girer (ped ve minder temasında yumuşama payı);
+    ön kol ve el gövdeye, başa ya da bacağa girmez; eller tuttuğu ekipmanın üstündedir (avuç ortası en çok 3 cm)."""
+    from atafit.poz3d import POZ3D
+    dosya = tmp_path / "poz.json"
+    dosya.write_text(json.dumps(POZ3D), encoding="utf8")
+    cikti = subprocess.run(["node", str(KOK / "tests" / "poz3d_carpisma.mjs")], capture_output=True, text=True,
+                           encoding="utf8", check=True, env={**os.environ, "AF_POZ": str(dosya), "AF_EVRE": "9"})
+    sonuc = json.loads(cikti.stdout)
+    assert set(sonuc) == set(POZ3D)
+    for k, kareler in sonuc.items():
+        for o in kareler:
+            yer = f"{k} u={o['u']}"
+            assert all(v <= 0.015 for v in o["ekipman"].values()), (yer, o["ekipman"])
+            assert all(v <= 0.015 for v in o["kendi"].values()), (yer, o["kendi"])
+            if k != "karin":                                    # mekik: eller başın yanında, tutulan bir şey yok
+                assert max(o["tutus"]) <= 0.03, (yer, o["tutus"])
+
+
 def test_gosterim_paketi_tarayiciya_gidiyor():
     from atafit import web_paketi
     paket = web_paketi.kurallar()["form"]

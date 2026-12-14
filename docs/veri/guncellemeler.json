@@ -13,6 +13,16 @@
         "Doğrulama sayfasına Tur 11 eklendi: programlar bu kez bir antrenmandaki set tavanını seçen profillerle de sınandı.",
         "Bu Güncellemeler sekmesi eklendi; bundan sonraki her değişiklik burada yer alacak."
       ]
+    },
+    {
+      "tarih": "2026-12-14",
+      "baslik": "3B hareket gösterimleri düzeltildi",
+      "maddeler": [
+        "36 hareketin pozu çarpışma ve hareket açıklığı simülasyonuyla yeniden ayarlandı.",
+        "Ekipman artık vücudun içinden geçmiyor.",
+        "Tekrarlar tam açıklıkta.",
+        "Kamera başı ve barı kesmiyor."
+      ]
     }
   ]
 }

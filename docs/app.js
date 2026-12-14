@@ -187,9 +187,11 @@ $("#bolgeler").addEventListener("click", e => {
 /* ------------------------------------------------ kişisel sınırlar */
 yerelHazir.then(m => {
   if (!m) return;
-  const { set_tavanlari, seans_sureleri } = m.kisiselSecenekler();
+  const { set_tavanlari, seans_sureleri, seans_set_secenekleri } = m.kisiselSecenekler();
   $("#set-tavani").insertAdjacentHTML("beforeend", set_tavanlari.map(s =>
     `<label><input type="radio" name="set_tavani" value="${s}"><span>${s}</span></label>`).join(""));
+  $("#seans-set").insertAdjacentHTML("beforeend", seans_set_secenekleri.map(s =>
+    `<label><input type="radio" name="seans_set" value="${s}"><span>${s}</span></label>`).join(""));
   $("#seans-dk").insertAdjacentHTML("afterbegin", seans_sureleri.filter(d => d < 80).map(d =>
     `<label><input type="radio" name="seans_dk" value="${d}"><span>${d} dk</span></label>`).join(""));
   const gruplar = {};
@@ -218,6 +220,7 @@ function profilTopla() {
     hedef: form.hedef.value, zayif_bolgeler: $$(".bolge[aria-pressed=true]").map(b => b.dataset.bolge),
     kisisel: {
       set_tavani: form.set_tavani.value ? Number(form.set_tavani.value) : null,
+      seans_set: form.seans_set.value ? Number(form.seans_set.value) : null,
       seans_dk: form.seans_dk.value ? Number(form.seans_dk.value) : null,
       kacinilan: $$("[data-kacin][aria-pressed=true]").map(b => b.dataset.kacin),
     },
@@ -454,6 +457,7 @@ function kisiselOzet(k) {
   if (!k) return "";
   const parca = [];
   if (k.set_tavani) parca.push(`kas başına haftada en fazla ${k.set_tavani} set`);
+  if (k.seans_set) parca.push(`seansta en fazla ${k.seans_set} set`);
   if (k.seans_dk) parca.push(`seans ${k.seans_dk} dakikayı geçmiyor`);
   if (k.kacinilan && k.kacinilan.length) parca.push(`${k.kacinilan.length} hareket yerine alternatifi kondu`);
   return parca.length ? `<p class="kisisel-ozet"><b>Senin sınırların:</b> ${kacis(parca.join(" · "))}</p>` : "";
@@ -676,7 +680,8 @@ $(".sayfa-ici").addEventListener("click", e => {
 
 /* ------------------------------------------------ bilim sayfası */
 const BILIM_GRUPLAR = [
-  ["Hacim ve sıklık", ["schoenfeld2017_hacim", "baz2022_hacim", "pelland2026", "remmert2025", "scarpelli2022", "hammarstrom2020", "schoenfeld2016_frekans", "ramos_campo2024", "acsm2009"]],
+  ["Hacim ve sıklık", ["schoenfeld2017_hacim", "baz2022_hacim", "pelland2026", "remmert2025", "scarpelli2022", "hammarstrom2020", "schoenfeld2016_frekans", "ramos_campo2024", "acsm2009",
+    "krieger2010", "schoenfeld2019_hacim", "bickel2011", "spiering2021"]],
   ["Hareket seçimi", ["maeo2021", "maeo2023", "kinoshita2023", "wolf2023", "simao2012", "nunes2021", "thomas2018", "zhang2025",
     "fry2003", "noteboom2024", "madsen1984", "kubo2019", "plotkin2023_kalca", "green2007",
     "schoenfeld_grgic2020", "escamilla2001_diz", "hartmann2013", "edington2018"]],

@@ -141,7 +141,7 @@
 
           <fieldset class="adim gizli" data-adim="5">
             <legend>Hangi bölgelerin geride?</legend>
-            <p class="aciklama">Seçtiğin bölgeler seansın başına alınır ve fazladan set alır. Haftada 2-3 gün çalışıyorsan ilk seçtiğine öncelik verilir. Hiçbirini seçmeyebilirsin.</p>
+            <p class="aciklama">Seçtiğin bölgeler seansın başına alınır ve hareket başına 3 set alır; diğer bölgeler kaslarını koruyacak kadar set alır. Haftada 2-3 gün çalışıyorsan ilk seçtiğine öncelik verilir. Hiçbirini seçmeyebilirsin.</p>
             <div class="bolgeler" id="bolgeler"></div>
           </fieldset>
 
@@ -154,6 +154,13 @@
                 <label><input type="radio" name="set_tavani" value="" checked><span>Bilmiyorum</span></label>
               </div>
               <p class="ipucu">Bir sonraki antrenmanda o kas hâlâ yorgunsa ya da ağırlıkların düşüyorsa sınırını aşmışsın demektir. Bilmiyorsan seviyene göre seçilir.</p>
+            </div>
+            <div class="soru">
+              <span class="soru-baslik" id="seans-set-baslik">Bir antrenmanda toplam en fazla kaç set yapıyorsun?</span>
+              <div class="cipler" role="radiogroup" aria-labelledby="seans-set-baslik" id="seans-set">
+                <label><input type="radio" name="seans_set" value="" checked><span>Bilmiyorum</span></label>
+              </div>
+              <p class="ipucu">Isınma setleri hariç, bütün hareketlerin çalışma setleri. Bilmiyorsan en fazla 17 set olur.</p>
             </div>
             <div class="soru">
               <span class="soru-baslik" id="seans-baslik">Bir antrenmana ne kadar vaktin var?</span>
@@ -268,9 +275,9 @@
     <div id="form-icerik" class="form-govde"></div>
   </dialog>
   <script src="config.js?v=20261219"></script>
-  <script src="yerel.js?v=20261219"></script>
+  <script src="yerel.js?v=20261220"></script>
   <script src="poz3d.js?v=20261217"></script>
-  <script src="yz.js?v=20261218"></script>
-  <script src="app.js?v=20261219"></script>
+  <script src="yz.js?v=20261220"></script>
+  <script src="app.js?v=20261220"></script>
 </body>
 </html>

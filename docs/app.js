@@ -828,7 +828,7 @@ async function dogrulamaYukle() {
     // başarısız programlarda en sık neden: "ölçüt: bölge" anahtarı, ölçüt adı paketteki olcutler listesinden
     const neden = Object.entries(pSon.nedenler || {}).reduce((en, x) => (!en || x[1] > en[1] ? x : en), null);
     const nedenCumle = neden ? (() => { const [id, ...bolge] = neden[0].split(": "), o = olcutler.find(x => x.id === id);
-      return ` Başarısız programlarda en sık neden: ${kacis(o ? o.ad : id)}, ${kacis(bolge.join(": "))} (${kacis(neden[1])} program).`; })() : "";
+      return ` Başarısız programlarda en sık karşılanamayan ölçüt: "${kacis(o ? o.ad : id)}" (${kacis(bolge.join(": "))}, ${kacis(neden[1])} program).`; })() : "";
     const govde = `
       <div class="ozet-sayilar">
         <div><b>%${Math.round(pSon.genel * 100)}</b><span>programın 12 ölçütün tamamını geçti (ilk tur %${Math.round(p[0].genel * 100)})</span></div>

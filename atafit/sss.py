@@ -41,7 +41,8 @@ SSS = [
          cevap="Old school düzen: az set, yüksek efor. Büyümeyi belirleyen kas başına haftalık toplam set ve setlerin "
                "tükenişe yakınlığı; bir seansta bir kasa yaklaşık 11 setten sonra getiri belirgin düzleşiyor. "
                "Bir kas hedefin altında kalırsa program o kasa set ya da hareket ekler. Orta ve ileri seviyede bölge "
-               "seçtiysen öncelikli olmayan bölgelerin hareketleri bilerek 1-2 set alır: amaç o kasları korumak.",
+               "seçtiysen, 60 yaşın altındaysan ve hedefin yağ yakma değilse öncelikli olmayan bölgelerin hareketleri "
+               "bilerek 1-2 set alır: amaç o kasları korumak.",
          kaynak=["remmert2025", "pelland2026", "refalo2023"], kisisel="hacim"),
     dict(id="tekrar", konu="Program", soru="Kaç tekrar yapmalıyım?",
          anahtar=["kac tekrar", "tekrar$", "tekrar sayisi", "tekrar araligi", "rep", "agir mi hafif", "dusuk tekrar",

@@ -261,6 +261,18 @@ def test_tarayici_motoru_python_ile_ayni(ortam):
         py = json.loads(json.dumps(a.yardim_et(p), ensure_ascii=False))
         assert py["program"] == js["program"] and py["bilim"] == js["bilim"]
 
+    # süre sınırının en zor tuttuğu profiller: program motoru doğrudan, koruma açık ve kapalı
+    from atafit.program import program_olustur
+    sure_profilleri = [list(p) + [yas] for p in SURE_SINIRI_PROFILLERI for yas in (25, 65)]
+    betik8 = ("const {motor}=require(process.argv[1]);const fs=require('fs');"
+              "const m=motor(JSON.parse(fs.readFileSync(process.argv[2])));"
+              "console.log(JSON.stringify(JSON.parse(process.argv[3]).map(p=>m._program(...p).program)))")
+    js8 = json.loads(subprocess.run(["node", "-e", betik8, str(KOK / "docs" / "yerel.js"), str(paket),
+                                     json.dumps(sure_profilleri)], capture_output=True, text=True, check=True).stdout)
+    for (sv, hedef, gun, oncelik, kisisel, yas), js in zip(sure_profilleri, js8):
+        py, _ = program_olustur(sv, hedef, gun, oncelik, kisisel, yas=yas)
+        assert [(g, t.to_dict("records")) for g, t in py] == [(g["gun"], g["hareketler"]) for g in js]
+
     # 900 kullanıcılık veri seti (kişisel sınırlar, kaçınılan hareketler, öncelikler) ve döngü yenilemesi:
     # program birebir aynı, bir günde aynı hareket iki kez yok
     import pandas as pd
@@ -843,10 +855,21 @@ def test_koruma_hedefi_ve_denetim():
     assert "(koruma)" not in next(x for x in alt.split(", ") if x.startswith("omuz"))     # öncelikli kas
 
 
+# Süre sınırının en zor tuttuğu profiller (seviye, hedef, gün, öncelik, kişisel): kesmeden sonraki yük sıralaması
+# süperset eşini bozuyordu (ilk ikisi); her hareket 1 sette ve tek eklemlisi vazgeçilmezken uzun dinlenmeli kuvvet
+# seansı 30 dakikaya sığmıyordu (son ikisi, sonuncusunda Çekiş'teki bütün çok eklemliler öncelikli).
+SURE_SINIRI_PROFILLERI = [
+    (2, "kas_kazanimi", 4, ["bacak"], {"seans_dk": 30}),
+    (2, "kas_kazanimi", 4, ["bacak"], {"seans_dk": 45, "set_tavani": 10}),
+    (2, "kuvvet", 2, ["kalça"], {"seans_dk": 30}),
+    (3, "kuvvet", 4, ["sırt", "kalça"], {"seans_dk": 30}),
+]
+
+
 def test_oncelik_koruma_programi():
     from atafit import denetim as D
     import pandas as pd
-    from atafit.program import HAREKETLER, koruma_acik, mezosiklus, program_olustur
+    from atafit.program import HAREKETLER, _yuk, koruma_acik, mezosiklus, program_olustur
     set_ = lambda t: D.seans_seti(t.to_dict("records"))
     assert koruma_acik(3, "kas_kazanimi", ["omuz"], 30) and koruma_acik(2, "kuvvet", ["kol"], None)
     assert not koruma_acik(3, "kas_kazanimi", ["omuz"], 60) and not koruma_acik(3, "yag_yakma", ["omuz"], 30)
@@ -878,10 +901,22 @@ def test_oncelik_koruma_programi():
     program, _ = program_olustur(2, "kas_kazanimi", 4, ["bacak", "baldır"], {"seans_set": 12}, yas=25)
     assert all(set_(t) <= 12 for _, t in program)
     program, _ = program_olustur(2, "kas_kazanimi", 4, ["bacak"], {"seans_dk": 30}, yas=25)
-    kapali, _ = program_olustur(2, "kas_kazanimi", 4, ["bacak"], {"seans_dk": 30}, yas=65)
     sure = lambda t: D.seans_suresi(t.to_dict("records"))
-    # sinir_sirala'nın süperset yeniden eşlemesi seansı seans_dk'nın ~1 dk üstüne taşıyabiliyor (korumadan bağımsız)
-    assert all(sure(t) <= max(30, sure(k)) for (_, t), (_, k) in zip(program, kapali))
+    assert all(sure(t) <= 30 for _, t in program)
+    # süre sınırı koruma açıkken de kapalıyken de tutar: yük sıralaması süperset eşini bozunca seans uzamaz, her şey
+    # 1 sete inmiş kısa kuvvet seansında son çare olarak çok eklemli hareket çıkar (kalıbın haftadaki son hareketi değil)
+    for profil in SURE_SINIRI_PROFILLERI:
+        for yas in (25, 65):
+            program, ayar = program_olustur(*profil, yas=yas)
+            assert all(sure(t) <= profil[4]["seans_dk"] for _, t in program), (profil, yas)
+            for _, t in program:
+                sirali = [_yuk(h) for h in t.to_dict("records") if "⭐" not in h["Bölge"] and not h["Süperset"]]
+                assert sirali == sorted(sirali, reverse=True), (profil, yas)
+            gunler = [{"gun": g, "hareketler": t.to_dict("records")} for g, t in program]
+            d = D.denetle({"gunler": gunler, "gun_sayisi": ayar["seans"], "mezosiklus": mezosiklus(profil[0]),
+                           "kisisel": ayar["kisisel"], "koruma": ayar["koruma"]}, profil[0], ayar["oncelik"])
+            o = {x["id"]: x["gecti"] for x in d["olcutler"]}
+            assert o["sure"] and o["temel"], (profil, yas)
     # kaçınılan öncelikli hareketin yerine gelen ⭐ ve 3 set
     program, _ = program_olustur(3, "kas_kazanimi", 6, ["omuz"], {"kacinilan": ["military"], "seans_set": 16}, yas=30)
     yerine = pd.concat(t for _, t in program).query("Hareket == @HAREKETLER['omuz_press'][0]")

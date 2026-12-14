@@ -379,7 +379,7 @@ def program_olustur(seviye, hedef, haftalik_gun, zayif_bolgeler=(), kisisel=None
     tasma_duzelt(satirlar, seviye, zayif, kisisel, gun, koruma)
     hacim_dengele(satirlar, seviye, zayif, satir, True, kisisel, gun, koruma)
     for _, liste in satirlar:
-        sinir_sirala(liste)
+        sinir_sirala(liste, denetim.sure_ust(kisisel))
     program = [(ad, pd.DataFrame(liste)) for ad, liste in satirlar]
     return program, dict(HEDEF_AYAR[hedef], oncelik=zayif, ertelenen=ertelenen, kisisel=kisisel, seans=gun,
                          koruma=koruma)
@@ -439,14 +439,38 @@ def _yuk(h):
     return SINIR_YUKU.get(anahtar, 2)
 
 
-def sinir_sirala(liste):
-    """Seansı sinir sistemi yüküne göre sıralar: öncelikli (⭐) hareketler yerinde kalır, diğerleri kendi
-    yerlerinde yükü yüksekten düşüğe dizilir (eşitlikte mevcut sıra). Süpersetler yeniden eşlenir."""
-    yerler = [i for i, h in enumerate(liste) if "⭐" not in h["Bölge"]]
+def _yuke_gore(liste, sabit):
+    """sabit olmayan hareketler kendi yerlerinde yükü yüksekten düşüğe dizilir (eşitlikte mevcut sıra)."""
+    yerler = [i for i, h in enumerate(liste) if not sabit(h)]
     sirali = sorted((liste[i] for i in yerler), key=lambda h: -_yuk(h))
     for i, h in zip(yerler, sirali):
         liste[i] = h
+
+
+def sinir_sirala(liste, sinir=None):
+    """Seansı sinir sistemi yüküne göre sıralar: öncelikli (⭐) hareketler yerinde kalır, diğerleri kendi
+    yerlerinde yükü yüksekten düşüğe dizilir (eşitlikte mevcut sıra). Süpersetler yeniden eşlenir.
+
+    Yeniden eşleme bir süperseti bozup seansı süre sınırının (sinir, dakika) üstüne taşıyorsa sıralama süreyi
+    uzatmaz: süperset çiftleri yerinde kalır, yalnızca süpersetsiz hareketler sıralanır, çiftin içinde yükü
+    yüksek olan öne geçer. Seans süresi sıralamadan önceki süreyle aynı kalır."""
+    once, etiket = list(liste), [h["Süperset"] for h in liste]
+    once_sure = denetim.seans_suresi(liste) if sinir is not None else None
+    _yuke_gore(liste, lambda h: "⭐" in h["Bölge"])
     superset_ata(liste)
+    if sinir is None:
+        return liste
+    sure = denetim.seans_suresi(liste)
+    if sure <= sinir + 1e-9 or sure <= once_sure + 1e-9:
+        return liste
+    liste[:] = once
+    for h, e in zip(liste, etiket):
+        h["Süperset"] = e
+    _yuke_gore(liste, lambda h: "⭐" in h["Bölge"] or h["Süperset"])
+    for i in range(len(liste) - 1):
+        a, b = liste[i], liste[i + 1]
+        if a["Süperset"] and a["Süperset"] == b["Süperset"] and _yuk(b) > _yuk(a):
+            liste[i], liste[i + 1] = b, a
     return liste
 
 
@@ -495,6 +519,19 @@ def _koruma_asamasi(gunler, h, kayit, zorunlu):
     return asama
 
 
+def _son_care(gunler, h, kayit):
+    """tasma_duzelt'in son çaresi: kesilecek başka set kalmadığı halde seans kullanıcının süresini ya da seans set
+    tavanını aşıyorsa 1 setlik çok eklemli hareket çıkar. Aşama: 7 = öncelikli olmayan, 8 = öncelikli (⭐);
+    çıkarılamıyorsa None. Kasın tek hareketi ya da uzun pozisyon hareketi (_vazgecilmez) ve haftada hareket
+    kalıbının tek hareketi korunur."""
+    if h["Set"] != 1 or kayit[0] != "cok" or _vazgecilmez(gunler, h):
+        return None
+    if kayit[2] and not any(denetim.KAS_KATKI.get(x["Hareket"], ("", {}, None))[2] == kayit[2]
+                            for _, liste in gunler for x in liste if x is not h):
+        return None
+    return 8 if "⭐" in h["Bölge"] else 7
+
+
 def _ucun_altina(liste, kayit, oncelikli):
     """Hareketten bir set alınırsa öncelikli bir kasın bu seanstaki doğrudan seti ONCELIKLI_SET'in altına
     iniyorsa True."""
@@ -520,6 +557,10 @@ def tasma_duzelt(gunler, seviye, zayif, kisisel=None, seans=None, koruma=False):
     ve çıkar; bunlar yetmezse öncelikli hareketler aynı sırayla (önce 3'ün üstü 3'e) kesilir (_koruma_asamasi).
     Öncelikli olmayan 2 → 1 adımı koruma açıkken her zaman açıktır. Aynı aşamada önce, öncelikli bir kası o
     seansta 3 doğrudan setin altına düşürmeyen hareket kesilir (_ucun_altina).
+
+    Bütün bunlardan sonra seans hâlâ kullanıcının süresini ya da seans set tavanını aşıyorsa (kısa seansta uzun
+    dinlenmeli kuvvet programı gibi) son çare olarak 1 setlik çok eklemli hareket çıkar, önce öncelikli olmayan
+    (_son_care); başka bir set kesilebildiği sürece buna gelinmez.
     """
     kisisel = kisisel or {}
     aralik = denetim.dongu_araligi(seviye, seans or len(gunler), len(gunler), zayif, kisisel, koruma)
@@ -543,6 +584,8 @@ def tasma_duzelt(gunler, seviye, zayif, kisisel=None, seans=None, koruma=False):
                     continue
                 if koruma:
                     asama = _koruma_asamasi(gunler, h, kayit, zorunlu)
+                    if asama is None and uzun and zorunlu:
+                        asama = _son_care(gunler, h, kayit)
                     if asama is not None:
                         adaylar.append((asama, _ucun_altina(liste, kayit, oncelikli), kayit[0] == "cok",
                                         -h["Set"], -hi, gi, hi))
@@ -554,12 +597,14 @@ def tasma_duzelt(gunler, seviye, zayif, kisisel=None, seans=None, koruma=False):
                 elif zorunlu and kayit[0] == "tek" and not _vazgecilmez(gunler, h):
                     asama = 2
                 else:
-                    continue
+                    asama = _son_care(gunler, h, kayit) if uzun and zorunlu else None
+                    if asama is None:
+                        continue
                 adaylar.append((asama, "⭐" in h["Bölge"], kayit[0] == "cok", -h["Set"], -hi, gi, hi))
         if not adaylar:
             return gunler
         asama, *_, gi, hi = min(adaylar)
-        if asama in (2, 6):          # çıkarma aşamaları (koruma kapalıyken yalnızca 2)
+        if asama in (2, 6, 7, 8):   # çıkarma aşamaları (koruma kapalıyken 2, 7 ve 8)
             del gunler[gi][1][hi]
             superset_ata(gunler[gi][1])
         else:

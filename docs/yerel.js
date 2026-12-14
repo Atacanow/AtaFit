@@ -384,11 +384,27 @@
         ?? Object.keys(K.hareketler).find(a => K.hareketler[a][3] === h.Hareket);
       return K.sinir_yuku[ad] ?? 2;
     }
-    function sinirSirala(liste) {
-      const yerler = liste.map((h, i) => i).filter(i => !liste[i]["Bölge"].includes("⭐"));
+    function yukeGore(liste, sabit) {
+      const yerler = liste.map((h, i) => i).filter(i => !sabit(liste[i]));
       const sirali = yerler.map(i => liste[i]).map((h, i) => [-yuk(h), i, h]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map(x => x[2]);
       yerler.forEach((i, j) => { liste[i] = sirali[j]; });
+    }
+    // Yeniden eşleme bir süperseti bozup seansı süre sınırının (sinir, dk) üstüne taşıyorsa süperset çiftleri yerinde
+    // kalır, yalnızca süpersetsiz hareketler sıralanır, çiftin içinde yükü yüksek olan öne geçer (program.py sinir_sirala)
+    function sinirSirala(liste, sinir = null) {
+      const once = [...liste], etiket = liste.map(h => h["Süperset"]);
+      const onceSure = sinir === null ? null : seansSuresi(liste);
+      yukeGore(liste, h => h["Bölge"].includes("⭐"));
       supersetAta(liste);
+      if (sinir === null) return liste;
+      const sure = seansSuresi(liste);
+      if (sure <= sinir + 1e-9 || sure <= onceSure + 1e-9) return liste;
+      once.forEach((h, i) => { liste[i] = h; h["Süperset"] = etiket[i]; });
+      yukeGore(liste, h => h["Bölge"].includes("⭐") || Boolean(h["Süperset"]));
+      for (let i = 0; i < liste.length - 1; i++) {
+        const a = liste[i], b = liste[i + 1];
+        if (a["Süperset"] && a["Süperset"] === b["Süperset"] && yuk(b) > yuk(a)) { liste[i] = b; liste[i + 1] = a; }
+      }
       return liste;
     }
 
@@ -421,6 +437,14 @@
       if ((asama === 2 || asama === 6) && (kayit[0] !== "tek" || vazgecilmez(gunler, h))) return null;
       return asama;
     }
+    /* tasmaDuzelt'in son çaresi: kesilecek başka set kalmadığı halde seans süreyi ya da seans set tavanını aşıyorsa 1 setlik
+       çok eklemli hareket çıkar. 7 = öncelikli olmayan, 8 = öncelikli (⭐); çıkarılamıyorsa null. Kasın tek hareketi, uzun
+       pozisyon hareketi ve haftada hareket kalıbının tek hareketi korunur (program.py _son_care). */
+    function sonCare(gunler, h, kayit) {
+      if (h.Set !== 1 || kayit[0] !== "cok" || vazgecilmez(gunler, h)) return null;
+      if (kayit[2] && !gunler.some(([, l]) => l.some(x => x !== h && (D.kas_katki[x.Hareket] || ["", {}, null])[2] === kayit[2]))) return null;
+      return h["Bölge"].includes("⭐") ? 8 : 7;
+    }
     // Hareketten bir set alınırsa öncelikli bir kasın bu seanstaki doğrudan seti oncelikli_set'in altına iniyorsa true
     function ucunAltina(liste, kayit, oncelikli) {
       for (const kas of oncelikli) {
@@ -448,7 +472,8 @@
             const kayit = D.kas_katki[h.Hareket];
             if (!kayit || !(uzun || asan.some(k => (kayit[1][k] || 0) > 0))) return;
             if (koruma) {
-              const asama = korumaAsamasi(gunler, h, kayit, zorunlu);
+              let asama = korumaAsamasi(gunler, h, kayit, zorunlu);
+              if (asama === null && uzun && zorunlu) asama = sonCare(gunler, h, kayit);
               if (asama === null) return;
               const aday = [asama, ucunAltina(liste, kayit, oncelikli) ? 1 : 0, kayit[0] === "cok" ? 1 : 0, -h.Set, -hi, gi, hi];
               if (!en || kucukMu(aday, en)) en = aday;
@@ -458,14 +483,17 @@
             if (h.Set > 2) asama = 0;
             else if (zorunlu && h.Set === 2) asama = 1;
             else if (zorunlu && kayit[0] === "tek" && !vazgecilmez(gunler, h)) asama = 2;
-            else return;
+            else {
+              asama = uzun && zorunlu ? sonCare(gunler, h, kayit) : null;
+              if (asama === null) return;
+            }
             const aday = [asama, h["Bölge"].includes("⭐") ? 1 : 0, kayit[0] === "cok" ? 1 : 0, -h.Set, -hi, gi, hi];
             if (!en || kucukMu(aday, en)) en = aday;
           });
         });
         if (!en) return gunler;
-        // çıkarma aşamaları (koruma kapalıyken yalnızca 2)
-        if (en[0] === 2 || en[0] === 6) { gunler[en[5]][1].splice(en[6], 1); supersetAta(gunler[en[5]][1]); }
+        // çıkarma aşamaları (koruma kapalıyken 2, 7 ve 8)
+        if ([2, 6, 7, 8].includes(en[0])) { gunler[en[5]][1].splice(en[6], 1); supersetAta(gunler[en[5]][1]); }
         else gunler[en[5]][1][en[6]].Set -= 1;
       }
     }
@@ -778,7 +806,7 @@
       satirlar.forEach(([, l]) => supersetAta(l));
       tasmaDuzelt(satirlar, seviye, zayif, kisisel, gun, koruma);
       hacimDengele(satirlar, seviye, zayif, yap, kisisel, gun, koruma);
-      satirlar.forEach(([, l]) => sinirSirala(l));
+      satirlar.forEach(([, l]) => sinirSirala(l, sureUst(kisisel)));
       const program = satirlar.map(([ad, liste]) => ({
         gun: ad, toplam_set: toplamSet(liste), sure_dk: yuvarla(seansSuresi(liste), 5), hareketler: liste,
       }));

@@ -882,7 +882,7 @@
         k.push({ metin: "Haftalık set sayısı senin söylediğin tavanla sınırlandı. Hacme verilen yanıt kişiden kişiye değişiyor; hacmi kişinin kendi toparlanmasına göre ayarlamak herkese aynı hacmi vermekten daha iyi sonuç veriyor.", kaynak: ["scarpelli2022", "hammarstrom2020"] });
       k.push({ metin: `Hareketler sinir sistemi yüküne göre sıralı: önce squat ve deadlift gibi ağır, çok eklemli hareketler, sonra makine ve tek eklemliler, en son baldır ve karın. Ağır çok eklemli hareket en uzun toparlanmayı isteyen yüklenme; seansın başındaki hareket kuvvette daha çok gelişiyor. Bir seans en fazla ${seansSetUst((program || {}).kisisel)} çalışma seti.`, kaynak: ["thomas2018", "simao2012", "nunes2021"] });
       if ((program || {}).koruma) {
-        k.push({ metin: "Öncelik vermediğin bölgeler bu döngüde koruma hacminde: hareket başına 1-2 set. Set az olsa da ağırlığı düşürme; kası korumanın anahtarı yükü korumak. 20-35 yaşlarında haftada 3 set, yük korunduğunda kas lifi büyümesini 8 ay korudu; 60 yaş üstünde korumadı, bu yüzden 60 yaşından sonra bu yöntem uygulanmıyor. Bir bölgeyi 8 aydan uzun koruma hacminde bırakma: döngü yenilenirken öncelik verdiğin bölgeleri değiştir. İleri seviye sporcularda bu konuda yeterli veri yok.", kaynak: ["bickel2011", "spiering2021"] });
+        k.push({ metin: "Öncelik vermediğin bölgeler bu döngüde koruma hacminde: hareket başına 1-2 set. Set az olsa da ağırlığı düşürme; kası korumanın anahtarı yükü korumak. 20-35 yaşlarında haftada 3 set, yük korunduğunda kas lifi büyümesini 32 hafta (yaklaşık 7 ay) korudu; 60 yaş üstünde korumadı, bu yüzden 60 yaşından sonra bu yöntem uygulanmıyor. Bir bölgeyi 7 aydan uzun koruma hacminde bırakma: döngü yenilenirken öncelik verdiğin bölgeleri değiştir. İleri seviye sporcularda bu konuda yeterli veri yok.", kaynak: ["bickel2011", "spiering2021"] });
         k.push({ metin: "Öncelikli bölgeye hareket başına 3 set: set arttıkça kas daha çok büyüyor, ama her ek setin katkısı azalıyor. Seanstaki toplam set sınırı ve \"zayıf bölgeye yüklen, diğerlerini koru\" yöntemi bir bütün olarak test edilmedi; program bu iki bulguyu birleştiriyor.", kaynak: ["krieger2010", "schoenfeld2019_hacim", "bickel2011"] });
       }
       if (((program || {}).zayif_bolgeler || []).length)
@@ -924,6 +924,28 @@
         }
       }
       return k;
+    }
+
+    /* Koruma açıkken bir öncelikli (⭐) hareket 3 setten az aldıysa üçüncü seti neyin engellediğini söyleyen not; yoksa
+       null (asistan.py yetmedi_notu). Sırayla: kullanıcının sınırı bağlayıcı, set tavanı seçilmedi ve seans 17 sette,
+       yoksa programın kendi kas sınırı. */
+    function yetmediNotu(program, kisisel, seans) {
+      const eksik = program.flatMap(g => g.hareketler.filter(h => h["Bölge"].includes("⭐") && h.Set < 3).map(h => [g.hareketler, h]));
+      if (!eksik.length) return null;
+      const ss = kisisel.seans_set, dk = kisisel.seans_dk, tavan = kisisel.set_tavani;
+      const [haftalik] = hacimHesapla(program, seans);
+      const oran = seans / program.length;
+      const sinirda = (liste, h) => {
+        if (ss && seansSeti(liste) >= ss) return true;
+        if (dk && seansSuresi(liste.map(x => x === h ? { ...x, Set: x.Set + 1 } : x)) > dk) return true;
+        const katki = (D.kas_katki[h.Hareket] || ["", {}])[1];
+        return Boolean(tavan) && Object.entries(katki).some(([m, c]) => m in haftalik && haftalik[m] + c * oran > tavan + 1e-9);
+      };
+      if (eksik.some(([liste, h]) => sinirda(liste, h)))
+        return "Seçtiğin sınırlar (seans set tavanı, haftalık set tavanı ya da seans süresi) öncelikli bölgelerin her hareketine 3 set vermeye yetmedi. Daha az bölge seç ya da sınırı yükselt.";
+      if (!ss && eksik.some(([liste]) => seansSeti(liste) >= D.seans_set_ust))
+        return `Bir antrenman en fazla ${D.seans_set_ust} çalışma setiyle sınırlı; bu sınır öncelikli bölgelerin her hareketine 3 set vermeye yetmedi. Daha az bölge seçmeyi dene.`;
+      return "Öncelikli bir kas, programın haftalık ya da seans başına set üst sınırına ulaştığı için bazı öncelikli hareketler 3 yerine 2 set aldı.";
     }
 
     /* ---------- BANA YARDIM ET (atafit/asistan.py) ---------- */
@@ -976,11 +998,9 @@
         notlar.push(`Bir kas için haftada en fazla ${kisisel.set_tavani} set kaldırabildiğini söyledin; program bu sınırı aşmıyor. Toparlanman iyiyse bir sonraki döngüde tavanı 2 set artırmayı dene.`);
       if (kisisel.seans_set)
         notlar.push(`Bir antrenmanda en fazla ${kisisel.seans_set} set yapmak istediğini söyledin; program bu sınırı aşmıyor.`);
-      if (ayar.koruma && program.some(g => g.hareketler.some(h => h["Bölge"].includes("⭐") && h.Set < 3))) {
-        if (["seans_set", "seans_dk", "set_tavani"].some(x => kisisel[x]))
-          notlar.push("Seçtiğin sınırlar (seans set tavanı, haftalık set tavanı ya da seans süresi) öncelikli bölgelerin her hareketine 3 set vermeye yetmedi. Daha az bölge seç ya da sınırı yükselt.");
-        else  // sınır seçilmedi: notu varsayılan seans set sınırı tetikledi
-          notlar.push(`Bir antrenman en fazla ${D.seans_set_ust} çalışma setiyle sınırlı; bu sınır öncelikli bölgelerin her hareketine 3 set vermeye yetmedi. Daha az bölge seçmeyi dene.`);
+      if (ayar.koruma) {
+        const yetmedi = yetmediNotu(program, kisisel, ayar.seans);
+        if (yetmedi) notlar.push(yetmedi);
       }
       if (kisisel.kacinilan.length)
         notlar.push("Yapamadığını işaretlediğin hareketler aynı kası çalıştıran alternatifleriyle değiştirildi. Ağrı yüzünden kaçınıyorsan bir hekime ya da fizyoterapiste danış.");

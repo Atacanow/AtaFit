@@ -210,8 +210,10 @@ def test_tarayici_motoru_python_ile_ayni(ortam):
         dict(yas=34, cinsiyet="Erkek", kilo=78, boy_cm=176, yag_orani=16, dinlenik_nabiz=62, haftalik_gun=4,
              dinlenme_sn=150, su=2.8, spor_yili=2, hedef="kas_kazanimi", zayif_bolgeler=["omuz"],
              kisisel={"set_tavani": 8}),
-        # öncelikli kasa yer açma (orta seviye, 5 gün, kol + baldır)
+        # öncelikli kasa yer açma (orta seviye, 5 gün, kol + baldır) ve yetmedi notunun nedeni (göğüs + omuz, 6 gün)
         dict(kullanici, haftalik_gun=5, spor_yili=2, zayif_bolgeler=["kol", "baldır"], kisisel=None),
+        dict(kullanici, zayif_bolgeler=["göğüs", "omuz"], kisisel=None),
+        dict(kullanici, zayif_bolgeler=["göğüs", "omuz"], kisisel={"seans_set": 20}),
     ]
     a = Asistan()
     beklenen = []
@@ -885,6 +887,15 @@ def test_koruma_raporu(ortam):
     assert ("Bir antrenman en fazla 17 çalışma setiyle sınırlı; bu sınır öncelikli bölgelerin her hareketine 3 set "
             "vermeye yetmedi. Daha az bölge seçmeyi dene.") in sinirsiz["program"]["notlar"]
     assert not any("Seçtiğin sınırlar" in n for n in sinirsiz["program"]["notlar"])
+    # göğüs + omuz, 6 gün: ⭐ hareketleri omzun haftalık üst sınırı (24) kesiyor; ne 17 set ne kullanıcının sınırı
+    kas_siniri = ("Öncelikli bir kas, programın haftalık ya da seans başına set üst sınırına ulaştığı için bazı "
+                  "öncelikli hareketler 3 yerine 2 set aldı.")
+    for kisisel in (None, {"seans_set": 20}):
+        go = a.yardim_et(dict(p, zayif_bolgeler=["göğüs", "omuz"], kisisel=kisisel))
+        assert go["seviye"]["seviye"] == 3 and go["program"]["koruma"] is True
+        notlar = go["program"]["notlar"]
+        assert kas_siniri in notlar, (kisisel, notlar)
+        assert not any("17 çalışma setiyle" in n or "Seçtiğin sınırlar" in n for n in notlar), kisisel
 
 
 def test_guncellemeler_sekmesi():

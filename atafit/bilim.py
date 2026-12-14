@@ -568,10 +568,10 @@ def kanitlar(p, seviye, hacim, yag_kaynagi, kan_sonuclari=None, program=None):
     if (program or {}).get("koruma"):
         k.append({"metin": "Öncelik vermediğin bölgeler bu döngüde koruma hacminde: hareket başına 1-2 set. Set az olsa "
                            "da ağırlığı düşürme; kası korumanın anahtarı yükü korumak. 20-35 yaşlarında haftada 3 set, "
-                           "yük korunduğunda kas lifi büyümesini 8 ay korudu; 60 yaş üstünde korumadı, bu yüzden 60 "
-                           "yaşından sonra bu yöntem uygulanmıyor. Bir bölgeyi 8 aydan uzun koruma hacminde bırakma: "
-                           "döngü yenilenirken öncelik verdiğin bölgeleri değiştir. İleri seviye sporcularda bu konuda "
-                           "yeterli veri yok.",
+                           "yük korunduğunda kas lifi büyümesini 32 hafta (yaklaşık 7 ay) korudu; 60 yaş üstünde "
+                           "korumadı, bu yüzden 60 yaşından sonra bu yöntem uygulanmıyor. Bir bölgeyi 7 aydan uzun "
+                           "koruma hacminde bırakma: döngü yenilenirken öncelik verdiğin bölgeleri değiştir. İleri "
+                           "seviye sporcularda bu konuda yeterli veri yok.",
                   "kaynak": ["bickel2011", "spiering2021"]})
         k.append({"metin": "Öncelikli bölgeye hareket başına 3 set: set arttıkça kas daha çok büyüyor, ama her ek "
                            "setin katkısı azalıyor. Seanstaki toplam set sınırı ve \"zayıf bölgeye yüklen, diğerlerini "

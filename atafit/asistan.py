@@ -62,6 +62,40 @@ def seans_notu(istenen, verilen, seviye):
     return f"Haftada {istenen} gün seçtin; program haftada {verilen} gün, en az bir gün dinlen."
 
 
+def yetmedi_notu(gunler, kisisel, seans):
+    """Koruma açıkken bir öncelikli (⭐) hareket 3 setten az aldıysa üçüncü seti neyin engellediğini söyleyen not;
+    yoksa None. gunler: seansların hareket listeleri.
+
+    Sırayla, ⭐ hareketi 3 setin altında kalan seanslarda: (1) kullanıcının sınırı bağlayıcı (seans seçilen set
+    tavanında, bir set daha seçilen süreyi aşıyor ya da hareketin çalıştırdığı bir kas seçilen haftalık set tavanını
+    aşıyor), (2) set tavanı seçilmedi ve seans 17 sette, (3) yoksa programın kendi haftalık ya da seans başına kas
+    sınırı.
+    """
+    eksik = [(liste, h) for liste in gunler for h in liste if "⭐" in h["Bölge"] and h["Set"] < 3]
+    if not eksik:
+        return None
+    ss, dk, tavan = kisisel.get("seans_set"), kisisel.get("seans_dk"), kisisel.get("set_tavani")
+    haftalik = denetim.hacim_hesapla([{"hareketler": liste} for liste in gunler], seans)[0]
+    oran = seans / len(gunler)
+
+    def sinirda(liste, h):
+        if ss and denetim.seans_seti(liste) >= ss:
+            return True
+        if dk and denetim.seans_suresi([dict(x, Set=x["Set"] + 1) if x is h else x for x in liste]) > dk:
+            return True
+        katki = denetim.KAS_KATKI.get(h["Hareket"], ("", {}, None))[1]
+        return bool(tavan) and any(haftalik[m] + c * oran > tavan + 1e-9 for m, c in katki.items() if m in haftalik)
+
+    if any(sinirda(liste, h) for liste, h in eksik):
+        return ("Seçtiğin sınırlar (seans set tavanı, haftalık set tavanı ya da seans süresi) öncelikli bölgelerin her "
+                "hareketine 3 set vermeye yetmedi. Daha az bölge seç ya da sınırı yükselt.")
+    if not ss and any(denetim.seans_seti(liste) >= denetim.SEANS_SET_UST for liste, _ in eksik):
+        return (f"Bir antrenman en fazla {denetim.SEANS_SET_UST} çalışma setiyle sınırlı; bu sınır öncelikli "
+                "bölgelerin her hareketine 3 set vermeye yetmedi. Daha az bölge seçmeyi dene.")
+    return ("Öncelikli bir kas, programın haftalık ya da seans başına set üst sınırına ulaştığı için bazı öncelikli "
+            "hareketler 3 yerine 2 set aldı.")
+
+
 class Asistan:
     def __init__(self, surum=None):
         self.yenile(surum)
@@ -150,13 +184,10 @@ class Asistan:
         if kisisel.get("seans_set"):
             notlar.append(f"Bir antrenmanda en fazla {kisisel['seans_set']} set yapmak istediğini söyledin; program bu "
                           "sınırı aşmıyor.")
-        if ayar["koruma"] and any("⭐" in h["Bölge"] and h["Set"] < 3 for _, t in program for h in t.to_dict("records")):
-            if any(kisisel.get(k) for k in ("seans_set", "seans_dk", "set_tavani")):
-                notlar.append("Seçtiğin sınırlar (seans set tavanı, haftalık set tavanı ya da seans süresi) öncelikli "
-                              "bölgelerin her hareketine 3 set vermeye yetmedi. Daha az bölge seç ya da sınırı yükselt.")
-            else:   # sınır seçilmedi: notu varsayılan seans set sınırı tetikledi
-                notlar.append(f"Bir antrenman en fazla {denetim.SEANS_SET_UST} çalışma setiyle sınırlı; bu sınır "
-                              "öncelikli bölgelerin her hareketine 3 set vermeye yetmedi. Daha az bölge seçmeyi dene.")
+        if ayar["koruma"]:
+            yetmedi = yetmedi_notu([t.to_dict("records") for _, t in program], kisisel, ayar["seans"])
+            if yetmedi:
+                notlar.append(yetmedi)
         if kisisel["kacinilan"]:
             notlar.append("Yapamadığını işaretlediğin hareketler aynı kası çalıştıran alternatifleriyle değiştirildi. "
                           "Ağrı yüzünden kaçınıyorsan bir hekime ya da fizyoterapiste danış.")

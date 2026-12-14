@@ -40,7 +40,7 @@ BOLGELER = ["göğüs", "sırt", "omuz", "kol", "bacak", "kalça", "karın", "ba
 
 
 # ---------------------------------------------------------------- program
-def profil_uret(rng):
+def profil_uret(rng, kisisel_rng=None):
     erkek = rng.random() < 0.6
     yil = float(np.clip(rng.exponential(2.5), 0, 20).round(1))
     boy = float(np.clip(rng.normal(177 if erkek else 164, 7), 150, 205))
@@ -56,6 +56,10 @@ def profil_uret(rng):
         "spor_yili": yil, "hedef": "kas_kazanimi",
         "zayif_bolgeler": [str(b) for b in rng.choice(BOLGELER, zayif_adet, replace=False)],
     }
+    if kisisel_rng is not None:  # kişisel seans set tavanı ayrı üreteçten gelir: temel profiller değişmez
+        v = [None, 12, 14, 16, 18, 20][int(kisisel_rng.integers(6))]
+        if v is not None:
+            p["kisisel"] = {"seans_set": v}
     return p
 
 
@@ -63,12 +67,14 @@ def program_testi():
     from atafit.asistan import Asistan
     a = Asistan()
     rng = np.random.default_rng(TOHUM)
+    kisisel_rng = np.random.default_rng(TOHUM + 1)
     kayitlar = []
     for _ in range(N):
-        p = profil_uret(rng)
+        p = profil_uret(rng, kisisel_rng)
         r = a.yardim_et(p)
         d = denetim.denetle(r["program"], r["seviye"]["seviye"], r["program"]["zayif_bolgeler"])
-        kayitlar.append({"seviye": r["seviye"]["seviye"], "gun": p["haftalik_gun"], "d": d})
+        kayitlar.append({"seviye": r["seviye"]["seviye"], "gun": p["haftalik_gun"], "d": d,
+                         "ss": (p.get("kisisel") or {}).get("seans_set"), "oncelik": bool(p["zayif_bolgeler"])})
     oran = lambda liste: round(float(np.mean(liste)), 4) if liste else None
     olcut = {o["id"]: oran([k["d"]["olcutler"][i]["gecti"] for k in kayitlar])
              for i, o in enumerate(kayitlar[0]["d"]["olcutler"])}
@@ -76,6 +82,10 @@ def program_testi():
                        "tamam": oran([k["d"]["tamam"] for k in kayitlar if k["seviye"] == s])} for s in (1, 2, 3)}
     gun = {str(g): {"n": sum(k["gun"] == g for k in kayitlar),
                     "tamam": oran([k["d"]["tamam"] for k in kayitlar if k["gun"] == g])} for g in range(1, 8)}
+    ss_kirilim = {}
+    for ad, v in (("yok", None), ("12", 12), ("14", 14), ("16", 16), ("18", 18), ("20", 20)):
+        ss_kirilim[ad] = {"n": sum(k["ss"] == v for k in kayitlar),
+                          "tamam": oran([k["d"]["tamam"] for k in kayitlar if k["ss"] == v])}
     hacim = {}
     for kas in denetim.KASLAR:
         v = np.array([k["d"]["hacim"][kas] for k in kayitlar if k["seviye"] >= 2])
@@ -94,7 +104,7 @@ def program_testi():
     return {
         "genel": oran([k["d"]["tamam"] for k in kayitlar]),
         "ortalama_olcut": round(float(np.mean([k["d"]["gecen"] / k["d"]["toplam"] for k in kayitlar])), 4),
-        "olcutler": olcut, "seviye": seviye, "gun": gun, "hacim_p10_p50_p90": hacim,
+        "olcutler": olcut, "seviye": seviye, "gun": gun, "seans_set": ss_kirilim, "hacim_p10_p50_p90": hacim,
         "sure_dk_p50_p90": [float(np.percentile(sure, 50)), float(np.percentile(sure, 90))],
         "nedenler": dict(sorted(nedenler.items(), key=lambda x: -x[1])[:12]),
         "bilinmeyen_hareket": bilinmeyen,
@@ -404,7 +414,7 @@ def kaydet(tur, aciklama, bolumler):
             ozet = sonuc["stratejiler"]
         print(f"[{bolum}] {tur}: {ozet}")
         print(json.dumps({k: v for k, v in sonuc.items() if k in ("olcutler", "nedenler", "hatalar", "seviye",
-                                                                  "gun", "test_kirilim", "bilinmeyen_hareket")},
+                                                                  "gun", "seans_set", "test_kirilim", "bilinmeyen_hareket")},
                          ensure_ascii=False, indent=1))
     SONUC.parent.mkdir(parents=True, exist_ok=True)
     SONUC.write_text(json.dumps(veri, ensure_ascii=False, separators=(",", ":")))

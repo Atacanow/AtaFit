@@ -2,6 +2,15 @@
   "guncellemeler": [
     {
       "tarih": "2026-12-14",
+      "baslik": "Antrenman seçtiğin süreyi aşmıyor",
+      "maddeler": [
+        "30 ya da 45 dakikalık seans seçenlerde bazı antrenmanlar süreyi iki dakikaya kadar aşıyordu: hareketler ağırdan hafife sıralanırken bir süperset bozuluyordu. Artık süperset çiftleri yerinde kalıyor ve antrenman süreye sığıyor.",
+        "30 dakikalık kuvvet programında her hareket bir sete indiği halde süre yetmiyorsa bir çok eklemli hareket çıkarılıyor. Önce yardımcı hareket (çoğunlukla lat pulldown) çıkıyor; squat, deadlift ve bench, öncelikli bölgenin setleri izin verdiği sürece kalıyor.",
+        "Doğrulama sayfasına Tur 12 eklendi. Simülasyondaki profiller seans süresi seçmediği için sonuçlar Tur 11 ile aynı; düzeltme ayrıca 108.000 profillik bir taramayla sınandı ve süreyi aşan antrenman kalmadı."
+      ]
+    },
+    {
+      "tarih": "2026-12-14",
       "baslik": "Öncelikli bölgeler ve koruma hacmi",
       "etiket": "Süper güncelleme",
       "maddeler": [

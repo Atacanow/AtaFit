@@ -151,8 +151,12 @@ class Asistan:
             notlar.append(f"Bir antrenmanda en fazla {kisisel['seans_set']} set yapmak istediğini söyledin; program bu "
                           "sınırı aşmıyor.")
         if ayar["koruma"] and any("⭐" in h["Bölge"] and h["Set"] < 3 for _, t in program for h in t.to_dict("records")):
-            notlar.append("Seçtiğin sınırlar (set tavanı ya da seans süresi) öncelikli bölgelerin her hareketine 3 set "
-                          "vermeye yetmedi. Daha az bölge seç ya da sınırı yükselt.")
+            if any(kisisel.get(k) for k in ("seans_set", "seans_dk", "set_tavani")):
+                notlar.append("Seçtiğin sınırlar (seans set tavanı, haftalık set tavanı ya da seans süresi) öncelikli "
+                              "bölgelerin her hareketine 3 set vermeye yetmedi. Daha az bölge seç ya da sınırı yükselt.")
+            else:   # sınır seçilmedi: notu varsayılan seans set sınırı tetikledi
+                notlar.append(f"Bir antrenman en fazla {denetim.SEANS_SET_UST} çalışma setiyle sınırlı; bu sınır "
+                              "öncelikli bölgelerin her hareketine 3 set vermeye yetmedi. Daha az bölge seçmeyi dene.")
         if kisisel["kacinilan"]:
             notlar.append("Yapamadığını işaretlediğin hareketler aynı kası çalıştıran alternatifleriyle değiştirildi. "
                           "Ağrı yüzünden kaçınıyorsan bir hekime ya da fizyoterapiste danış.")

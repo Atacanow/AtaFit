@@ -171,7 +171,8 @@
     parca.push(`Seviye: ${["", "başlangıç", "orta", "ileri"][rapor.seviye.seviye]}; hedef: ${p.hedef}; haftada ${p.gun_sayisi} gün; ` +
       `yaş ${profil.yas}; ${profil.cinsiyet}; ${profil.spor_yili} yıldır spor yapıyor.`);
     parca.push(`Öncelikli bölgeler: ${(p.zayif_bolgeler || []).join(", ") || "yok"}`);
-    parca.push(`Set tavanı (kas başına haftalık): ${k.set_tavani || "belirtmedi"}; seans süresi: ${k.seans_dk || 80} dk`);
+    parca.push(`Set tavanı (kas başına haftalık): ${k.set_tavani || "belirtmedi"}; seans süresi: ${k.seans_dk || 80} dk` +
+      (k.seans_set ? `; seansta en fazla ${k.seans_set} set` : ""));
     parca.push(`Yapamadığı hareketler: ${(k.kacinilan || []).join(", ") || "yok"}`);
     parca.push("Haftalık set aralığı (kas: alt-üst): " + rapor.bilim.hacim.map(h => `${h.kas} ${h.alt}-${h.ust} (şu an ${h.set})`).join("; "));
     parca.push("== KULLANICININ ANLATTIKLARI ==", metin || "(boş)");

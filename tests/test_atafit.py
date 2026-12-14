@@ -343,15 +343,17 @@ def test_tarayici_motoru_python_ile_ayni(ortam):
     assert json.loads(json.dumps([sss.cevapla(q, r) for q in sorular for r in (None, rapor)], ensure_ascii=False)) == js5["sss"]
     assert json.loads(json.dumps([takip.ilerleme_oner(*g) for g in girdiler], ensure_ascii=False)) == js5["takip"]
 
-    # Takip döngü yenilemesi seans set tavanını ve yaşı korur (koruma açık kalır); sihirbazın seans set seçenekleri
+    # Takip döngü yenilemesi seans set tavanını ve yaşı korur (koruma açık kalır, 65 yaşta kapalı kalır);
+    # sihirbazın seans set seçenekleri
     betik7 = ("const {motor}=require(process.argv[1]);const fs=require('fs');"
               "const m=motor(JSON.parse(fs.readFileSync(process.argv[2])));"
-              "const r=m.yardimEt(m.donguProfili(JSON.parse(process.argv[3]),5,['omuz']));"
+              "const [r,y]=JSON.parse(process.argv[3]).map(p=>m.yardimEt(m.donguProfili(p,5,['omuz'])));"
               "console.log(JSON.stringify({koruma:r.program.koruma,seans_set:r.program.kisisel.seans_set,"
-              "secenek:m.kisiselSecenekler().seans_set_secenekleri}))")
-    o = json.loads(subprocess.run(["node", "-e", betik7, str(KOK / "docs" / "yerel.js"), str(paket), json.dumps(kullanici)],
+              "yasli_koruma:y.program.koruma,secenek:m.kisiselSecenekler().seans_set_secenekleri}))")
+    o = json.loads(subprocess.run(["node", "-e", betik7, str(KOK / "docs" / "yerel.js"), str(paket),
+                                   json.dumps([kullanici, dict(kullanici, yas=65)])],
                                   capture_output=True, text=True, check=True).stdout)
-    assert o == {"koruma": True, "seans_set": 16, "secenek": [12, 14, 16, 18, 20]}
+    assert o == {"koruma": True, "seans_set": 16, "yasli_koruma": False, "secenek": [12, 14, 16, 18, 20]}
 
 
 def test_bilim_katmani():
@@ -600,7 +602,8 @@ console.log(JSON.stringify({u:s.uygulanan.length,red:s.reddedilen.map(d=>d.red),
  den:s.rapor.bilim.denetim.olcutler.filter(o=>!o.gecti).map(o=>o.id),
  once:r.bilim.denetim.olcutler.filter(o=>!o.gecti).map(o=>o.id),ayni:JSON.stringify(r)===once,
  koruma:r.program.koruma,hedef:[r.bilim.hacim,s.rapor.bilim.hacim].map(h=>h.find(x=>x.kas==='göğüs')).map(x=>[x.alt,x.ust]),
- baglam:Y._programBaglam(m,r,p,'test'),talimat:Y._programTalimat}));
+ baglam:Y._programBaglam(m,r,p,'test'),talimat:Y._programTalimat,
+ baglam16:Y._programBaglam(m,m.yardimEt({...p,kisisel:{...p.kisisel,seans_set:16}}),p,'test')}));
 """
     o = json.loads(subprocess.run(["node", "-e", betik, str(KOK / "docs" / "yerel.js"), str(KOK / "docs" / "yz.js"),
                                    str(KOK / "docs" / "veri" / "atafit.json")], capture_output=True, text=True, check=True).stdout)
@@ -614,6 +617,7 @@ console.log(JSON.stringify({u:s.uygulanan.length,red:s.reddedilen.map(d=>d.red),
     assert o["koruma"] is True and o["hedef"][0] == o["hedef"][1], o["hedef"]
     from atafit import bilim
     assert all(f"[{k}]" in o["baglam"] for k in bilim.KAYNAKLAR) and "deadlift" in o["baglam"]
+    assert "seansta en fazla 16 set" in o["baglam16"] and "seansta en fazla" not in o["baglam"]   # seans set tavanı
     assert "doz" in o["talimat"] and "teşhis" in o["talimat"] and "uydurma" in o["talimat"]
 
 
@@ -856,5 +860,13 @@ def test_koruma_raporu(ortam):
     yasli = a.yardim_et(dict(p, yas=65))
     assert yasli["program"]["koruma"] is False and "bickel2011" not in kaynak(yasli)
     dar = a.yardim_et(dict(p, haftalik_gun=4, zayif_bolgeler=["bacak", "baldır"], kisisel={"seans_set": 12}))
-    assert any("yetmedi" in n for n in dar["program"]["notlar"])
+    sinirli = ("Seçtiğin sınırlar (seans set tavanı, haftalık set tavanı ya da seans süresi) öncelikli bölgelerin her "
+               "hareketine 3 set vermeye yetmedi. Daha az bölge seç ya da sınırı yükselt.")
+    assert sinirli in dar["program"]["notlar"]
     assert not any("yetmedi" in n for n in r["program"]["notlar"])
+    # sınır seçmeyen kullanıcıda notu 17 setlik varsayılan seans sınırı tetikler: "seçtiğin sınırlar" denmez
+    sinirsiz = a.yardim_et(dict(p, haftalik_gun=4, spor_yili=2, zayif_bolgeler=["sırt", "kol"], kisisel=None))
+    assert sinirsiz["seviye"]["seviye"] == 2 and sinirsiz["program"]["koruma"] is True
+    assert ("Bir antrenman en fazla 17 çalışma setiyle sınırlı; bu sınır öncelikli bölgelerin her hareketine 3 set "
+            "vermeye yetmedi. Daha az bölge seçmeyi dene.") in sinirsiz["program"]["notlar"]
+    assert not any("Seçtiğin sınırlar" in n for n in sinirsiz["program"]["notlar"])

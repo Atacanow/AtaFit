@@ -425,8 +425,8 @@
     function ucunAltina(liste, kayit, oncelikli) {
       for (const kas of oncelikli) {
         if ((kayit[1][kas] || 0) < 1) continue;
-        const dogrudan = liste.filter(x => ((D.kas_katki[x.Hareket] || ["", {}])[1][kas] || 0) >= 1).reduce((t, x) => t + x.Set, 0);
-        if (dogrudan - 1 < K.oncelikli_set && K.oncelikli_set <= dogrudan) return true;
+        const dogrudanSet = liste.filter(x => ((D.kas_katki[x.Hareket] || ["", {}])[1][kas] || 0) >= 1).reduce((t, x) => t + x.Set, 0);
+        if (dogrudanSet - 1 < K.oncelikli_set && K.oncelikli_set <= dogrudanSet) return true;
       }
       return false;
     }
@@ -898,8 +898,12 @@
         notlar.push(`Bir kas için haftada en fazla ${kisisel.set_tavani} set kaldırabildiğini söyledin; program bu sınırı aşmıyor. Toparlanman iyiyse bir sonraki döngüde tavanı 2 set artırmayı dene.`);
       if (kisisel.seans_set)
         notlar.push(`Bir antrenmanda en fazla ${kisisel.seans_set} set yapmak istediğini söyledin; program bu sınırı aşmıyor.`);
-      if (ayar.koruma && program.some(g => g.hareketler.some(h => h["Bölge"].includes("⭐") && h.Set < 3)))
-        notlar.push("Seçtiğin sınırlar (set tavanı ya da seans süresi) öncelikli bölgelerin her hareketine 3 set vermeye yetmedi. Daha az bölge seç ya da sınırı yükselt.");
+      if (ayar.koruma && program.some(g => g.hareketler.some(h => h["Bölge"].includes("⭐") && h.Set < 3))) {
+        if (["seans_set", "seans_dk", "set_tavani"].some(x => kisisel[x]))
+          notlar.push("Seçtiğin sınırlar (seans set tavanı, haftalık set tavanı ya da seans süresi) öncelikli bölgelerin her hareketine 3 set vermeye yetmedi. Daha az bölge seç ya da sınırı yükselt.");
+        else  // sınır seçilmedi: notu varsayılan seans set sınırı tetikledi
+          notlar.push(`Bir antrenman en fazla ${D.seans_set_ust} çalışma setiyle sınırlı; bu sınır öncelikli bölgelerin her hareketine 3 set vermeye yetmedi. Daha az bölge seçmeyi dene.`);
+      }
       if (kisisel.kacinilan.length)
         notlar.push("Yapamadığını işaretlediğin hareketler aynı kası çalıştıran alternatifleriyle değiştirildi. Ağrı yüzünden kaçınıyorsan bir hekime ya da fizyoterapiste danış.");
       if (kan && rapor.kan.sonuclar.some(r => ["Hemoglobin", "Ferritin"].includes(r.Test) && r.Durum.includes("Düşük")))

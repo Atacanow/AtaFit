@@ -83,7 +83,7 @@ def yaz():
     dosya = hedef_dosya()
     dosya.parent.mkdir(parents=True, exist_ok=True)
     dosya.write_text(json.dumps({"model": model_paketi(), "kurallar": kurallar()}, ensure_ascii=False,
-                                separators=(",", ":")))
+                                separators=(",", ":")), encoding="utf8")
     return dosya
 
 

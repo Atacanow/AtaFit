@@ -7,7 +7,8 @@
    180 yukarı, -90 geri. φ parçayı yana açar (0 gövde düzleminde, 90 tam yana).
      t, ta, tu   gövde (alt: leğen, üst: göğüs; verilmezse t)       hd  baş eğimi (gövdeye göre)
      bacak / bacak_sol / bacak_sag: h uyluk, s kaval, ay ayak (varsayılan 90), hy/sy yana açılma
-       ya da ik: [x, y, z] ayak bileği hedefi (dünya; kök gövdeye bağlıysa)
+       ya da ik: [x, y, z] ayak bileği hedefi (dünya; kök gövdeye bağlıysa); tb taban açısı, pk parmak kalkışı
+       (topuk kalkınca parmaklar yerde kalsın diye parmak eklemi bu kadar geri bükülür)
      kol / kol_sol / kol_sag: a üst kol, f ön kol, ab/fab yana açılma, pr ön kol dönüşü, el bilek bükümü
        ya da ik: [x, y, z] el hedefi; ikg: [yukarı, ileri, yan] göğse göre el hedefi; dirsek: dirseğin yönü
    kok: {tur: "zemin" | "kemik" | "eller", kemik, hedef: [x, y, z]}   (yerden, bir gövde kemiğinden ya da ellerden)
@@ -81,9 +82,10 @@
     const tabanYerel = {};
     ["l", "r"].forEach(y => {
       const ayak = b(`foot_${y}`), bil = dk[`foot_${y}`], top = dk[`ball_${y}`];
-      // Modelin ayak tabanı ölçüsü: topuk bilekten 9 cm geride, parmak ucu parmak kökünden 4,5 cm ileride
+      // Modelin ayak tabanı ölçüsü: topuk bilekten 9 cm geride, parmak ucu parmak kökünden 4,5 cm ileride.
+      // Parmak ucu parmak kemiğine bağlıdır (parmaklar bükülünce o da döner).
       tabanYerel[y] = [V(bil.x, zeminY, bil.z).addScaledVector(ILERI, -0.09), V(top.x, zeminY, top.z), V(top.x, zeminY, top.z).addScaledVector(ILERI, 0.045)]
-        .map(p => ayak.worldToLocal(p.clone()));
+        .map((p, i) => (i === 2 ? b(`ball_${y}`) : ayak).worldToLocal(p.clone()));
     });
     const avucUz = dk.hand_l.distanceTo(dk.middle_01_l) * 0.75;
 
@@ -123,27 +125,34 @@
       return merkez.add(yukari.multiplyScalar(o[0])).add(geri.multiplyScalar(-o[1])).add(SOL.clone().multiplyScalar(o[2]));
     }
 
+    // v'nin d'ye dik bileşeni (birim); yoksa yedek
+    const dik = (v, d, yedek) => {
+      const p = v.clone().sub(d.clone().multiplyScalar(v.dot(d)));
+      return p.lengthSq() < 1e-6 ? yedek.clone() : p.normalize();
+    };
+
     function kolKur(y, k) {
       const yan = y === "sol" ? 1 : -1, n = s => ad(s, y);
-      let u, f;
+      let u, f, kutup = null;
       if (k.ik || k.ikg) {
         // Hedef avuç ortasıdır; ön kol ile avuç tek parça sayılır
         const hedef = k.ik ? V(yan * k.ik[0], k.ik[1], k.ik[2]) : gogusNoktasi([k.ikg[0], k.ikg[1], yan * k.ikg[2]]);
-        const dirsek = k.dirsek ? yon(k.dirsek[0], k.dirsek[1] || 0, yan) : yon(-90, 30, yan);
-        [u, f] = ik(konum(n("upperarm")), hedef, UZ.ust, UZ.on + avucUz, dirsek);
+        kutup = k.dirsek ? yon(k.dirsek[0], k.dirsek[1] || 0, yan) : yon(-90, 30, yan);
+        [u, f] = ik(konum(n("upperarm")), hedef, UZ.ust, UZ.on + avucUz, kutup);
         fark[`kol_${y}`] = sonFark;
       } else {
         u = yon(k.a ?? 0, k.ab ?? 0, yan);
         f = yon(k.f ?? k.a ?? 0, k.fab ?? k.ab ?? 0, yan);
       }
-      // Pazı yüzü: dirsek bükülüyse ön kolun yönü, düzse kolun öne bakan yüzü
+      // Pazı yüzü (dirseğin iç tarafı). Ters kinematikte dirsek kutba doğru büküldüğü için iç taraf kutbun tersidir:
+      // kol düzleşince de aynı yön kalır, el dönmez. Açıyla verilen kolda bükümden, düzse kolun öne bakan yüzünden.
       const bukum = u.angleTo(f);
-      let pu = bukum > rad(8) ? f.clone().sub(u.clone().multiplyScalar(f.dot(u))) : kutupGenel(u);
+      let pu = kutup ? dik(kutup.clone().negate(), u, kutupGenel(u)) : bukum > rad(8) ? dik(f, u, kutupGenel(u)) : kutupGenel(u);
       if (pu.lengthSq() < 1e-6) pu = ILERI.clone();
       pu.normalize();
       if (k.kr) pu.applyAxisAngle(u, rad(k.kr) * yan);
       yonelt(n("upperarm"), u, pu);
-      let pf = bukum > rad(8) ? u.clone().negate().sub(f.clone().multiplyScalar(-u.dot(f))) : pu.clone();
+      let pf = kutup ? dik(kutup.clone().negate(), f, pu) : bukum > rad(8) ? dik(u.clone().negate(), f, pu) : pu.clone();
       pf.normalize();
       if (k.pr) pf.applyAxisAngle(f, rad(k.pr) * yan);
       yonelt(n("lowerarm"), f, pf);
@@ -195,6 +204,14 @@
       // tb: ayak tabanının açısı (90 yere paralel; büyüdükçe parmak ucu kalkar); ay: ayak kemiğinin açısı
       const ay = yon(k.tb != null ? k.tb + AY_VARS - 90 : (k.ay ?? AY_VARS), k.ayy ?? 0, yan);
       yonelt(n("foot"), ay, dizOnu(ay));
+      // pk: parmak eklemi geri bükülür (calf raise'te topuk kalkar, parmaklar yerde kalır)
+      const parmak = b(n("ball"));
+      if (k.pk) {
+        const eksen = ay.clone().cross(dizOnu(ay)).normalize();
+        const dunya = new THREE.Quaternion().setFromAxisAngle(eksen, rad(k.pk)).multiply(parmak.getWorldQuaternion(new THREE.Quaternion()));
+        parmak.quaternion.copy(parmak.parent.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(dunya));
+      }
+      parmak.updateMatrixWorld(true);
     }
 
     // Pozu uygula; dönen nesne ekipmanın bağlanacağı noktaları verir
@@ -231,7 +248,7 @@
       return noktalar();
     }
     // Ayak tabanının temas noktaları (topuk, parmak kökü, parmak ucu; iki ayak)
-    const taban = () => ["l", "r"].flatMap(y => tabanYerel[y].map(p => b(`foot_${y}`).localToWorld(p.clone())));
+    const taban = () => ["l", "r"].flatMap(y => tabanYerel[y].map((p, i) => b(i === 2 ? `ball_${y}` : `foot_${y}`).localToWorld(p.clone())));
 
     // Avuç ortası: el kemiğinden parmak köküne doğru biraz ileride
     const avuc = y => konum(`hand_${y}`).lerp(konum(`middle_01_${y}`), 0.75);

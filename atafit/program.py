@@ -376,7 +376,7 @@ def program_olustur(seviye, hedef, haftalik_gun, zayif_bolgeler=(), kisisel=None
     satirlar = [(ad, [satir(*_oge(o)) for o in liste]) for ad, liste in gunler]
     for _, liste in satirlar:
         superset_ata(liste)
-    tasma_duzelt(satirlar, seviye, zayif, kisisel, gun, koruma)
+    tasma_duzelt(satirlar, seviye, zayif, kisisel, gun, koruma, hedef)
     hacim_dengele(satirlar, seviye, zayif, satir, True, kisisel, gun, koruma)
     for _, liste in satirlar:
         sinir_sirala(liste, denetim.sure_ust(kisisel))
@@ -532,6 +532,24 @@ def _son_care(gunler, h, kayit):
     return 8 if "⭐" in h["Bölge"] else 7
 
 
+def _ana_kaldiris(h):
+    """Programın ana kaldırışı mı (squat, deadlift, bench: HAREKETLER'de rolü "ana")."""
+    return any(v[2] == "ana" and v[0] == h["Hareket"] for v in HAREKETLER.values())
+
+
+def _en_iyi_seans(gunler, kas, haric=None):
+    """Kasın en iyi seansındaki doğrudan seti (denetimin öncelik ölçütündeki gibi); haric hareketi sayılmaz."""
+    return max((sum(x["Set"] for x in liste if x is not haric and x["Bölge"] != "kardiyo"
+                    and denetim.KAS_KATKI.get(x["Hareket"], ("", {}, None))[1].get(kas, 0) >= 1)
+                for _, liste in gunler), default=0)
+
+
+def _oncelik_korunur(gunler, h, oncelikli):
+    """h çıkarılınca hiçbir öncelikli kasın en iyi seanstaki doğrudan seti ONCELIKLI_SET'in altına inmiyorsa
+    (zaten altındaysa azalmıyorsa) True."""
+    return all(_en_iyi_seans(gunler, kas, h) >= min(ONCELIKLI_SET, _en_iyi_seans(gunler, kas)) for kas in oncelikli)
+
+
 def _ucun_altina(liste, kayit, oncelikli):
     """Hareketten bir set alınırsa öncelikli bir kasın bu seanstaki doğrudan seti ONCELIKLI_SET'in altına
     iniyorsa True."""
@@ -544,7 +562,7 @@ def _ucun_altina(liste, kayit, oncelikli):
     return False
 
 
-def tasma_duzelt(gunler, seviye, zayif, kisisel=None, seans=None, koruma=False):
+def tasma_duzelt(gunler, seviye, zayif, kisisel=None, seans=None, koruma=False, hedef=None):
     """Öncelikli bölgeye eklenen setler bir sınırı aşarsa (seans süresi, seans set tavanı: seçilmediyse 17,
     seansta kas başına 11 set, haftalık üst sınır) 2'den fazla setli hareketlerden set geri alınır: önce öncelikli
     olmayan, önce tek eklemli olan.
@@ -560,7 +578,9 @@ def tasma_duzelt(gunler, seviye, zayif, kisisel=None, seans=None, koruma=False):
 
     Bütün bunlardan sonra seans hâlâ kullanıcının süresini ya da seans set tavanını aşıyorsa (kısa seansta uzun
     dinlenmeli kuvvet programı gibi) son çare olarak 1 setlik çok eklemli hareket çıkar, önce öncelikli olmayan
-    (_son_care); başka bir set kesilebildiği sürece buna gelinmez.
+    (_son_care); başka bir set kesilebildiği sürece buna gelinmez. Kuvvet hedefinde sıra ana kaldırışa (squat,
+    deadlift, bench) gelirse aynı aşamadaki yardımcı çok eklemli hareket çıkar; koruma açıkken bu, öncelikli bir
+    kasın en iyi seanstaki doğrudan setini 3'ün altına indirmemeli (_oncelik_korunur), indiriyorsa seçim değişmez.
     """
     kisisel = kisisel or {}
     aralik = denetim.dongu_araligi(seviye, seans or len(gunler), len(gunler), zayif, kisisel, koruma)
@@ -603,7 +623,12 @@ def tasma_duzelt(gunler, seviye, zayif, kisisel=None, seans=None, koruma=False):
                 adaylar.append((asama, "⭐" in h["Bölge"], kayit[0] == "cok", -h["Set"], -hi, gi, hi))
         if not adaylar:
             return gunler
-        asama, *_, gi, hi = min(adaylar)
+        secim = min(adaylar)
+        if hedef == "kuvvet" and secim[0] in (7, 8) and _ana_kaldiris(gunler[secim[-2]][1][secim[-1]]):
+            yedek = [a for a in adaylar if a[0] == secim[0] and not _ana_kaldiris(gunler[a[-2]][1][a[-1]])
+                     and (not koruma or _oncelik_korunur(gunler, gunler[a[-2]][1][a[-1]], oncelikli))]
+            secim = min(yedek, default=secim)
+        asama, *_, gi, hi = secim
         if asama in (2, 6, 7, 8):   # çıkarma aşamaları (koruma kapalıyken 2, 7 ve 8)
             del gunler[gi][1][hi]
             superset_ata(gunler[gi][1])

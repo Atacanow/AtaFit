@@ -272,6 +272,19 @@ def test_tarayici_motoru_python_ile_ayni(ortam):
     for (sv, hedef, gun, oncelik, kisisel, yas), js in zip(sure_profilleri, js8):
         py, _ = program_olustur(sv, hedef, gun, oncelik, kisisel, yas=yas)
         assert [(g, t.to_dict("records")) for g, t in py] == [(g["gun"], g["hareketler"]) for g in js]
+    # son çarenin kuvvette ana kaldırışı koruması (tasma_duzelt doğrudan)
+    from atafit.program import tasma_duzelt
+    durumlar = [(z, k, h) for z, k in (([], False), (["sırt"], True)) for h in ("kuvvet", "kas_kazanimi")]
+    betik9 = ("const {motor}=require(process.argv[1]);const fs=require('fs');"
+              "const m=motor(JSON.parse(fs.readFileSync(process.argv[2])));"
+              "console.log(JSON.stringify(JSON.parse(process.argv[3]).map(([g,z,k,h])=>m._tasma(g,2,z,{seans_dk:30},3,k,h))))")
+    girdi9 = [[[list(x) for x in _son_care_gunleri(z, k)], z, k, h] for z, k, h in durumlar]
+    js9 = json.loads(subprocess.run(["node", "-e", betik9, str(KOK / "docs" / "yerel.js"), str(paket),
+                                     json.dumps(girdi9, ensure_ascii=False)], capture_output=True, text=True,
+                                    check=True).stdout)
+    for (z, k, h), js in zip(durumlar, js9):
+        py = tasma_duzelt(_son_care_gunleri(z, k), 2, z, {"seans_dk": 30}, 3, k, h)
+        assert [list(x) for x in py] == js, (z, k, h)
 
     # 900 kullanıcılık veri seti (kişisel sınırlar, kaçınılan hareketler, öncelikler) ve döngü yenilemesi:
     # program birebir aynı, bir günde aynı hareket iki kez yok
@@ -864,6 +877,32 @@ SURE_SINIRI_PROFILLERI = [
     (2, "kuvvet", 2, ["kalça"], {"seans_dk": 30}),
     (3, "kuvvet", 4, ["sırt", "kalça"], {"seans_dk": 30}),
 ]
+
+
+def _son_care_gunleri(zayif, koruma):
+    """Her hareketi 1 sette, Çekiş'i 30 dakikayı aşan kuvvet döngüsü: kesilecek tek eklemli yok (curl pazunun tek
+    hareketi), sırada çok eklemli çıkarmak var ve listede sonuncu deadlift."""
+    from atafit.program import _satir
+    s = lambda a: dict(_satir(a, 2, "kuvvet", zayif, None, koruma), Set=1)
+    return [("Çekiş", [s(a) for a in ("incline_curl", "barfiks", "row", "lat", "kablo_row", "deadlift")]),
+            ("Bacak", [s(a) for a in ("squat", "rdl", "hip_thrust")]), ("İtiş", [s("bench")])]
+
+
+def test_son_care_kuvvette_ana_kaldiris():
+    """Süre son çareyle (1 setlik çok eklemli çıkarma) tutturulurken kuvvet hedefinde ana kaldırış yerine yardımcı çok
+    eklemli hareket çıkar; öncelikli bir kasın en iyi seansı 3 doğrudan setin altına inecekse seçim değişmez."""
+    from atafit.program import program_olustur, tasma_duzelt
+    for zayif, koruma in (([], False), (["sırt"], True)):
+        for hedef, cikan in (("kuvvet", "Oturarak kablo row"), ("kas_kazanimi", "Deadlift")):
+            gunler = _son_care_gunleri(zayif, koruma)
+            tasma_duzelt(gunler, 2, zayif, {"seans_dk": 30}, 3, koruma, hedef)
+            cekis = [h["Hareket"] for h in gunler[0][1]]
+            assert cikan not in cekis and len(cekis) == 5, (zayif, hedef, cekis)
+    # sırt ve kalça öncelikli 30 dakikalık kuvvet: yardımcı hareketlerin her biri sırtın en iyi seansını 3'ün altına
+    # (barfiks, row, lat pulldown) ya da kalçanınkini daha da aşağı (hip thrust) indiriyor; deadlift çıkar
+    program, _ = program_olustur(3, "kuvvet", 4, ["sırt", "kalça"], {"seans_dk": 30}, yas=25)
+    cekis = set(dict(program)["Çekiş"]["Hareket"])
+    assert "Deadlift" not in cekis and {"Barfiks (chin-up)", "Barbell row", "Lat pulldown", "Hip thrust"} <= cekis
 
 
 def test_oncelik_koruma_programi():

@@ -210,6 +210,8 @@ def test_tarayici_motoru_python_ile_ayni(ortam):
         dict(yas=34, cinsiyet="Erkek", kilo=78, boy_cm=176, yag_orani=16, dinlenik_nabiz=62, haftalik_gun=4,
              dinlenme_sn=150, su=2.8, spor_yili=2, hedef="kas_kazanimi", zayif_bolgeler=["omuz"],
              kisisel={"set_tavani": 8}),
+        # öncelikli kasa yer açma (orta seviye, 5 gün, kol + baldır)
+        dict(kullanici, haftalik_gun=5, spor_yili=2, zayif_bolgeler=["kol", "baldır"], kisisel=None),
     ]
     a = Asistan()
     beklenen = []
@@ -840,6 +842,19 @@ def test_oncelik_koruma_programi():
         o = {x["id"]: x for x in d["olcutler"]}
         assert o["oncelik"]["gecti"], (gun, o["oncelik"]["detay"])
         assert all("(koruma)" in x for x in o["hacim_alt"]["detay"].split(", ") if x), (gun, o["hacim_alt"]["detay"])
+    # sınır yokken öncelikli kas büyüme alt hedefinin altında kalmaz: öncelikli olmayan 2 setlik hareket 1 sete iner,
+    # açılan yere öncelikli hareket girer (baldır 5 günde)
+    program, ayar = program_olustur(2, "kas_kazanimi", 5, ["kol", "baldır"], yas=30)
+    assert ayar["koruma"]
+    kontrol(program, 17)
+    for _, t in program:
+        assert (t[~t["Bölge"].str.contains("⭐") & (t["Bölge"] != "kardiyo")]["Set"] <= 2).all()
+    gunler = [{"gun": g, "hareketler": t.to_dict("records")} for g, t in program]
+    d = D.denetle({"gunler": gunler, "gun_sayisi": ayar["seans"], "mezosiklus": mezosiklus(2),
+                   "kisisel": ayar["kisisel"], "koruma": True}, 2, ayar["oncelik"])
+    alt = next(o for o in d["olcutler"] if o["id"] == "hacim_alt")["detay"]
+    oncelikli = {k for b in ayar["oncelik"] for k in D.BOLGE_KAS[b]}
+    assert not [x for x in alt.split(", ") if x and x.rsplit(" ", 1)[0] in oncelikli], alt
 
 
 def test_koruma_raporu(ortam):

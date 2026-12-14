@@ -574,7 +574,8 @@ def hacim_dengele(gunler, seviye, zayif, satir=None, supersetler=False, kisisel=
     aşmıyorsa, en az setli olana (eşitlikte en kısa seanstakine) bir set eklenir. Sığmıyorsa o kas olduğu gibi
     kalır. Koruma açıkken öncelikli olmayan kasların hedefi koruma hacmidir ve öncelikli olmayan hareket 2 seti
     geçmez (KORUMA_SET); açık kalırsa yeni hareket eklenir (_hareket_ekle). Koruma açıkken önce öncelikli kasların
-    açığı kapatılır, sonra koruma hacmi.
+    açığı kapatılır, sonra koruma hacmi; öncelikli kasa başka yoldan set eklenemiyorsa öncelikli olmayan setlerden
+    yer açılır (_oncelik_takasi).
     """
     kisisel = kisisel or {}
     aralik = denetim.dongu_araligi(seviye, seans or len(gunler), len(gunler), zayif, kisisel, koruma)
@@ -616,6 +617,10 @@ def hacim_dengele(gunler, seviye, zayif, satir=None, supersetler=False, kisisel=
                 eklendi = True
                 break
             if _set_aktar(gunler, kas, haftalik, aralik, seanslar, sinir, koruma):
+                eklendi = True
+                break
+            if kas in oncelikli and satir and _oncelik_takasi(gunler, kas, satir, haftalik, aralik, seanslar,
+                                                               supersetler, kisisel, oncelikli):
                 eklendi = True
                 break
         if not eklendi:
@@ -725,12 +730,111 @@ def _hareket_ekle(gunler, kas, satir, haftalik, aralik, seanslar, supersetler, k
     *_, gi, n = min(adaylar)
     yeni["Set"] = n
     liste = gunler[gi][1]
+    liste.insert(_ekleme_yeri(liste, anahtar), yeni)
+    if supersetler:
+        superset_ata(liste)
+    return True
+
+
+def _ekleme_yeri(liste, anahtar):
+    """Eklenen hareketin yeri: çok eklemli hareket öncelikli olmayan ilk tek eklemli hareketten önce, tek eklemli
+    hareket seansın sonuna."""
     if HAREKETLER[anahtar][2] in COK_EKLEMLI:
-        yer = next((i for i, h in enumerate(liste)
-                    if denetim.KAS_KATKI.get(h["Hareket"], ("cok",))[0] == "tek" and "⭐" not in h["Bölge"]), len(liste))
-        liste.insert(yer, yeni)
-    else:
-        liste.append(yeni)
+        return next((i for i, h in enumerate(liste)
+                     if denetim.KAS_KATKI.get(h["Hareket"], ("cok",))[0] == "tek" and "⭐" not in h["Bölge"]),
+                    len(liste))
+    return len(liste)
+
+
+def _oncelik_takasi(gunler, kas, satir, haftalik, aralik, seanslar, supersetler, kisisel, oncelikli):
+    """Koruma açıkken büyüme alt hedefinin altında kalan öncelikli kasa yer açar (yerinde değiştirir).
+
+    Yeni hareket seans set tavanı, seans süresi ya da öncelik düzeni (_koruma_uygun) yüzünden eklenemiyorsa o
+    seansta öncelikli olmayan 2 setlik hareketler 1 sete iner (önce tek eklemli, sonra seansta sondaki) ve öncelikli
+    hareket 3 setle (ONCELIKLI_SET) eklenir; 3 set sığmıyorsa seanstaki öncelikli olmayan en çok set kadar setle.
+    Bu, tasma_duzelt'in kesme sırasıyla aynı: öncelikli olmayan 2 → 1, öncelikli 3 → 2'den önce gelir. Kesilen set
+    sayısı eklenen seti geçmez. Kesilen hareket o kası çalıştırmaz, vazgeçilmez değildir (_vazgecilmez), hiçbir kası
+    haftalık alt hedefinin altına indirmez, bir kası döngüde doğrudan çalışmaz hale getirmez ve öncelikli bir kasın
+    seanstaki 3 doğrudan setini bozmaz (_ucun_altina). Seans set tavanı, seans süresi, haftalık üst sınır ve seans
+    başına 11 set aşılmaz. Seans seçimi _hareket_ekle'deki gibi (kasın kendi günü önce), sonra çok set, az kesme.
+    """
+    eps = 1e-9
+    anahtar = _yerine(EK_HAREKET[kas], set(kisisel.get("kacinilan") or []), [])
+    if not anahtar:
+        return False
+    yeni = satir(anahtar)
+    if "⭐" not in yeni["Bölge"]:
+        return False
+    katki = {m: c for m, c in denetim.KAS_KATKI[yeni["Hareket"]][1].items() if m in haftalik}
+    baska_eksik = {k for k in denetim.KASLAR if k != kas and k not in HER_GUNE and haftalik[k] < aralik[k][0]} \
+        if kas in HER_GUNE else set()
+    sinir, set_ust = denetim.sure_ust(kisisel), denetim.seans_set_ust(kisisel)
+    hedef_set = min(ONCELIKLI_SET, yeni["Set"])
+    adaylar = []
+    for gi, (ad, liste) in enumerate(gunler):
+        if ad.startswith("Kardiyo") or any(h["Hareket"] == yeni["Hareket"] for h in liste):
+            continue
+        yabanci = kas not in GUN_KASLARI.get(ad, [kas])
+        if yabanci and kas not in HER_GUNE:
+            continue
+        cakisma = bool(baska_eksik & set(GUN_KASLARI.get(ad, [])))
+        deneme = [dict(h) for h in liste]
+        hafta, seans, kesilen, yedek = dict(haftalik), dict(seanslar[gi]), [], None
+        while len(kesilen) < hedef_set:
+            en = None
+            for hi, h in enumerate(deneme):
+                kayit = denetim.KAS_KATKI.get(h["Hareket"])
+                if not kayit or h["Bölge"] == "kardiyo" or "⭐" in h["Bölge"] or h["Set"] != KORUMA_SET \
+                        or kayit[1].get(kas, 0) > 0 or _vazgecilmez(gunler, liste[hi]):
+                    continue
+                verir = {m: c for m, c in kayit[1].items() if m in hafta}
+                if any(hafta[m] - c < aralik[m][0] - eps for m, c in verir.items()):
+                    continue
+                # kas bu seansta doğrudan çalışmaz hale geliyorsa döngüde başka bir seansta çalışmalı (frekans)
+                if any(seans[m] >= 1 > seans[m] - c and not any(s[m] >= 1 for gj, s in enumerate(seanslar) if gj != gi)
+                       for m, c in verir.items()):
+                    continue
+                if _ucun_altina(deneme, kayit, oncelikli):
+                    continue
+                sira = (kayit[0] == "cok", -hi)
+                if en is None or sira < en[0]:
+                    en = (sira, hi, verir)
+            if en is None:
+                break
+            _, hi, verir = en
+            deneme[hi]["Set"] -= 1
+            for m, c in verir.items():
+                hafta[m] -= c
+                seans[m] -= c
+            kesilen.append(hi)
+            en_cok = max(h["Set"] for h in deneme if h["Bölge"] != "kardiyo" and "⭐" not in h["Bölge"])
+            sigan = None
+            for n in sorted({hedef_set, en_cok}, reverse=True):
+                if n < en_cok or len(kesilen) > n or any(
+                        hafta[m] + c * n > aralik[m][1] or seans[m] + c * n > denetim.SEANS_UST for m, c in katki.items()):
+                    continue
+                sonuc = [dict(h) for h in deneme]
+                sonuc.insert(_ekleme_yeri(sonuc, anahtar), dict(yeni, Set=n))
+                if supersetler:
+                    superset_ata(sonuc)
+                sure = denetim.seans_suresi(sonuc)
+                if denetim.seans_seti(sonuc) <= set_ust and sure <= sinir:
+                    sigan = (yabanci, cakisma, -n, len(kesilen), sure, gi, n, tuple(kesilen))
+                    break
+            if sigan and sigan[-2] == hedef_set:
+                yedek = sigan
+                break
+            yedek = yedek or sigan
+        if yedek:
+            adaylar.append(yedek)
+    if not adaylar:
+        return False
+    *_, gi, n, kesilen = min(adaylar)
+    liste = gunler[gi][1]
+    for hi in kesilen:
+        liste[hi]["Set"] -= 1
+    yeni["Set"] = n
+    liste.insert(_ekleme_yeri(liste, anahtar), yeni)
     if supersetler:
         superset_ata(liste)
     return True

@@ -870,3 +870,23 @@ def test_koruma_raporu(ortam):
     assert ("Bir antrenman en fazla 17 çalışma setiyle sınırlı; bu sınır öncelikli bölgelerin her hareketine 3 set "
             "vermeye yetmedi. Daha az bölge seçmeyi dene.") in sinirsiz["program"]["notlar"]
     assert not any("Seçtiğin sınırlar" in n for n in sinirsiz["program"]["notlar"])
+
+
+def test_guncellemeler_sekmesi():
+    import datetime
+    veri = json.loads((KOK / "docs" / "veri" / "guncellemeler.json").read_text(encoding="utf-8"))
+    kayitlar = veri["guncellemeler"]
+    assert kayitlar
+    tarihler = []
+    for k in kayitlar:
+        tarihler.append(datetime.date.fromisoformat(k["tarih"]))
+        assert isinstance(k["baslik"], str) and k["baslik"].strip()
+        assert isinstance(k["maddeler"], list) and k["maddeler"]
+        assert all(isinstance(m, str) and m.strip() for m in k["maddeler"])
+    assert all(a >= b for a, b in zip(tarihler, tarihler[1:]))
+    assert any(k["baslik"] == "Öncelikli bölgeler ve koruma hacmi" and k.get("etiket") == "Süper güncelleme" for k in kayitlar)
+    html = (KOK / "docs" / "index.html").read_text(encoding="utf-8")
+    assert 'data-sayfa="guncellemeler"' in html and 'id="guncellemeler"' in html
+    assert '"veri/guncellemeler.json"' in (KOK / "docs" / "sw.js").read_text(encoding="utf-8")
+    app = (KOK / "docs" / "app.js").read_text(encoding="utf-8")
+    assert any(s.startswith("const SAYFALAR") and '"guncellemeler"' in s for s in app.splitlines())

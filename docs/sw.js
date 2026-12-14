@@ -4,7 +4,7 @@
 const SURUM = "atafit-v14";
 const KABUK = [
   "./", "index.html", "style.css", "app.js", "yerel.js", "poz3d.js", "hareket3d.js", "yz.js", "config.js",
-  "veri/atafit.json", "veri/dogrulama.json", "manifest.webmanifest", "ikon/ikon.svg", "ikon/ikon-192.png",
+  "veri/atafit.json", "veri/dogrulama.json", "veri/guncellemeler.json", "manifest.webmanifest", "ikon/ikon.svg", "ikon/ikon-192.png",
 ];
 
 self.addEventListener("install", e => {

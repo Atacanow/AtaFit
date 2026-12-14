@@ -20,7 +20,7 @@ const tr = v => String(v).replace(".", ",");
 const buyukHarf = s => s ? s[0].toLocaleUpperCase("tr-TR") + s.slice(1) : s;
 
 /* ------------------------------------------------ sayfalar */
-const SAYFALAR = ["asistan", "takip", "formlar", "bilim", "dogrulama", "model"];
+const SAYFALAR = ["asistan", "takip", "formlar", "bilim", "dogrulama", "model", "guncellemeler"];
 function sayfaGoster(ad, kaydir = true) {
   if (ad === "yontem") ad = "model";            // eski bağlantılar
   if (!SAYFALAR.includes(ad)) ad = "asistan";
@@ -32,6 +32,7 @@ function sayfaGoster(ad, kaydir = true) {
   $$(".sayfa").forEach(s => s.classList.toggle("gizli", s.id !== ad));
   if (ad === "model") modelYukle();
   if (ad === "dogrulama") dogrulamaYukle();
+  if (ad === "guncellemeler") guncellemelerYukle();
   if (ad === "bilim") bilimYukle();
   if (ad === "takip") takipCiz();
   if (ad === "formlar") formSayfaCiz();
@@ -862,6 +863,21 @@ async function dogrulamaYukle() {
     kutu.dataset.dolu = "1";
   } catch (err) {
     kutu.innerHTML = `<p class="hata">Doğrulama sonuçları yüklenemedi: ${kacis(err.message)}</p>`;
+  }
+}
+
+async function guncellemelerYukle() {
+  const kutu = $("#guncellemeler-icerik");
+  if (kutu.dataset.dolu) return;
+  try {
+    const v = await (await fetch("veri/guncellemeler.json")).json();
+    kutu.innerHTML = v.guncellemeler.map(g => `
+      <div class="kart"><h3 style="margin-top:0">${kacis(g.baslik)} ${g.etiket ? `<span class="etiket">${kacis(g.etiket)}</span>` : ""}</h3>
+        <p class="ipucu" style="margin-top:0">${kacis(new Date(g.tarih).toLocaleDateString("tr-TR", { day: "numeric", month: "long", year: "numeric" }))}</p>
+        <ul>${g.maddeler.map(m => `<li>${kacis(m)}</li>`).join("")}</ul></div>`).join("");
+    kutu.dataset.dolu = "1";
+  } catch (err) {
+    kutu.innerHTML = `<p class="hata">Güncellemeler yüklenemedi: ${kacis(err.message)}</p>`;
   }
 }
 

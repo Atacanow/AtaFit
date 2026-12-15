@@ -1148,6 +1148,26 @@ def test_404_sayfasi():
     assert "<script" not in html
 
 
+def test_yazi_tipleri_sitenin_kendi_sunucusunda():
+    """Yazı tipleri siteden gelir (ziyaretçinin IP'si Google Fonts'a gitmez); CSP yazı tipine yalnızca siteyi açar,
+    tanımlardaki her dosya gerçek bir WOFF2 ve OFL lisansı yanında."""
+    import re
+    dizin = KOK / "docs" / "yazitipi"
+    for sayfa in ("index.html", "404.html"):
+        html = (KOK / "docs" / sayfa).read_text(encoding="utf-8")
+        assert "fonts.googleapis" not in html and "fonts.gstatic" not in html, sayfa
+        assert "font-src 'self';" in html and "yazitipi/yazitipi.css" in html, sayfa
+    assert "fonts.googleapis" not in (KOK / "docs" / "style.css").read_text(encoding="utf-8")
+    css = (dizin / "yazitipi.css").read_text(encoding="utf-8")
+    dosyalar = re.findall(r"url\(\./([^)]+)\)", css)
+    assert len(dosyalar) == 16 and {"Barlow", "Barlow Condensed"} == set(re.findall(r"font-family: '([^']+)'", css))
+    for d in dosyalar:
+        assert (dizin / d).read_bytes()[:4] == b"wOF2", d
+    assert "latin-ext" in css                      # ğ, ş, ı, İ
+    for lisans in ("OFL-Barlow.txt", "OFL-Barlow-Condensed.txt"):
+        assert "SIL Open Font License" in (dizin / lisans).read_text(encoding="utf-8")
+
+
 def test_guncellemeler_sekmesi():
     import datetime
     veri = json.loads((KOK / "docs" / "veri" / "guncellemeler.json").read_text(encoding="utf-8"))

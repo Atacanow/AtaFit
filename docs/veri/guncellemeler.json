@@ -7,7 +7,8 @@
         "Yapay zekâ aracısına günlük toplam istek sınırı eklendi. Çok sayıda farklı adresten gelen yoğun isteklerde bile Google'a giden istek sayısı artık sınırlı. Sınır dolarsa sorular o gün hazır cevaplarla yanıtlanır.",
         "Aracı Google'a yalnızca sitenin gönderdiği metni ve üç ayarı (sıcaklık, cevap uzunluğu, biçim) iletiyor; aşırı büyük istekler sonuna kadar okunmadan reddediliyor. Aracı kayıt tutmuyor.",
         "Kan tahlili PDF'ini okuyan pdf.js artık bütünlük özetiyle doğrulanıyor: dosya değiştirilmişse tarayıcı onu çalıştırmıyor. Sayfa dışarıdan yalnızca bu iki dosyanın yüklenmesine izin veriyor. PDF yine yalnızca senin tarayıcında okunuyor, hiçbir yere gönderilmiyor.",
-        "Site, açtığın dış bağlantılara hangi sayfadan geldiğini bildirmiyor."
+        "Site, açtığın dış bağlantılara hangi sayfadan geldiğini bildirmiyor.",
+        "Yazı tipleri artık Google Fonts'tan değil sitenin kendi sunucusundan geliyor: siteyi açtığında IP adresin Google'a gitmiyor. Görünüm değişmedi."
       ]
     },
     {

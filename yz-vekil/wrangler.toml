@@ -13,3 +13,7 @@ class_name = "Sayac"
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["Sayac"]
+
+# Kayıt tutulmaz: aracı kullanıcıların sorularını ve IP adreslerini Cloudflare günlüklerine yazdırmaz.
+[observability]
+enabled = false

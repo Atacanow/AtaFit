@@ -1227,18 +1227,34 @@
     };
   }
 
-  /* PDF'ten metin: pdf.js ile, aynı satırdaki parçaları birleştirerek */
+  /* PDF'ten metin: pdf.js ile, aynı satırdaki parçaları birleştirerek. PDF tarayıcıda okunur, hiçbir yere gönderilmez.
+     pdf.js cdnjs'ten gelir; iki dosya da bütünlük özetiyle (SRI) doğrulanır: özet tutmazsa tarayıcı çalıştırmaz.
+     Özetler npm'deki pdfjs-dist@3.11.174 ile karşılaştırıldı. Sürüm değişirse index.html'deki CSP'yi de güncelle. */
+  const PDFJS = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/";
+  const PDFJS_OZET = {
+    "pdf.min.js": "sha512-q+4liFwdPC/bNdhUpZx6aXDx/h77yEQtn4I1slHydcbZK34nLaR3cAeYSJshoxIOq3mjEf7xJE8YWIUHMn+oCQ==",
+    "pdf.worker.min.js": "sha512-BbrZ76UNZq5BhH7LL7pn9A4TKQpQeNCHOo65/akfelcIBbcVvYWOFQKPXIrykE3qZxYjmDX573oa4Ywsc7rpTw==",
+  };
   async function pdfMetni(dosya) {
     if (!kok.pdfjsLib) {
       await new Promise((tamam, hata) => {
         const s = document.createElement("script");
-        s.src = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js";
+        s.src = PDFJS + "pdf.min.js";
+        s.integrity = PDFJS_OZET["pdf.min.js"];
+        s.crossOrigin = "anonymous";
+        s.referrerPolicy = "no-referrer";
         s.onload = tamam; s.onerror = () => hata(new Error("PDF okuyucu yüklenemedi"));
         document.head.append(s);
       });
-      kok.pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+      // İşçi dosyası da özetle indirilir ve yerel bir blob olarak başlatılır
+      const isci = await fetch(PDFJS + "pdf.worker.min.js",
+        { integrity: PDFJS_OZET["pdf.worker.min.js"], mode: "cors", credentials: "omit", referrerPolicy: "no-referrer" })
+        .then(y => { if (!y.ok) throw new Error(); return y.blob(); })
+        .catch(() => { throw new Error("PDF okuyucu yüklenemedi"); });
+      kok.pdfjsLib.GlobalWorkerOptions.workerSrc = URL.createObjectURL(new Blob([isci], { type: "text/javascript" }));
     }
-    const pdf = await kok.pdfjsLib.getDocument({ data: await dosya.arrayBuffer() }).promise;
+    // isEvalSupported: false, kötü niyetli PDF'in yazı tipi yoluyla kod çalıştırmasını keser (CVE-2024-4367)
+    const pdf = await kok.pdfjsLib.getDocument({ data: await dosya.arrayBuffer(), isEvalSupported: false }).promise;
     const satirlar = [];
     for (let i = 1; i <= pdf.numPages; i++) {
       const icerik = await (await pdf.getPage(i)).getTextContent();

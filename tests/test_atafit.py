@@ -784,6 +784,59 @@ const yol=require('path'),{pathToFileURL}=require('url');
     assert o["siteGovde"] == ["model", "govde"] and o["cevap"]
 
 
+def test_yz_vekil_genel_sinir_ve_suzgec():
+    """Çok IP'li saldırıda Google'a günde en fazla GUNLUK_SINIR istek gider (geçersiz istekler sayılmaz); Google'a
+    yalnızca metin parçaları ve sitenin kullandığı üç ayar gider; büyük gövde sonuna kadar okunmadan reddedilir."""
+    betik = r"""
+const {pathToFileURL}=require('url');
+(async()=>{
+ const {default:isci,Sayac}=await import(pathToFileURL(process.argv[1]).href);
+ let saat=1e12;Date.now=()=>saat;
+ const giden=[];globalThis.fetch=async(url,ayar)=>{giden.push(JSON.parse(ayar.body));return new Response('{}',{status:200});};
+ const ortam=()=>{const n=new Map();return {GEMINI_API_KEY:'TEST',SAYAC:{idFromName:x=>x,get:id=>{
+   if(!n.has(id)){const d=new Map();n.set(id,new Sayac({storage:{get:async k=>d.get(k),put:async(k,v)=>{d.set(k,v)},
+     setAlarm:async()=>{},deleteAll:async()=>d.clear()}}));}
+   return {fetch:u=>n.get(id).fetch(new Request(u))};}}};};
+ const istek=(ip,govde,ek={})=>new Request('https://vekil.test/',{method:'POST',body:JSON.stringify(govde),
+   headers:{Origin:'https://atacanow.github.io','CF-Connecting-IP':ip,...ek}});
+ const g={contents:[{role:'user',parts:[{text:'soru'}]}]};
+ // 1) çok IP'li saldırı
+ let env=ortam();const durum={};let son;
+ for(let i=0;i<50;i++) await isci.fetch(istek('1.1.1.'+i,{model:'yok',govde:g}),env);   // geçersizler bütçe yemez
+ for(let i=0;i<2010;i++){son=await isci.fetch(istek('10.'+(i>>16)+'.'+((i>>8)&255)+'.'+(i&255),{model:'gemini-2.5-flash',govde:g}),env);durum[son.status]=(durum[son.status]||0)+1;}
+ const sonDurum=(await son.json()).error.status,bekle=Number(son.headers.get('Retry-After'));
+ saat+=86400000;const ertesiGun=(await isci.fetch(istek('9.9.9.9',{model:'gemini-2.5-flash',govde:g}),env)).status;
+ const saldiriGiden=giden.length;
+ // 2) süzgeç
+ giden.length=0;env=ortam();
+ await isci.fetch(istek('2.2.2.2',{model:'gemini-2.5-flash',govde:{
+   system_instruction:{parts:[{text:'talimat'},{inlineData:{data:'x'}}]},
+   contents:[{role:'system',parts:[{text:'a'},{fileData:{fileUri:'gs://x'}}]},{role:'user',parts:[{inlineData:{mimeType:'image/png',data:'x'}}]}],
+   generationConfig:{temperature:5,maxOutputTokens:'9e9',responseMimeType:'text/x',thinkingConfig:{thinkingBudget:99999},candidateCount:8},
+   tools:[{googleSearch:{}}],safetySettings:[{category:'x',threshold:'BLOCK_NONE'}],cachedContent:'x'}}),env);
+ const sadeceDosya=(await isci.fetch(istek('2.2.2.3',{model:'gemini-2.5-flash',govde:{contents:[{parts:[{inlineData:{data:'x'}}]}]}}),env)).status;
+ // 3) büyük gövde: bildirilen boyut ve akış
+ const bildirilen=(await isci.fetch(new Request('https://vekil.test/',{method:'POST',body:'{}',
+   headers:{Origin:'https://atacanow.github.io','CF-Connecting-IP':'3.3.3.3','Content-Length':'900000'}}),env)).status;
+ let parca=0;const akis=new ReadableStream({pull(c){parca++;if(parca>100)c.close();else c.enqueue(new Uint8Array(65536));}});
+ const akan=(await isci.fetch(new Request('https://vekil.test/',{method:'POST',body:akis,duplex:'half',
+   headers:{Origin:'https://atacanow.github.io','CF-Connecting-IP':'3.3.3.4'}}),env)).status;
+ console.log(JSON.stringify({durum,sonDurum,bekle,ertesiGun,saldiriGiden,iletilen:giden[0],sadeceDosya,bildirilen,akan,okunanParca:parca}));
+})().catch(e=>{console.error(e);process.exit(1);});
+"""
+    o = json.loads(subprocess.run(["node", "-e", betik, str(KOK / "yz-vekil" / "worker.js")],
+                                  capture_output=True, text=True, check=True).stdout)
+    assert o["durum"] == {"200": 2000, "429": 10} and o["sonDurum"] == "DAILY_LIMIT" and 0 < o["bekle"] <= 86400
+    assert o["ertesiGun"] == 200 and o["saldiriGiden"] == 2001
+    assert o["iletilen"] == {"contents": [{"role": "user", "parts": [{"text": "a"}]}],
+                             "generationConfig": {"maxOutputTokens": 4096, "temperature": 1},
+                             "system_instruction": {"parts": [{"text": "talimat"}]}}
+    assert o["sadeceDosya"] == 400 and o["bildirilen"] == 413 and o["akan"] == 413
+    assert o["okunanParca"] < 20                     # 6,5 MB'lik akışın yalnızca ilk ~800 KB'ı okundu
+    # site, günlük sınır dolunca hazır cevaplara döner ve bunu söyler
+    assert '"DAILY_LIMIT"' in (KOK / "docs" / "yz.js").read_text(encoding="utf-8")
+
+
 def test_veri_seti_ve_model_sonuclari(tmp_path):
     """Repodaki CSV gerçek Kaggle verisi; odev.py'nin sonuçları yeniden üretilebiliyor ve sitedeki modelle aynı."""
     import numpy as np

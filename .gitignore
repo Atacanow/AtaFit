@@ -7,3 +7,12 @@ reports/
 *.db
 .anahtar
 ornek_kan_tahlili.pdf
+# Gizli dosyalar hiçbir zaman repoya girmesin
+.env
+.env.*
+.dev.vars
+*.pem
+*.key
+*.p12
+.wrangler/
+node_modules/

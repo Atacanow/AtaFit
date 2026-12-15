@@ -1168,6 +1168,24 @@ def test_yazi_tipleri_sitenin_kendi_sunucusunda():
         assert "SIL Open Font License" in (dizin / lisans).read_text(encoding="utf-8")
 
 
+def test_sihirbaz_yardim_dugmeleri():
+    """Sihirbazda açıklamalar ekranı doldurmaz: her ipucu bir "?" düğmesinde kısa bir baloncuk; ölçü alanlarının
+    etiketi giriş kutusuna bağlı kalır (düğme etiketin denetimi olmasın); hareket listesi 3B "nasıl yapılır"a götürür."""
+    import re
+    html = (KOK / "docs" / "index.html").read_text(encoding="utf-8")
+    sihirbaz = html[html.index('id="sihirbaz"'):html.index('data-adim="7"')]
+    assert 'class="ipucu"' not in sihirbaz
+    assert re.findall(r'<p class="aciklama">([^<]*)</p>', sihirbaz) == ["İsteğe bağlı, atlayabilirsin."]
+    dugmeler = re.findall(r'<button type="button" class="yardim" aria-label="[^"]+" data-yardim="([^"]+)">\?</button>', sihirbaz)
+    assert len(dugmeler) == sihirbaz.count('class="yardim"') >= 13
+    assert all(len(m) <= 200 for m in dugmeler), max(dugmeler, key=len)
+    for ad in ("nabiz", "boyun", "bel", "kalca"):
+        assert f'for="f-{ad}"' in sihirbaz and f'id="f-{ad}"' in sihirbaz, ad
+    app = (KOK / "docs" / "app.js").read_text(encoding="utf-8")
+    assert 'class="hap-bak" data-form=' in app and "function balonGoster" in app
+    assert sihirbaz.count('class="soru-satir"') == 2 and 'class="soru-ust"' not in sihirbaz   # pencere başlığıyla çakışmasın
+
+
 def test_guncellemeler_sekmesi():
     import datetime
     veri = json.loads((KOK / "docs" / "veri" / "guncellemeler.json").read_text(encoding="utf-8"))

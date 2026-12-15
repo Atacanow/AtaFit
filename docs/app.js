@@ -200,7 +200,8 @@ yerelHazir.then(m => {
   m.hareketKatalog().forEach(h => { (gruplar[h.bolge] ||= []).push(h); });
   $("#kacinilan").innerHTML = Object.entries(gruplar).map(([bolge, liste]) => `
     <div class="kacinilan-grup"><span>${kacis(buyukHarf(bolge))}</span>
-      <div>${liste.map(h => `<button type="button" class="hap" aria-pressed="false" data-kacin="${h.anahtar}">${kacis(h.ad)}</button>`).join("")}</div>
+      <div>${liste.map(h => `<span class="hap-kutu"><button type="button" class="hap" aria-pressed="false" data-kacin="${h.anahtar}">${kacis(h.ad)}</button>${m.form(h.ad)
+        ? `<button type="button" class="hap-bak" data-form="${kacis(h.ad)}" aria-label="${kacis(h.ad)} nasıl yapılır" title="Nasıl yapılır">?</button>` : ""}</span>`).join("")}</div>
     </div>`).join("");
 });
 $("#kacinilan").addEventListener("click", e => {
@@ -210,6 +211,60 @@ $("#kacinilan").addEventListener("click", e => {
   const n = $$("[data-kacin][aria-pressed=true]").length;
   $("#kacinilan-sayi").textContent = n ? `${n} hareket seçili` : "";
 });
+
+/* ------------------------------------------------ yardım baloncukları (?) */
+// Formdaki "?" düğmeleri: fareyle üstüne gelince ya da klavyeyle odaklanınca kısa açıklama gösterir; dokununca ya da
+// tıklayınca açık kalır, ikinci dokunuş, dışarı tıklama, Esc ya da kaydırma kapatır. Baloncuk ekrandan taşmaz.
+const balon = Object.assign(document.createElement("div"), { className: "yardim-balon", id: "yardim-balon", hidden: true });
+balon.setAttribute("role", "tooltip");
+document.body.append(balon);
+let balonSahibi = null, balonSabit = false;
+function balonGoster(b, sabit = false) {
+  if (balonSahibi && balonSahibi !== b) balonGizle(true);
+  balonSahibi = b; balonSabit = sabit;
+  balon.textContent = b.dataset.yardim;
+  balon.hidden = false;
+  balon.classList.remove("acik", "ustte");
+  const r = b.getBoundingClientRect(), g = balon.offsetWidth, y = balon.offsetHeight;
+  const sol = Math.max(12, Math.min(r.left + r.width / 2 - g / 2, innerWidth - g - 12));
+  const ustte = r.bottom + 10 + y > innerHeight && r.top - 10 - y > 0;
+  balon.style.left = `${sol}px`;
+  balon.style.top = `${ustte ? r.top - 10 - y : r.bottom + 10}px`;
+  balon.style.setProperty("--ok", `${Math.max(14, Math.min(r.left + r.width / 2 - sol, g - 14))}px`);
+  balon.classList.toggle("ustte", ustte);
+  b.setAttribute("aria-describedby", "yardim-balon");
+  b.setAttribute("aria-expanded", "true");
+  balon.classList.add("acik");          // yukarıdaki ölçüm başlangıç stilini hesaplattı, geçiş yine çalışır
+}
+function balonGizle(zorla = false) {
+  if (!balonSahibi || (balonSabit && !zorla)) return;
+  balonSahibi.setAttribute("aria-expanded", "false");
+  balonSahibi.removeAttribute("aria-describedby");
+  balonSahibi = null; balonSabit = false;
+  balon.classList.remove("acik");
+  balon.hidden = true;
+}
+document.addEventListener("pointerover", e => {
+  const b = e.target.closest && e.target.closest(".yardim");
+  if (b && e.pointerType === "mouse" && !balonSabit) balonGoster(b);
+});
+document.addEventListener("pointerout", e => {
+  const b = e.target.closest && e.target.closest(".yardim");
+  if (b && e.pointerType === "mouse" && b === balonSahibi && !b.contains(e.relatedTarget)) balonGizle();
+});
+document.addEventListener("focusin", e => {
+  if (e.target.matches && e.target.matches(".yardim:focus-visible")) balonGoster(e.target);
+});
+document.addEventListener("focusout", e => { if (e.target === balonSahibi) balonGizle(true); });
+document.addEventListener("click", e => {
+  const b = e.target.closest(".yardim");
+  if (!b) { balonGizle(true); return; }
+  e.preventDefault();                                   // özet (details) içindeyken açılıp kapanmasın
+  if (b === balonSahibi && balonSabit) balonGizle(true); else balonGoster(b, true);
+});
+document.addEventListener("keydown", e => { if (e.key === "Escape") balonGizle(true); });
+addEventListener("scroll", () => balonGizle(true), { passive: true });
+addEventListener("resize", () => balonGizle(true));
 
 /* ------------------------------------------------ rapor isteği */
 const sayi = ad => { const v = form[ad].value.trim(); return v === "" ? null : Number(v); };

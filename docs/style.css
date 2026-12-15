@@ -814,3 +814,31 @@ footer .alt-baglanti a { color: inherit; }
 @media (max-width: 400px) {
   .sekme { font-size: 13.5px; padding: 7px 4px; }
 }
+
+/* ---------- yardım düğmesi (?) ve baloncuğu: sihirbazda açıklamalar yalnızca istenince görünür ---------- */
+.yardim, .hap-bak { display: inline-grid; place-items: center; flex: none; width: 22px; height: 22px; padding: 0;
+  border: 1.5px solid #B9BEC4; border-radius: 50%; background: var(--kagit); color: var(--celik);
+  font: 700 13px/1 var(--govde); letter-spacing: 0; cursor: pointer; transition: background .15s, border-color .15s, color .15s; }
+.yardim { margin-left: 8px; vertical-align: middle; }
+.yardim:hover, .yardim[aria-expanded="true"], .hap-bak:hover { border-color: var(--mavi); background: var(--mavi); color: #fff; }
+legend .yardim { width: 28px; height: 28px; margin-left: 12px; font-size: 15px; vertical-align: .32em; }
+.alan-ad { display: inline-flex; align-items: center; }
+.soru-satir { display: flex; align-items: center; margin-bottom: 8px; }
+.soru-satir .soru-baslik { margin-bottom: 0; }
+summary .yardim { margin-left: 6px; }
+.yardim-balon { position: fixed; z-index: 60; width: max-content; max-width: min(290px, calc(100vw - 24px)); padding: 10px 14px;
+  border-radius: 8px; background: var(--demir); color: var(--tebesir); font: 500 14.5px/1.45 var(--govde); text-align: left;
+  border: 1px solid rgb(255 255 255 / .14); box-shadow: 0 10px 28px rgb(0 0 0 / .22); pointer-events: none; opacity: 0; transform: translateY(-4px);
+  transition: opacity .15s var(--egri), transform .15s var(--egri); }
+.yardim-balon.ustte { transform: translateY(4px); }
+.yardim-balon.acik { opacity: 1; transform: none; }
+.yardim-balon::before { content: ""; position: absolute; left: var(--ok, 50%); top: -5px; width: 11px; height: 11px;
+  background: inherit; border-radius: 2px; transform: translateX(-50%) rotate(45deg); }
+.yardim-balon.ustte::before { top: auto; bottom: -5px; }
+/* yapamadığın hareketler: adın yanında "nasıl yapılır" düğmesi, hap ile tek parça */
+.hap-kutu { display: inline-flex; align-items: stretch; }
+.hap-kutu .hap { border-radius: 99px 0 0 99px; }
+.hap-kutu .hap-bak { width: auto; height: auto; padding: 0 11px 0 9px; border: 1px solid var(--cizgi); border-left: 0;
+  border-radius: 0 99px 99px 0; background: var(--yuzey-2); font-size: 12.5px; }
+.hap-kutu .hap:only-child { border-radius: 99px; }
+@media (prefers-reduced-motion: reduce) { .yardim-balon, .yardim, .hap-bak { transition: none; } }

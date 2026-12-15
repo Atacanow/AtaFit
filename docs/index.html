@@ -14,7 +14,7 @@
   <link rel="icon" href="ikon/ikon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="ikon/ikon-180.png">
   <link rel="stylesheet" href="yazitipi/yazitipi.css?v=20261223">
-  <link rel="stylesheet" href="style.css?v=20261222">
+  <link rel="stylesheet" href="style.css?v=20261223">
 </head>
 <body>
   <header class="ust">
@@ -57,8 +57,7 @@
 
         <form id="form" novalidate>
           <fieldset class="adim" data-adim="1">
-            <legend>Seni tanıyalım</legend>
-            <p class="aciklama">Seviye tahmini bu bilgilerle başlıyor.</p>
+            <legend>Seni tanıyalım<button type="button" class="yardim" aria-label="Yardım" data-yardim="Seviyeni tahmin etmeye bu bilgilerle başlıyoruz.">?</button></legend>
             <div class="secenekler iki" role="radiogroup" aria-label="Cinsiyet">
               <label class="kart-secim"><input type="radio" name="cinsiyet" value="Erkek" checked><span>Erkek</span></label>
               <label class="kart-secim"><input type="radio" name="cinsiyet" value="Kadın"><span>Kadın</span></label>
@@ -71,8 +70,7 @@
           </fieldset>
 
           <fieldset class="adim gizli" data-adim="2">
-            <legend>Nasıl antrenman yapıyorsun?</legend>
-            <p class="aciklama">Şu anki düzenini yaz, olmasını istediğini değil.</p>
+            <legend>Nasıl antrenman yapıyorsun?<button type="button" class="yardim" aria-label="Yardım" data-yardim="Şu anki düzenini yaz, olmasını istediğini değil.">?</button></legend>
             <div class="soru">
               <span class="soru-baslik" id="gun-baslik">Haftada kaç gün?</span>
               <div class="cipler" role="radiogroup" aria-labelledby="gun-baslik">
@@ -99,15 +97,13 @@
             </div>
             <div class="alanlar">
               <label class="buyuk-alan">Kaç yıldır?<span class="birim-kutu"><input name="spor_yili" type="number" inputmode="decimal" min="0" max="60" step="0.5" value="2" required><i>yıl</i></span></label>
-              <label class="buyuk-alan">Dinlenik nabız<span class="birim-kutu"><input name="dinlenik_nabiz" type="number" inputmode="numeric" min="30" max="120" value="64" required><i>atım</i></span></label>
+              <label class="buyuk-alan" for="f-nabiz"><span class="alan-ad">Dinlenik nabız<button type="button" class="yardim" aria-label="Nabız nasıl ölçülür" data-yardim="Sabah yataktan kalkmadan önce 1 dakika say.">?</button></span><span class="birim-kutu"><input id="f-nabiz" aria-label="Dinlenik nabız" name="dinlenik_nabiz" type="number" inputmode="numeric" min="30" max="120" value="64" required><i>atım</i></span></label>
               <label class="buyuk-alan">Günlük su<span class="birim-kutu"><input name="su" type="number" inputmode="decimal" min="0.3" max="8" step="0.1" value="2.8" required><i>litre</i></span></label>
             </div>
-            <p class="ipucu">Dinlenik nabzını sabah yataktan kalkmadan 1 dakika say.</p>
           </fieldset>
 
           <fieldset class="adim gizli" data-adim="3">
-            <legend>Yağ oranını biliyor musun?</legend>
-            <p class="aciklama">Bilmiyorsan mezurayla ölçtüğün çevrelerden hesaplarız.</p>
+            <legend>Yağ oranını biliyor musun?<button type="button" class="yardim" aria-label="Yardım" data-yardim="Bilmiyorsan mezurayla ölçtüğün çevrelerden hesaplarız.">?</button></legend>
             <div class="secenekler iki" role="radiogroup" aria-label="Yağ oranı">
               <label class="kart-secim"><input type="radio" name="yag_mod" value="olcu" checked><span>Bilmiyorum<small>Mezurayla hesaplayalım</small></span></label>
               <label class="kart-secim"><input type="radio" name="yag_mod" value="biliyorum"><span>Biliyorum<small>Tartı veya DEXA'dan</small></span></label>
@@ -117,17 +113,16 @@
             </div>
             <div class="yag-olcu">
               <div class="alanlar">
-                <label class="buyuk-alan">Boyun<span class="birim-kutu"><input name="boyun_cm" type="number" inputmode="decimal" value="39"><i>cm</i></span></label>
-                <label class="buyuk-alan">Bel<span class="birim-kutu"><input name="bel_cm" type="number" inputmode="decimal" value="88"><i>cm</i></span></label>
-                <label class="buyuk-alan kalca gizli">Kalça<span class="birim-kutu"><input name="kalca_cm" type="number" inputmode="decimal"><i>cm</i></span></label>
+                <label class="buyuk-alan" for="f-boyun"><span class="alan-ad">Boyun<button type="button" class="yardim" aria-label="Boyun nasıl ölçülür" data-yardim="Gırtlağın hemen altından ölç.">?</button></span><span class="birim-kutu"><input id="f-boyun" aria-label="Boyun" name="boyun_cm" type="number" inputmode="decimal" value="39"><i>cm</i></span></label>
+                <label class="buyuk-alan" for="f-bel"><span class="alan-ad">Bel<button type="button" class="yardim" aria-label="Bel nasıl ölçülür" data-yardim="Erkeklerde göbek hizasından, kadınlarda belin en ince yerinden ölç.">?</button></span><span class="birim-kutu"><input id="f-bel" aria-label="Bel" name="bel_cm" type="number" inputmode="decimal" value="88"><i>cm</i></span></label>
+                <label class="buyuk-alan kalca gizli" for="f-kalca"><span class="alan-ad">Kalça<button type="button" class="yardim" aria-label="Kalça nasıl ölçülür" data-yardim="Kalçanın en geniş yerinden ölç.">?</button></span><span class="birim-kutu"><input id="f-kalca" aria-label="Kalça" name="kalca_cm" type="number" inputmode="decimal"><i>cm</i></span></label>
               </div>
-              <p class="ipucu">Boynu gırtlağın altından, beli erkeklerde göbek hizasından, kadınlarda en ince yerinden, kalçayı en geniş yerinden ölç.</p>
             </div>
           </fieldset>
 
           <fieldset class="adim gizli" data-adim="4">
-            <legend>Kan tahlilin var mı?</legend>
-            <p class="aciklama">İsteğe bağlı. Yoksa atla; sana hangi testleri yaptırman gerektiğini söyleriz.</p>
+            <legend>Kan tahlilin var mı?<button type="button" class="yardim" aria-label="Yardım" data-yardim="Tahlilin yoksa sana hangi testleri yaptırman gerektiğini söyleriz.">?</button></legend>
+            <p class="aciklama">İsteğe bağlı, atlayabilirsin.</p>
             <label class="dosya">
               <input id="pdf" type="file" accept="application/pdf">
               <span><b>Tahlil PDF'ini yükle</b><small id="pdf-durum">PDF tarayıcında okunur; izin vermezsen hiçbir yere kaydedilmez.</small></span>
@@ -139,27 +134,23 @@
           </fieldset>
 
           <fieldset class="adim gizli" data-adim="5">
-            <legend>Hangi bölgelerin geride?</legend>
-            <p class="aciklama">Seçtiğin bölgeler seansın başına alınır ve hareket başına genellikle 3 set alır; diğer bölgeler en az kaslarını koruyacak kadar set alır. Haftada 2-3 gün çalışıyorsan ilk seçtiğine öncelik verilir. Hiçbirini seçmeyebilirsin.</p>
+            <legend>Hangi bölgelerin geride?<button type="button" class="yardim" aria-label="Yardım" data-yardim="Seçtiğin bölgeler seansın başına alınır ve daha çok set alır. Haftada 2-3 gün çalışıyorsan ilk seçtiğin önce gelir. Hiçbirini seçmeyebilirsin.">?</button></legend>
             <div class="bolgeler" id="bolgeler"></div>
           </fieldset>
 
           <fieldset class="adim gizli" data-adim="6">
-            <legend>Vücudun ne kadar kaldırıyor?</legend>
-            <p class="aciklama">Herkesin toparlanması farklı. Program bu sınırların içinde kalır.</p>
+            <legend>Vücudun ne kadar kaldırıyor?<button type="button" class="yardim" aria-label="Yardım" data-yardim="Herkesin toparlanması farklı; program bu sınırların içinde kalır.">?</button></legend>
             <div class="soru">
-              <span class="soru-baslik" id="tavan-baslik">Bir kası haftada en fazla kaç setle çalıştırabiliyorsun?</span>
+              <div class="soru-satir"><span class="soru-baslik" id="tavan-baslik">Bir kası haftada en fazla kaç setle çalıştırabiliyorsun?</span><button type="button" class="yardim" aria-label="Yardım" data-yardim="Sonraki antrenmanda kas hâlâ yorgunsa ya da ağırlıkların düşüyorsa sınırı aşmışsın demektir. Bilmiyorsan seviyene göre seçilir.">?</button></div>
               <div class="cipler" role="radiogroup" aria-labelledby="tavan-baslik" id="set-tavani">
                 <label><input type="radio" name="set_tavani" value="" checked><span>Bilmiyorum</span></label>
               </div>
-              <p class="ipucu">Bir sonraki antrenmanda o kas hâlâ yorgunsa ya da ağırlıkların düşüyorsa sınırını aşmışsın demektir. Bilmiyorsan seviyene göre seçilir.</p>
             </div>
             <div class="soru">
-              <span class="soru-baslik" id="seans-set-baslik">Bir antrenmanda toplam en fazla kaç set yapıyorsun?</span>
+              <div class="soru-satir"><span class="soru-baslik" id="seans-set-baslik">Bir antrenmanda toplam en fazla kaç set yapıyorsun?</span><button type="button" class="yardim" aria-label="Yardım" data-yardim="Isınma setleri hariç, bütün hareketlerin çalışma setleri. Bilmiyorsan en fazla 17 set olur.">?</button></div>
               <div class="cipler" role="radiogroup" aria-labelledby="seans-set-baslik" id="seans-set">
                 <label><input type="radio" name="seans_set" value="" checked><span>Bilmiyorum</span></label>
               </div>
-              <p class="ipucu">Isınma setleri hariç, bütün hareketlerin çalışma setleri. Bilmiyorsan en fazla 17 set olur.</p>
             </div>
             <div class="soru">
               <span class="soru-baslik" id="seans-baslik">Bir antrenmana ne kadar vaktin var?</span>
@@ -168,8 +159,7 @@
               </div>
             </div>
             <details class="acilir" id="kacinilan-kutu">
-              <summary>Yapamadığın ya da yapmak istemediğin hareket var mı? <small id="kacinilan-sayi"></small></summary>
-              <p class="ipucu">Seçtiğin hareketler aynı kası çalıştıran başka bir hareketle değiştirilir. Ağrı yüzünden yapamıyorsan bir hekime ya da fizyoterapiste danış.</p>
+              <summary>Yapamadığın ya da yapmak istemediğin hareket var mı?<button type="button" class="yardim" aria-label="Yardım" data-yardim="Seçtiğin hareketler aynı kası çalıştıran başka bir hareketle değiştirilir. Tanımadığın hareketin yanındaki ?'e bas, nasıl yapıldığını gör. Ağrın varsa bir hekime ya da fizyoterapiste danış.">?</button> <small id="kacinilan-sayi"></small></summary>
               <div id="kacinilan" class="kacinilan"></div>
             </details>
           </fieldset>
@@ -283,6 +273,6 @@
   <script src="yerel.js?v=20261223"></script>
   <script src="poz3d.js?v=20261220"></script>
   <script src="yz.js?v=20261223"></script>
-  <script src="app.js?v=20261222"></script>
+  <script src="app.js?v=20261223"></script>
 </body>
 </html>

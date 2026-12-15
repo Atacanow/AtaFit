@@ -2,6 +2,15 @@
   "guncellemeler": [
     {
       "tarih": "2026-12-15",
+      "baslik": "Sihirbazda yardım düğmeleri",
+      "maddeler": [
+        "Formu doldururken ekranda uzun açıklamalar yok. Bir şeyi merak edersen yanındaki ?'in üstüne gel ya da dokun; kısa bir açıklama açılır.",
+        "Nabzın ve vücut çevrelerinin nasıl ölçüleceği artık ilgili kutunun yanında.",
+        "Yapamadığın hareketleri seçerken tanımadığın bir hareketin yanındaki ?'e basınca 3B olarak nasıl yapıldığını görürsün; formdan çıkmazsın."
+      ]
+    },
+    {
+      "tarih": "2026-12-15",
       "baslik": "Güvenlik sıkılaştırması",
       "maddeler": [
         "Yapay zekâ aracısına günlük toplam istek sınırı eklendi. Çok sayıda farklı adresten gelen yoğun isteklerde bile Google'a giden istek sayısı artık sınırlı. Sınır dolarsa sorular o gün hazır cevaplarla yanıtlanır.",

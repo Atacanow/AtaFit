@@ -58,7 +58,7 @@ function sahneKur() {
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.shadowMap.type = THREE.PCFShadowMap;   // three 0.187 yumuşak gölgeyi kaldırdı, zaten buna düşüyordu
 
     const sahne = new THREE.Scene();
     const kamera = new THREE.PerspectiveCamera(32, 4 / 3, 0.05, 50);

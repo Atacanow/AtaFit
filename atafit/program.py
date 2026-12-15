@@ -145,11 +145,11 @@ ALTERNATIF = {
     "dips": ["incline_db", "bench"], "fly": ["incline_db"],
     "military": ["omuz_press"], "omuz_press": ["military"], "lateral": ["omuz_press"], "delt_fly": ["lateral"],
     "deadlift": ["rdl", "hip_thrust"], "barfiks": ["lat", "lat_dar"], "lat": ["lat_dar", "barfiks"],
-    "lat_dar": ["lat", "barfiks"], "row": ["kablo_row"], "kablo_row": ["row", "lat_dar"],
+    "lat_dar": ["lat", "barfiks"], "row": ["kablo_row", "lat_dar", "lat"], "kablo_row": ["row", "lat_dar"],
     "barbell_curl": ["incline_curl", "preacher", "hammer"], "incline_curl": ["barbell_curl", "preacher"],
     "preacher": ["incline_curl", "barbell_curl"], "hammer": ["barbell_curl", "incline_curl"], "wrist": [],
     "skull": ["overhead", "pushdown"], "overhead": ["skull", "pushdown"], "pushdown": ["skull", "overhead"],
-    "squat": ["hack", "leg_press"], "hack": ["leg_press", "squat"], "leg_press": ["hack", "squat"],
+    "squat": ["hack", "leg_press", "bulgarian", "leg_ext"], "hack": ["leg_press", "squat"], "leg_press": ["hack", "squat"],
     "bulgarian": ["leg_press", "hack"], "leg_ext": ["leg_press"], "rdl": ["leg_curl", "hip_thrust"],
     "leg_curl": ["leg_curl_yat", "rdl"], "leg_curl_yat": ["leg_curl", "rdl"], "hip_thrust": ["bulgarian", "rdl"],
     "calf": ["calf_otur"], "calf_otur": ["calf"], "karin": ["bacak_kaldir"], "bacak_kaldir": ["karin"],
@@ -191,7 +191,9 @@ def hareket_degistir(gunler, kacinilan):
             if b:
                 cikti.append([b, s] if s else b)
             ek = TAM_VUCUT_EK.get(a) if ad in TAM_VUCUT and a in kacinilan else None
-            if ek and ek != b and ek not in kacinilan and ek not in anahtarlar + [_oge(x)[0] for x in cikti]:
+            mevcut = anahtarlar + [_oge(x)[0] for x in cikti]
+            ek = _yerine(ek, kacinilan, mevcut) if ek else None    # ek de yapılamıyorsa onun alternatifi
+            if ek and ek != b and ek not in mevcut:
                 cikti.append(ek)
         if any(_oge(o)[0] in kacinilan for o in liste):
             # Alternatif farklı türde olabilir (ör. RDL yerine leg curl): çok eklemliler yine önce gelsin
@@ -203,6 +205,17 @@ def hareket_degistir(gunler, kacinilan):
 def gorunen_ad(anahtar, seviye):
     ad, _, _, kolay = HAREKETLER[anahtar]
     return kolay if seviye == 1 and kolay else ad
+
+
+def gorunen_kacinilan(kacinilan, seviye):
+    """Programda kaçınılacak hareketler. Yeni başlayana bazı hareketler kolay adıyla gösterilir ve bu ad katalogdaki
+    başka bir hareketin adı olabilir (barbell row başlangıçta "Oturarak kablo row"): kullanıcı o adı taşıyan
+    hareketi işaretlediyse kolay adı aynı olan hareket de programa girmez."""
+    k = set(kacinilan)
+    if seviye == 1:
+        adlar = {HAREKETLER[a][0] for a in k}
+        k |= {a for a in HAREKETLER if gorunen_ad(a, 1) in adlar}
+    return k
 
 
 def tekrarsiz(gunler, seviye, kacinilan=()):
@@ -351,7 +364,8 @@ def program_olustur(seviye, hedef, haftalik_gun, zayif_bolgeler=(), kisisel=None
     kisisel = kisisel_duzenle(kisisel)
     if seviye == 1 and kisisel["seans_dk"] and kisisel["seans_dk"] < TAM_VUCUT_EN_KISA:
         kisisel = dict(kisisel, seans_dk=TAM_VUCUT_EN_KISA)
-    kacinilan = set(kisisel["kacinilan"])
+    kacinilan = gorunen_kacinilan(kisisel["kacinilan"], seviye)
+    ic = dict(kisisel, kacinilan=sorted(kacinilan))     # hacim dengelemenin ekleyeceği hareketler için
     gun = haftalik_seans(seviye, haftalik_gun)
     gecerli = [b for b in zayif_bolgeler if b in BOLGELER]
     zayif, ertelenen = gecerli[:ONCELIK_SINIRI[gun]], gecerli[ONCELIK_SINIRI[gun]:]
@@ -376,8 +390,8 @@ def program_olustur(seviye, hedef, haftalik_gun, zayif_bolgeler=(), kisisel=None
     satirlar = [(ad, [satir(*_oge(o)) for o in liste]) for ad, liste in gunler]
     for _, liste in satirlar:
         superset_ata(liste)
-    tasma_duzelt(satirlar, seviye, zayif, kisisel, gun, koruma, hedef)
-    hacim_dengele(satirlar, seviye, zayif, satir, True, kisisel, gun, koruma)
+    tasma_duzelt(satirlar, seviye, zayif, ic, gun, koruma, hedef)
+    hacim_dengele(satirlar, seviye, zayif, satir, True, ic, gun, koruma)
     for _, liste in satirlar:
         sinir_sirala(liste, denetim.sure_ust(kisisel))
     program = [(ad, pd.DataFrame(liste)) for ad, liste in satirlar]
@@ -594,7 +608,7 @@ def tasma_duzelt(gunler, seviye, zayif, kisisel=None, seans=None, koruma=False, 
         for gi, (_, liste) in enumerate(gunler):
             asan = {k for k in denetim.KASLAR if seanslar[gi][k] > denetim.SEANS_UST or haftalik[k] > aralik[k][1]}
             cok_set = denetim.seans_seti(liste) > set_ust
-            uzun = sureler[gi] > sinir or cok_set
+            uzun = sureler[gi] > sinir + 1e-9 or cok_set
             zorunlu = kisisel_var or cok_set
             if not asan and not uzun:
                 continue
@@ -673,7 +687,7 @@ def hacim_dengele(gunler, seviye, zayif, satir=None, supersetler=False, kisisel=
                     if any(haftalik[m] + c > aralik[m][1] or seanslar[gi][m] + c > denetim.SEANS_UST
                            for m, c in katki.items()):
                         continue
-                    if sureler[gi] + denetim.set_suresi(h) > sinir or denetim.seans_seti(liste) + 1 > set_ust:
+                    if sureler[gi] + denetim.set_suresi(h) > sinir + 1e-9 or denetim.seans_seti(liste) + 1 > set_ust:
                         continue
                     anahtar = (h["Set"], sureler[gi], gi, hi)
                     if aday is None or anahtar < aday:
@@ -731,7 +745,7 @@ def _set_aktar(gunler, kas, haftalik, aralik, seanslar, sinir, koruma=False):
                 if deneme[di]["Set"] == 0:
                     del deneme[di]
                     superset_ata(deneme)
-                if denetim.seans_suresi(deneme) > sinir:
+                if denetim.seans_suresi(deneme) > sinir + 1e-9:
                     continue
                 fazla = min(haftalik[m] - aralik[m][0] for m in verir) if verir else 0
                 anahtar = (-fazla, h["Set"], gi, hi, di)
@@ -792,7 +806,7 @@ def _hareket_ekle(gunler, kas, satir, haftalik, aralik, seanslar, supersetler, k
             if supersetler:
                 superset_ata(deneme)
             sure = denetim.seans_suresi(deneme)
-            if sure <= denetim.sure_ust(kisisel):
+            if sure <= denetim.sure_ust(kisisel) + 1e-9:
                 adaylar.append((yabanci, cakisma, sure, gi, n))
                 break
     if not adaylar:
@@ -888,7 +902,7 @@ def _oncelik_takasi(gunler, kas, satir, haftalik, aralik, seanslar, supersetler,
                 if supersetler:
                     superset_ata(sonuc)
                 sure = denetim.seans_suresi(sonuc)
-                if denetim.seans_seti(sonuc) <= set_ust and sure <= sinir:
+                if denetim.seans_seti(sonuc) <= set_ust and sure <= sinir + 1e-9:
                     sigan = (yabanci, cakisma, -n, len(kesilen), sure, gi, n, tuple(kesilen))
                     break
             if sigan and sigan[-2] == hedef_set:

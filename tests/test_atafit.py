@@ -1041,6 +1041,60 @@ def test_koruma_raporu(ortam):
         assert not any("17 çalışma setiyle" in n or "Seçtiğin sınırlar" in n for n in notlar), kisisel
 
 
+def test_yapilamayan_hareket_programda_gorunmuyor():
+    """İşaretlenen hareket, işaretlendiği adla programda hiç görünmemeli: yeni başlayana bazı hareketler kolay adıyla
+    gösterilir ve bu ad başka bir hareketin adı olabilir (barbell row başlangıçta "Oturarak kablo row"). Bir kasın
+    bütün hareketleri işaretlenmedikçe o kas döngüde çalışmalı (RDL ve leg curl yoksa yüzüstü leg curl, row'lar yoksa
+    lat pulldown, squat/hack/leg press yoksa lunge). Tarayıcı motoru aynı programı vermeli."""
+    from atafit import denetim
+    from atafit.program import HAREKETLER, program_olustur
+    secimler = (["kablo_row"], ["lat"], ["pushdown"], ["leg_press"], ["incline_db"], ["rdl", "leg_curl"],
+                ["squat", "hack", "leg_press"], ["row", "kablo_row"], ["row", "kablo_row", "lat_dar", "barfiks"])
+    profiller = [[sv, hedef, gun, zayif, {"kacinilan": k}, 30] for k in secimler
+                 for sv, hedef, gun, zayif in ((1, "kas_kazanimi", 3, []), (1, "kuvvet", 3, ["sırt"]),
+                                               (2, "kas_kazanimi", 4, []), (3, "yag_yakma", 6, ["bacak"]))]
+    beklenen = []
+    for sv, hedef, gun, zayif, kisisel, yas in profiller:
+        prog, ayar = program_olustur(sv, hedef, gun, zayif, kisisel, yas=yas)
+        gunler = [{"gun": g, "hareketler": t.to_dict("records")} for g, t in prog]
+        adlar = {h["Hareket"] for g in gunler for h in g["hareketler"]}
+        assert not adlar & {HAREKETLER[a][0] for a in kisisel["kacinilan"]}, (sv, kisisel, adlar)
+        sonuc = denetim.denetle({"gunler": gunler, "kisisel": ayar["kisisel"], "koruma": ayar["koruma"],
+                                 "gun_sayisi": ayar["seans"]}, sv, ayar["oncelik"])
+        frekans = next(o for o in sonuc["olcutler"] if o["id"] == "frekans")
+        assert frekans["gecti"], (sv, kisisel, frekans["detay"])
+        beklenen.append(gunler)
+    paket = KOK / "docs" / "veri" / "atafit.json"
+    betik = ("const {motor}=require(process.argv[1]);const fs=require('fs');"
+             "const m=motor(JSON.parse(fs.readFileSync(process.argv[2])));"
+             "console.log(JSON.stringify(JSON.parse(process.argv[3]).map(p=>m._program(...p).program)))")
+    js = json.loads(subprocess.run(["node", "-e", betik, str(KOK / "docs" / "yerel.js"), str(paket),
+                                    json.dumps(profiller, ensure_ascii=False)],
+                                   capture_output=True, text=True, check=True, encoding="utf-8").stdout)
+    for py, j in zip(beklenen, js):
+        assert py == [{"gun": g["gun"], "hareketler": g["hareketler"]} for g in j]
+
+    # süre sınırına tam oturan seans (30 dk = 30,000000000000004 hesaplanıyordu) sınırı aşmış sayılmaz
+    kisisel = {"seans_dk": 30, "kacinilan": ["pushdown", "delt_fly", "incline", "incline_curl", "fly", "karin",
+                                             "calf_otur", "barbell_curl"]}
+    prog, ayar = program_olustur(2, "genel_saglik", 4, [], kisisel, yas=22)
+    gunler = [{"gun": g, "hareketler": t.to_dict("records")} for g, t in prog]
+    assert max(denetim.seans_suresi(g["hareketler"]) for g in gunler) > 30      # kayan nokta payı
+    sonuc = denetim.denetle({"gunler": gunler, "kisisel": ayar["kisisel"], "koruma": ayar["koruma"],
+                             "gun_sayisi": ayar["seans"]}, 2, [])
+    assert next(o for o in sonuc["olcutler"] if o["id"] == "sure")["gecti"]
+
+
+def test_404_sayfasi():
+    """GitHub Pages olmayan her adreste docs/404.html'i gösterir: bağlantılar sitenin kökünden olmalı."""
+    html = (KOK / "docs" / "404.html").read_text(encoding="utf-8")
+    assert '<html lang="tr">' in html and "Content-Security-Policy" in html and 'content="noindex"' in html
+    import re
+    yerel = [a for a in re.findall(r'(?:href|src)="([^"]+)"', html) if not a.startswith("https://")]
+    assert yerel and all(a.startswith("/AtaFit/") for a in yerel), yerel
+    assert "<script" not in html
+
+
 def test_guncellemeler_sekmesi():
     import datetime
     veri = json.loads((KOK / "docs" / "veri" / "guncellemeler.json").read_text(encoding="utf-8"))

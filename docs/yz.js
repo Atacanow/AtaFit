@@ -196,7 +196,7 @@
     const harita = adAnahtar(m), katalog = Object.fromEntries(m.hareketKatalog().map(h => [h.anahtar, h]));
     const gecerliKaynak = new Set(m.kaynaklar().map(x => x.id));
     const hedefKod = { "Yağ yakma": "yag_yakma", "Kas kazanımı": "kas_kazanimi", "Kuvvet": "kuvvet", "Genel sağlık": "genel_saglik" }[p.hedef] || "kas_kazanimi";
-    const kacinilan = new Set(k.kacinilan || []);
+    const kacinilan = m.gorunenKacinilan(k.kacinilan || [], s);   // yeni başlayanda kolay adı aynı olanlar da
     const cokMu = a => ["ana", "yardimci"].includes(katalog[a].rol);
     const denetle = () => m._denetle(p, s, p.zayif_bolgeler);
     const bozuk = d => new Set(d.olcutler.filter(o => !o.gecti && SINIRLAR.includes(o.id)).map(o => o.id));
@@ -246,7 +246,7 @@
               frekans: "Bir kas döngüde hiç çalışmaz hale geliyordu.",
               seans_hacmi: "Bir seansta bir kasa 11 setten fazla düşüyordu.",
               siralama: "Çok eklemli bir hareket tek eklemlilerin arkasına düşüyordu.",
-              sure: "Seans, seçtiğin süreyi aşıyordu." }[yeniBozuk[0]]);
+              sure: "Seans, seçtiğin süreyi ya da bir antrenmandaki set sınırını aşıyordu." }[yeniBozuk[0]]);
         continue;
       }
       uygulanan.push({ ...d, kaynak });

@@ -809,3 +809,8 @@ footer .alt-baglanti a { color: inherit; }
   .olasilik-satir.secili .olasilik-iz i {background: #000 !important;}
 }
 @keyframes uzan { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+
+/* Dar telefonlarda (360-400 px) yedi sayfa sekmesi tek satıra sığsın: "Güncellemeler" kesik kalmasın */
+@media (max-width: 400px) {
+  .sekme { font-size: 13.5px; padding: 7px 4px; }
+}

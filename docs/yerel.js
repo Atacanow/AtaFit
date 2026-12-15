@@ -289,7 +289,7 @@
       const eksikKalip = Object.keys(D.kaliplar).filter(k => !kaliplar.has(k)).map(k => D.kaliplar[k]);
       s.temel = [!eksikKalip.length, eksikKalip.join(", ")];
       const sureler = gunler.map(g => [g.gun, seansSuresi(g.hareketler)]);
-      const uzun = sureler.filter(([, dk]) => dk > sureUst(kisisel)).map(([ad, dk]) => `${ad} ${yuvarla(dk)} dk`);
+      const uzun = sureler.filter(([, dk]) => dk > sureUst(kisisel) + 1e-9).map(([ad, dk]) => `${ad} ${yuvarla(dk)} dk`);
       gunler.forEach(g => { if (seansSeti(g.hareketler) > seansSetUst(kisisel)) uzun.push(`${g.gun} ${seansSeti(g.hareketler)} set`); });
       s.sure = [!uzun.length, uzun.join("; ")];
       const mezo = program.mezosiklus || [];
@@ -476,7 +476,7 @@
         gunler.forEach(([, liste], gi) => {
           const asan = D.kaslar.filter(k => seanslar[gi][k] > D.seans_ust || haftalik[k] > aralik[k][1]);
           const cokSet = seansSeti(liste) > setUst;
-          const uzun = sureler[gi] > sinir || cokSet, zorunlu = kisiselVar || cokSet;
+          const uzun = sureler[gi] > sinir + 1e-9 || cokSet, zorunlu = kisiselVar || cokSet;
           if (!asan.length && !uzun) return;
           liste.forEach((h, hi) => {
             const kayit = D.kas_katki[h.Hareket];
@@ -549,7 +549,7 @@
           if (seansSeti(deneme) > seansSetUst(kisisel)) continue;
           supersetAta(deneme);
           const sure = seansSuresi(deneme);
-          if (sure <= sureUst(kisisel)) {
+          if (sure <= sureUst(kisisel) + 1e-9) {
             const a = [yabanci ? 1 : 0, cakisma ? 1 : 0, sure, gi, n];
             if (!en || kucukMu(a, en)) en = a;
             break;
@@ -625,7 +625,7 @@
             sonuc.splice(eklemeYeri(sonuc, anahtar), 0, { ...yeni, Set: n });
             supersetAta(sonuc);
             const sure = seansSuresi(sonuc);
-            if (seansSeti(sonuc) <= setUst && sure <= sinir) {
+            if (seansSeti(sonuc) <= setUst && sure <= sinir + 1e-9) {
               sigan = [[yabanci ? 1 : 0, cakisma ? 1 : 0, -n, kesilen.length, sure, gi], gi, n, [...kesilen]];
               break;
             }
@@ -665,7 +665,7 @@
             if (!kayit || (kayit[1][kas] || 0) < 1 || h.Set >= setSiniri(h, koruma)) return;
             const katki = Object.entries(kayit[1]).filter(([m]) => m in haftalik);
             if (katki.some(([m, c]) => haftalik[m] + c > aralik[m][1] || seanslar[gi][m] + c > D.seans_ust)) return;
-            if (sureler[gi] + setSuresi(h) > sinir || seansSeti(liste) + 1 > setUst) return;
+            if (sureler[gi] + setSuresi(h) > sinir + 1e-9 || seansSeti(liste) + 1 > setUst) return;
             const a = [h.Set, sureler[gi], gi, hi];
             if (!aday || kucukMu(a, aday)) aday = a;
           }));
@@ -698,7 +698,7 @@
           let deneme = liste.map(x => ({ ...x }));
           deneme[hi].Set += 1; deneme[di].Set -= 1;
           if (deneme[di].Set === 0) { deneme.splice(di, 1); supersetAta(deneme); }
-          if (seansSuresi(deneme) > sinir) return;
+          if (seansSuresi(deneme) > sinir + 1e-9) return;
           const fazla = verir.length ? Math.min(...verir.map(([m]) => haftalik[m] - aralik[m][0])) : 0;
           const a = [-fazla, h.Set, gi, hi, di];
           if (!en || kucukMu(a, en)) en = a;
@@ -735,9 +735,10 @@
           const [a, s] = oge(o);
           const b = yerine(a, kacinilan, [...anahtarlar, ...cikti.map(x => oge(x)[0])], ad);
           if (b) cikti.push(s ? [b, s] : b);
-          const ek = K.tam_vucut.includes(ad) && kacinilan.has(a) ? K.tam_vucut_ek[a] : null;
-          if (ek && ek !== b && !kacinilan.has(ek) && ![...anahtarlar, ...cikti.map(x => oge(x)[0])].includes(ek))
-            cikti.push(ek);
+          const mevcut = [...anahtarlar, ...cikti.map(x => oge(x)[0])];
+          let ek = K.tam_vucut.includes(ad) && kacinilan.has(a) ? K.tam_vucut_ek[a] : null;
+          ek = ek ? yerine(ek, kacinilan, mevcut) : null;    // ek de yapılamıyorsa onun alternatifi
+          if (ek && ek !== b && !mevcut.includes(ek)) cikti.push(ek);
         }
         if (liste.some(o => kacinilan.has(oge(o)[0]))) {
           // sabit sıralama: çok eklemliler önce (Python list.sort ile aynı)
@@ -749,6 +750,16 @@
     }
 
     const gorunenAd = (anahtar, seviye) => { const [ad, , , kolay] = K.hareketler[anahtar]; return seviye === 1 && kolay ? kolay : ad; };
+    // Kaçınılan hareketler, başlangıçtaki kolay adlarıyla birlikte (program.py gorunen_kacinilan): barbell row
+    // yeni başlayana "Oturarak kablo row" diye gösterilir; kullanıcı kablo row'u işaretlediyse o da programa girmez.
+    function gorunenKacinilan(kacinilan, seviye) {
+      const k = new Set(kacinilan);
+      if (seviye === 1) {
+        const adlar = new Set([...k].map(a => K.hareketler[a][0]));
+        for (const a of Object.keys(K.hareketler)) if (adlar.has(gorunenAd(a, 1))) k.add(a);
+      }
+      return k;
+    }
     // Aynı gün aynı hareket iki kez çıkmasın (program.py tekrarsiz)
     function tekrarsiz(gunler, seviye, kacinilan) {
       return gunler.map(([ad, liste]) => {
@@ -802,7 +813,8 @@
       let kisisel = kisiselDuzenle(kisiselHam);
       if (seviye === 1 && kisisel.seans_dk && kisisel.seans_dk < K.tam_vucut_en_kisa)
         kisisel = { ...kisisel, seans_dk: K.tam_vucut_en_kisa };
-      const kacinilan = new Set(kisisel.kacinilan);
+      const kacinilan = gorunenKacinilan(kisisel.kacinilan, seviye);
+      const ic = { ...kisisel, kacinilan: [...kacinilan].sort() };    // hacim dengelemenin ekleyeceği hareketler için
       const gun = haftalikSeans(seviye, haftalikGun);
       const gecerli = (zayifBolgeler || []).filter(b => K.bolgeler.includes(b));
       const sinir = K.oncelik_siniri[String(gun)];
@@ -825,8 +837,8 @@
       const yap = (anahtar, setSayisi = null) => satir(anahtar, seviye, hedef, zayif, setSayisi, koruma);
       const satirlar = gunler.map(([ad, liste]) => [ad, liste.map(o => yap(...oge(o)))]);
       satirlar.forEach(([, l]) => supersetAta(l));
-      tasmaDuzelt(satirlar, seviye, zayif, kisisel, gun, koruma, hedef);
-      hacimDengele(satirlar, seviye, zayif, yap, kisisel, gun, koruma);
+      tasmaDuzelt(satirlar, seviye, zayif, ic, gun, koruma, hedef);
+      hacimDengele(satirlar, seviye, zayif, yap, ic, gun, koruma);
       satirlar.forEach(([, l]) => sinirSirala(l, sureUst(kisisel)));
       const program = satirlar.map(([ad, liste]) => ({
         gun: ad, toplam_set: toplamSet(liste), sure_dk: yuvarla(seansSuresi(liste), 5), hareketler: liste,
@@ -1207,7 +1219,7 @@
       hareketKatalog: () => Object.entries(K.hareketler).filter(([a, v]) => v[2] !== "kardiyo")
         .map(([a, v]) => ({ anahtar: a, ad: v[0], bolge: v[1], rol: v[2], kolay: v[3], alternatif: K.alternatif[a] || [] })),
       kisiselSecenekler: () => ({ set_tavanlari: K.set_tavanlari, seans_sureleri: K.seans_sureleri, seans_set_secenekleri: K.seans_set_secenekleri }),
-      hareketSatiri: satir, seansSuresi, toplamSet, supersetAta,
+      hareketSatiri: satir, seansSuresi, toplamSet, supersetAta, gorunenKacinilan,
       kaynaklar: () => Object.entries(B.kaynaklar).map(([id, v]) => ({ id, ...v })),
       olcutler: () => D.olcutler,
       testler: () => Object.entries(K.kan_referans).map(([anahtar, r]) => ({ anahtar, ad: r.ad, birim: r.birim })),

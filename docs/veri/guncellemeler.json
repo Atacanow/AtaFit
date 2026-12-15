@@ -1,6 +1,18 @@
 {
   "guncellemeler": [
     {
+      "tarih": "2026-12-15",
+      "baslik": "Hata düzeltmeleri: yapılamayan hareketler, telefon menüsü, 404 sayfası",
+      "maddeler": [
+        "Yeni başlayan programında bazı hareketler kolay adıyla gösteriliyor (barbell row yerine \"Oturarak kablo row\" gibi). Bu adı taşıyan hareketi yapamıyorum diye işaretleyenlerin programında hareket yine görünüyordu; artık görünmüyor. Lat pulldown, triceps pushdown, leg press ve incline dumbbell press için de aynısı düzeltildi.",
+        "Bir bölgenin bütün ana hareketleri işaretlenince o kas hiç çalışmıyordu. Artık kullanılabilir son seçenek devreye giriyor: RDL ve oturarak leg curl yoksa yüzüstü leg curl, row'lar yoksa lat pulldown, squat, hack squat ve leg press yoksa lunge ya da leg extension.",
+        "Seçtiğin süreye tam oturan bir antrenman, hesaplamadaki küçük bir yuvarlama yüzünden kalite denetiminde süreyi aşmış görünüyordu; düzeltildi.",
+        "Telefonlarda menüdeki Güncellemeler sekmesi ekrandan taşıyordu; yedi sekme artık tek satıra sığıyor.",
+        "Sitede olmayan bir adrese girince artık GitHub'ın İngilizce sayfası yerine AtaFit'in Türkçe 404 sayfası açılıyor.",
+        "Doğrulama sayfasına Tur 13 eklendi. Simülasyondaki profiller hareket işaretlemediği için sonuç Tur 12 ile aynı; düzeltmeler ayrıca bütün kişisel sınırları birlikte seçen 1.800 rastgele profille sınandı."
+      ]
+    },
+    {
       "tarih": "2026-12-14",
       "baslik": "Antrenman seçtiğin süreyi aşmıyor",
       "maddeler": [

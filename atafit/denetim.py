@@ -382,7 +382,7 @@ def denetle(program, seviye, zayif_bolgeler=()):
     sonuc["temel"] = (not eksik_kalip, ", ".join(eksik_kalip))
 
     sureler = [(g["gun"], seans_suresi(g["hareketler"])) for g in gunler]
-    uzun = [f"{ad} {yuvarla(dk):g} dk" for ad, dk in sureler if dk > sure_ust(kisisel)]
+    uzun = [f"{ad} {yuvarla(dk):g} dk" for ad, dk in sureler if dk > sure_ust(kisisel) + 1e-9]
     uzun += [f"{g['gun']} {seans_seti(g['hareketler'])} set" for g in gunler
              if seans_seti(g["hareketler"]) > seans_set_ust(kisisel)]
     sonuc["sure"] = (not uzun, "; ".join(uzun))

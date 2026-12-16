@@ -33,10 +33,12 @@ HAREKETLER = {
     "incline_db":   ("Incline dumbbell press", "göğüs", "yardimci", None),
     "dips":         ("Paralel bar dips", "göğüs", "yardimci", "Destekli dips (makine)"),
     "fly":          ("Dumbbell fly", "göğüs", "izole", "Makinede fly"),
+    "pec_deck":     ("Pec deck (makinede fly)", "göğüs", "izole", None),
     "military":     ("Military press (ayakta barbell)", "omuz", "yardimci", "Makinede omuz press"),
     "omuz_press":   ("Smith machine shoulder press", "omuz", "yardimci", "Makinede omuz press"),
     "lateral":      ("Lateral raise", "omuz", "kucuk", None),
     "delt_fly":     ("Arka omuz fly (reverse fly)", "omuz", "izole", None),
+    "ters_pec_deck": ("Ters pec deck (arka omuz)", "omuz", "izole", None),
     "deadlift":     ("Deadlift", "sırt", "ana", "Back extension"),
     "barfiks":      ("Barfiks (chin-up)", "sırt", "yardimci", "Lat pulldown"),
     "lat":          ("Lat pulldown", "sırt", "yardimci", None),
@@ -93,7 +95,7 @@ SINIR_YUKU = {
     "bench": 4, "military": 4, "row": 4, "rdl": 4, "barfiks": 4, "dips": 4,
     "incline": 3, "incline_db": 3, "omuz_press": 3, "hack": 3, "bulgarian": 3, "hip_thrust": 3, "lat": 3,
     "lat_dar": 3, "kablo_row": 3, "leg_press": 3,
-    "fly": 2, "skull": 2, "overhead": 2, "pushdown": 2, "barbell_curl": 2, "incline_curl": 2, "preacher": 2,
+    "fly": 2, "pec_deck": 2, "ters_pec_deck": 2, "skull": 2, "overhead": 2, "pushdown": 2, "barbell_curl": 2, "incline_curl": 2, "preacher": 2,
     "leg_curl": 2, "leg_curl_yat": 2, "leg_ext": 2, "delt_fly": 2,
     "lateral": 1, "hammer": 1, "wrist": 1, "calf": 1, "calf_otur": 1, "karin": 1, "bacak_kaldir": 1, "boyun": 1,
     "kardiyo": 0,
@@ -105,21 +107,30 @@ TUKENISE_KADAR = {"lateral"}           # orta ve ileri seviyede son set tükeni�
 # döngünün ne sıklıkla döndüğünü belirler (3 gün: her kas haftada 1, 6 gün: 2 kez). Hacim eşitken bölünmüş
 # program ile tüm vücut arasında büyüme ve kuvvet farkı yok (Ramos-Campo 2024); asıl belirleyici kas başına
 # haftalık set (Pelland 2026). Öğe "anahtar" ya da ["anahtar", set] olabilir.
+# Makine öncelikli: makine ve serbest ağırlık kası aynı ölçüde büyütüyor (Haugen 2023). Göğüste bench + incline
+# bench + pec deck, omuzda Smith press, arka kolda skull crusher + pushdown, sırtta iki pulldown + row; dips ve
+# barfiks yok. Deadlift Çekiş gününde değil: ertesi günkü RDL ile kalça menteşesi art arda iki gün yüklenirdi
+# (aynı ağır kalıp için en az 48 saat, Morán-Navarro 2017; Belcher 2019).
 GUNLER = {
-    "İtiş": ["bench", "incline_db", "military", "dips", "lateral", "overhead", "pushdown"],
-    "Çekiş": ["deadlift", "barfiks", "row", "lat", "delt_fly", "incline_curl", "hammer"],
+    "İtiş": ["bench", "incline", "pec_deck", "omuz_press", "lateral", "skull", "pushdown"],
+    "Çekiş": ["lat", "lat_dar", "row", "ters_pec_deck", "preacher", "hammer"],
     "Bacak": ["squat", "rdl", "leg_press", "leg_curl", "leg_ext", "calf", "karin"],
 }
 DONGU = ["İtiş", "Çekiş", "Bacak"]
 # Yeni başlayan: her seans aynı tüm vücut antrenmanı. ACSM 2009: yeni başlayana haftada 2-3 gün tüm vücut; orta
 # seviyede (yaklaşık 6 ay düzenli antrenman) bölünmüş programa geçilir. Her kas her seansta en az bir harekette,
 # arka kol, arka bacak ve baldırda uzun pozisyon hareketiyle (Maeo 2021, 2023; Kinoshita 2023).
-GUNLER["Tüm vücut"] = ["squat", "bench", "row", "rdl", "military", "overhead", "barbell_curl", "calf", "karin"]
+GUNLER["Tüm vücut"] = ["squat", "bench", "row", "rdl", "omuz_press", "overhead", "barbell_curl", "calf", "karin"]
 TAM_VUCUT = ["Tüm vücut"]
 # Tüm vücut gününde deadlift yok: RDL yapılamazsa kalça menteşesi önce deadlift ile (başlangıçta back extension)
 # korunur; arka bacağın uzun pozisyon hareketi de gideceği için yanına oturarak leg curl gelir (Maeo 2021).
 TAM_VUCUT_ALTERNATIF = {"rdl": ["deadlift", "leg_curl", "hip_thrust"]}
 TAM_VUCUT_EK = {"rdl": "leg_curl"}
+# Ağır deadlift haftada en fazla bir kez (Grgic 2018: hacim eşitken sıklığın kuvvete ek etkisi yok). Bacak günü haftada
+# en çok bir kez geliyorsa (haftada 3 seans ya da daha az) deadlift RDL'nin yerine girebilir: kuvvet hedefinde
+# varsayılan olarak, diğer hedeflerde RDL yapılamıyorsa kalça menteşesinin yedeği olarak.
+DEADLIFT_SEANS_UST = 3
+BACAK_ALTERNATIF = {"rdl": ["deadlift", "leg_curl", "hip_thrust"]}
 # Genel ısınma, üç ağır kalıbın ısınma setleri ve dokuz hareket 30 dakikaya sığmıyor (denetim.seans_suresi)
 TAM_VUCUT_EN_KISA = 45
 
@@ -127,6 +138,11 @@ TAM_VUCUT_EN_KISA = 45
 def dongu(seviye):
     """Programın günleri: yeni başlayana tüm vücut, orta ve ileri seviyeye İtiş-Çekiş-Bacak."""
     return TAM_VUCUT if seviye == 1 else DONGU
+
+
+def bacak_deadlift(seans):
+    """Bacak günü haftada en çok bir kez geliyorsa (İtiş-Çekiş-Bacak, haftada en çok 3 seans) True."""
+    return seans is not None and seans <= DEADLIFT_SEANS_UST
 # Hacim açığını kapatmak için eklenen hareket, kasın ait olduğu güne gider (deadlift çekiş gününde olduğu için
 # kalça menteşesi orada da olabilir). Baldır ve karın, kendi günü dolarsa herhangi bir güne eklenebilir.
 GUN_KASLARI = {"İtiş": ["göğüs", "omuz", "arka kol"], "Çekiş": ["sırt", "pazu", "omuz", "kalça", "arka bacak"],
@@ -141,9 +157,10 @@ ZAYIF_EK = {"göğüs": "incline_db", "sırt": "row", "omuz": "lateral", "kol": 
 # Kullanıcının yapamadığı ya da istemediği hareketin yerine geçecekler, öncelik sırasıyla: aynı kası aynı
 # hareket kalıbıyla çalıştıran hareketler. Hiçbiri uygun değilse hareket programdan çıkar.
 ALTERNATIF = {
-    "bench": ["incline_db", "dips", "incline"], "incline": ["incline_db", "bench"], "incline_db": ["incline", "bench"],
-    "dips": ["incline_db", "bench"], "fly": ["incline_db"],
-    "military": ["omuz_press"], "omuz_press": ["military"], "lateral": ["omuz_press"], "delt_fly": ["lateral"],
+    "bench": ["incline_db", "incline"], "incline": ["incline_db", "bench"], "incline_db": ["incline", "bench"],
+    "dips": ["incline_db", "bench"], "fly": ["pec_deck", "incline_db"], "pec_deck": ["fly", "incline_db"],
+    "military": ["omuz_press"], "omuz_press": ["military"], "lateral": ["omuz_press"],
+    "delt_fly": ["ters_pec_deck", "lateral"], "ters_pec_deck": ["delt_fly", "lateral"],
     "deadlift": ["rdl", "hip_thrust"], "barfiks": ["lat", "lat_dar"], "lat": ["lat_dar", "barfiks"],
     "lat_dar": ["lat", "barfiks"], "row": ["kablo_row", "lat_dar", "lat"], "kablo_row": ["row", "lat_dar"],
     "barbell_curl": ["incline_curl", "preacher", "hammer"], "incline_curl": ["barbell_curl", "preacher"],
@@ -171,15 +188,25 @@ def kisisel_duzenle(kisisel=None):
             "kacinilan": sorted({a for a in k.get("kacinilan") or [] if a in HAREKETLER and a != "kardiyo"})}
 
 
-def _yerine(anahtar, kacinilan, gunde, gun=None):
+def _gun_alternatif(gun, seans=None):
+    """Güne özgü yedekler: tüm vücutta RDL'nin yerine deadlift (başlangıçta back extension); Bacak gününde de, ama
+    yalnızca Bacak günü haftada en çok bir kez geliyorsa (bacak_deadlift)."""
+    if gun in TAM_VUCUT:
+        return TAM_VUCUT_ALTERNATIF
+    if gun == "Bacak" and bacak_deadlift(seans):
+        return BACAK_ALTERNATIF
+    return {}
+
+
+def _yerine(anahtar, kacinilan, gunde, gun=None, seans=None):
     """Kaçınılan hareketin yerine o günde olmayan ilk uygun alternatif; yoksa None."""
     if anahtar not in kacinilan:
         return anahtar
-    secenek = (TAM_VUCUT_ALTERNATIF if gun in TAM_VUCUT else {}).get(anahtar) or ALTERNATIF.get(anahtar, [])
+    secenek = _gun_alternatif(gun, seans).get(anahtar) or ALTERNATIF.get(anahtar, [])
     return next((a for a in secenek if a not in kacinilan and a not in gunde), None)
 
 
-def hareket_degistir(gunler, kacinilan):
+def hareket_degistir(gunler, kacinilan, seans=None):
     """Gün listelerinde kaçınılan hareketleri alternatifleriyle değiştirir (öğe set bilgisini korur)."""
     yeni = []
     for ad, liste in gunler:
@@ -187,7 +214,7 @@ def hareket_degistir(gunler, kacinilan):
         cikti = []
         for o in liste:
             a, s = _oge(o)
-            b = _yerine(a, kacinilan, anahtarlar + [_oge(x)[0] for x in cikti], ad)
+            b = _yerine(a, kacinilan, anahtarlar + [_oge(x)[0] for x in cikti], ad, seans)
             if b:
                 cikti.append([b, s] if s else b)
             ek = TAM_VUCUT_EK.get(a) if ad in TAM_VUCUT and a in kacinilan else None
@@ -371,7 +398,11 @@ def program_olustur(seviye, hedef, haftalik_gun, zayif_bolgeler=(), kisisel=None
     zayif, ertelenen = gecerli[:ONCELIK_SINIRI[gun]], gecerli[ONCELIK_SINIRI[gun]:]
     koruma = koruma_acik(seviye, hedef, zayif, yas)
 
-    gunler = hareket_degistir([(ad, list(GUNLER[ad])) for ad in dongu(seviye)], kacinilan)
+    gunler = [(ad, list(GUNLER[ad])) for ad in dongu(seviye)]
+    if hedef == "kuvvet" and seviye >= 2 and bacak_deadlift(gun) and "deadlift" not in kacinilan:
+        # kuvvet hedefinde deadlift programda kalır (haftada bir kez, Bacak gününde RDL'nin yerinde)
+        gunler = [(ad, ["deadlift" if ad == "Bacak" and o == "rdl" else o for o in liste]) for ad, liste in gunler]
+    gunler = hareket_degistir(gunler, kacinilan, gun)
     # Zayıf bölge hafta içinde hiç çalışmıyorsa, en az hareketli güne ekle
     for b in zayif:
         if not any(HAREKETLER[_oge(o)[0]][1] == b for _, liste in gunler for o in liste):
@@ -414,7 +445,7 @@ def _set_siniri(h, koruma):
 
 
 # Mevcut hareketlere set eklemek yetmezse eklenecek hareket (kas -> anahtar)
-EK_HAREKET = {"göğüs": "fly", "sırt": "kablo_row", "omuz": "lateral", "pazu": "hammer", "arka kol": "pushdown",
+EK_HAREKET = {"göğüs": "pec_deck", "sırt": "kablo_row", "omuz": "lateral", "pazu": "hammer", "arka kol": "pushdown",
               "ön bacak": "leg_ext", "arka bacak": "leg_curl_yat", "kalça": "hip_thrust", "baldır": "calf_otur",
               "karın": "bacak_kaldir"}
 

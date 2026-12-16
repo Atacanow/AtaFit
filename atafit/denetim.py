@@ -29,6 +29,7 @@ KAS_KATKI = {
     "Fly (makine veya kablo)": _K("tek", göğüs=1),
     "Dumbbell fly": _K("tek", göğüs=1),
     "Makinede fly": _K("tek", göğüs=1),
+    "Pec deck (makinede fly)": _K("tek", göğüs=1),
     "Dar tutuş bench press": _K("cok", "itis_yatay", arka_kol=1, göğüs=.5, omuz=.5),
     # omuz
     "Military press (ayakta barbell)": _K("cok", "itis_dikey", omuz=1, arka_kol=.5),
@@ -37,6 +38,7 @@ KAS_KATKI = {
     "Oturarak dumbbell omuz press": _K("cok", "itis_dikey", omuz=1, arka_kol=.5),
     "Lateral raise": _K("tek", omuz=1),
     "Arka omuz fly (reverse fly)": _K("tek", omuz=1),
+    "Ters pec deck (arka omuz)": _K("tek", omuz=1),
     # sırt
     "Deadlift": _K("cok", "kalca_mentese", kalça=1, arka_bacak=.5, sırt=.5),
     "Back extension": _K("cok", "kalca_mentese", kalça=.5, arka_bacak=.5),

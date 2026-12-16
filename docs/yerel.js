@@ -723,17 +723,25 @@
         kacinilan: [...new Set((k.kacinilan || []).filter(a => a in K.hareketler && a !== "kardiyo"))].sort(),
       };
     }
-    function yerine(anahtar, kacinilan, gunde, gun = null) {
+    // Bacak günü haftada en çok bir kez geliyorsa (İtiş-Çekiş-Bacak, haftada en çok 3 seans) true (program.py bacak_deadlift)
+    const bacakDeadlift = seans => seans != null && seans <= K.deadlift_seans_ust;
+    // Güne özgü yedekler: tüm vücutta RDL'nin yerine deadlift; Bacak gününde de, Bacak günü haftada en çok bir kez geliyorsa
+    function gunAlternatif(gun, seans = null) {
+      if (K.tam_vucut.includes(gun)) return K.tam_vucut_alternatif;
+      if (gun === "Bacak" && bacakDeadlift(seans)) return K.bacak_alternatif;
+      return {};
+    }
+    function yerine(anahtar, kacinilan, gunde, gun = null, seans = null) {
       if (!kacinilan.has(anahtar)) return anahtar;
-      const secenek = (K.tam_vucut.includes(gun) && K.tam_vucut_alternatif[anahtar]) || K.alternatif[anahtar] || [];
+      const secenek = gunAlternatif(gun, seans)[anahtar] || K.alternatif[anahtar] || [];
       return secenek.find(a => !kacinilan.has(a) && !gunde.includes(a)) ?? null;
     }
-    function hareketDegistir(gunler, kacinilan) {
+    function hareketDegistir(gunler, kacinilan, seans = null) {
       return gunler.map(([ad, liste]) => {
         const anahtarlar = liste.map(o => oge(o)[0]), cikti = [];
         for (const o of liste) {
           const [a, s] = oge(o);
-          const b = yerine(a, kacinilan, [...anahtarlar, ...cikti.map(x => oge(x)[0])], ad);
+          const b = yerine(a, kacinilan, [...anahtarlar, ...cikti.map(x => oge(x)[0])], ad, seans);
           if (b) cikti.push(s ? [b, s] : b);
           const mevcut = [...anahtarlar, ...cikti.map(x => oge(x)[0])];
           let ek = K.tam_vucut.includes(ad) && kacinilan.has(a) ? K.tam_vucut_ek[a] : null;
@@ -820,7 +828,11 @@
       const sinir = K.oncelik_siniri[String(gun)];
       const zayif = gecerli.slice(0, sinir), ertelenen = gecerli.slice(sinir);
       const koruma = korumaAcik(seviye, hedef, zayif, yas);
-      let gunler = hareketDegistir((seviye === 1 ? K.tam_vucut : K.dongu).map(ad => [ad, [...K.gunler[ad]]]), kacinilan);
+      let gunler = (seviye === 1 ? K.tam_vucut : K.dongu).map(ad => [ad, [...K.gunler[ad]]]);
+      // kuvvet hedefinde deadlift programda kalır (haftada bir kez, Bacak gününde RDL'nin yerinde)
+      if (hedef === "kuvvet" && seviye >= 2 && bacakDeadlift(gun) && !kacinilan.has("deadlift"))
+        gunler = gunler.map(([ad, liste]) => [ad, liste.map(o => (ad === "Bacak" && o === "rdl" ? "deadlift" : o))]);
+      gunler = hareketDegistir(gunler, kacinilan, gun);
       for (const b of zayif) {
         if (!gunler.some(([, l]) => l.some(o => K.hareketler[oge(o)[0]][1] === b))) {
           const uygun = gunler.filter(g => D.bolge_kas[b].some(k => (K.gun_kaslari[g[0]] || D.kaslar).includes(k)));

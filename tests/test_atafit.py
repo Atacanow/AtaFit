@@ -93,9 +93,9 @@ def test_program_kurallari():
     assert itis.loc["Bench press", "Tekrar"] == "4-6" and itis.loc["Bench press", "Set"] >= 2    # ağır temel hareket
     assert itis.loc["Lateral raise", "Tekrar"] == "tükenişe kadar"
     tum = str(program)
-    for hareket in ("Squat", "Deadlift", "Military press", "Barbell row", "Romanian deadlift"):   # old school çekirdek
+    for hareket in ("Squat", "Bench press", "Barbell row", "Romanian deadlift"):   # temel serbest ağırlık hareketleri
         assert hareket in tum
-    for hareket in ("Overhead triceps extension", "Oturarak leg curl", "Ayakta calf raise"):    # uzun pozisyon
+    for hareket in ("Oturarak leg curl", "Ayakta calf raise"):    # uzun pozisyon (arka kolda not olarak önerilir)
         assert hareket in tum
     assert any("⭐" in b for _, t in program for b in t["Bölge"])        # zayıf bölge işaretli
     assert any((t["Süperset"] != "").any() for _, t in program)        # süperset var
@@ -119,6 +119,38 @@ def test_program_kurallari():
     d = denetim.denetle({"gunler": gunler, "gun_sayisi": 5, "mezosiklus": [{"deload": True}],
                          "kisisel": {"set_tavani": 10}, "koruma": ayar["koruma"]}, 2, ["kalça"])
     assert all(o["gecti"] for o in d["olcutler"] if o["id"] in ("hacim_alt", "hacim_ust")), d["olcutler"]
+
+
+def test_program_hareket_secimi():
+    """Makine öncelikli seçim: dips, ayakta military press, dumbbell fly ve barfiks yok; göğüs bench + incline bench,
+    arka kol skull crusher + pushdown. Deadlift Çekiş gününde değil (ertesi gün RDL ile aynı kalıp art arda iki gün);
+    yalnızca Bacak günü haftada en çok bir kez geliyorsa (haftada 3 seans) RDL'nin yerine girer."""
+    from atafit.program import program_olustur
+
+    def adlar(program, gun=None):
+        return {a for g, t in program if gun in (None, g) for a in t["Hareket"]}
+
+    program, _ = program_olustur(2, "kas_kazanimi", 4)
+    itis, cekis = adlar(program, "İtiş"), adlar(program, "Çekiş")
+    assert not itis & {"Paralel bar dips", "Military press (ayakta barbell)", "Dumbbell fly"}, itis
+    assert {"Pec deck (makinede fly)", "Smith machine shoulder press", "Skull crusher", "Incline bench press",
+            "Triceps pushdown", "Bench press"} <= itis, itis
+    assert not cekis & {"Deadlift", "Barfiks (chin-up)"}, cekis
+    assert {"Close grip lat pulldown", "Lat pulldown", "Ters pec deck (arka omuz)", "Preacher curl"} <= cekis, cekis
+    assert "Deadlift" not in adlar(program)
+    # kuvvet: Bacak günü haftada bir kez geliyorsa deadlift RDL'nin yerinde; daha sık geliyorsa hiç yok
+    program, _ = program_olustur(2, "kuvvet", 3)
+    assert "Deadlift" in adlar(program, "Bacak") and "Romanian deadlift" not in adlar(program)
+    program, _ = program_olustur(2, "kuvvet", 4)
+    assert "Deadlift" not in adlar(program)
+    # RDL yapılamıyorsa kalça menteşesi deadlift ile korunur, ama yalnızca haftada en çok bir kez
+    program, _ = program_olustur(2, "kas_kazanimi", 3, kisisel={"kacinilan": ["rdl"]})
+    assert "Deadlift" in adlar(program, "Bacak"), adlar(program, "Bacak")
+    program, _ = program_olustur(2, "kas_kazanimi", 5, kisisel={"kacinilan": ["rdl"]})
+    assert "Deadlift" not in adlar(program)
+    # pec deck yapılamıyorsa dumbbell fly, ters pec deck yapılamıyorsa reverse fly
+    program, _ = program_olustur(3, "kas_kazanimi", 6, kisisel={"kacinilan": ["pec_deck", "ters_pec_deck"]})
+    assert {"Dumbbell fly", "Arka omuz fly (reverse fly)"} <= adlar(program), adlar(program)
 
 
 def test_denetim_ve_simulasyon_olcutleri():
@@ -690,7 +722,7 @@ const p={yas:28,cinsiyet:'Erkek',kilo:84,boy_cm:180,yag_orani:16,dinlenik_nabiz:
  spor_yili:4,hedef:'kas_kazanimi',zayif_bolgeler:['sırt'],kisisel:{set_tavani:16,kacinilan:['deadlift']}};
 const r=m.yardimEt(p),g=r.program.gunler.map(x=>x.gun),once=JSON.stringify(r);
 const s=Y._uygula(m,r,[
- {tur:'degistir',gun:g[0],hareket:'pushdown',yeni:'skull',kaynak:['pelland2026']},
+ {tur:'degistir',gun:g[0],hareket:'pushdown',yeni:'overhead',kaynak:['pelland2026']},
  {tur:'ekle',gun:g[0],yeni:'lateral',set:2,kaynak:['uydurma2099']},
  {tur:'ekle',gun:g[0],yeni:'deadlift',set:2,kaynak:['pelland2026']},
  {tur:'set',gun:g[0],hareket:'bench',set:9,kaynak:['pelland2026']},
@@ -951,11 +983,11 @@ def test_son_care_kuvvette_ana_kaldiris():
             tasma_duzelt(gunler, 2, zayif, {"seans_dk": 30}, 3, koruma, hedef)
             cekis = [h["Hareket"] for h in gunler[0][1]]
             assert cikan not in cekis and len(cekis) == 5, (zayif, hedef, cekis)
-    # sırt ve kalça öncelikli 30 dakikalık kuvvet: yardımcı hareketlerin her biri sırtın en iyi seansını 3'ün altına
-    # (barfiks, row, lat pulldown) ya da kalçanınkini daha da aşağı (hip thrust) indiriyor; deadlift çıkar
-    program, _ = program_olustur(3, "kuvvet", 4, ["sırt", "kalça"], {"seans_dk": 30}, yas=25)
-    cekis = set(dict(program)["Çekiş"]["Hareket"])
-    assert "Deadlift" not in cekis and {"Barfiks (chin-up)", "Barbell row", "Lat pulldown", "Hip thrust"} <= cekis
+    # sırt ve kalça öncelikli 30 dakikalık kuvvet, haftada 3 seans: deadlift Bacak gününde kalır (ana kaldırış), sırtın
+    # üç çok eklemli hareketi Çekiş gününde
+    program, _ = program_olustur(3, "kuvvet", 3, ["sırt", "kalça"], {"seans_dk": 30}, yas=25)
+    assert "Deadlift" in set(dict(program)["Bacak"]["Hareket"])
+    assert {"Lat pulldown", "Close grip lat pulldown", "Barbell row"} <= set(dict(program)["Çekiş"]["Hareket"])
 
 
 def test_oncelik_koruma_programi():
@@ -1078,7 +1110,7 @@ def test_koruma_raporu(ortam):
     assert sinirli in dar["program"]["notlar"]
     assert not any("yetmedi" in n for n in r["program"]["notlar"])
     # sınır seçmeyen kullanıcıda notu 17 setlik varsayılan seans sınırı tetikler: "seçtiğin sınırlar" denmez
-    sinirsiz = a.yardim_et(dict(p, haftalik_gun=4, spor_yili=2, zayif_bolgeler=["sırt", "kol"], kisisel=None))
+    sinirsiz = a.yardim_et(dict(p, haftalik_gun=4, spor_yili=2, zayif_bolgeler=["sırt", "bacak"], kisisel=None))
     assert sinirsiz["seviye"]["seviye"] == 2 and sinirsiz["program"]["koruma"] is True
     assert ("Bir antrenman en fazla 17 çalışma setiyle sınırlı; bu sınır öncelikli bölgelerin her hareketine 3 set "
             "vermeye yetmedi. Daha az bölge seçmeyi dene.") in sinirsiz["program"]["notlar"]
@@ -1086,12 +1118,13 @@ def test_koruma_raporu(ortam):
     # göğüs + omuz, 6 gün: ⭐ hareketleri omzun haftalık üst sınırı (24) kesiyor; ne 17 set ne kullanıcının sınırı
     kas_siniri = ("Öncelikli bir kas, programın haftalık ya da seans başına set üst sınırına ulaştığı için bazı "
                   "öncelikli hareketler 3 yerine 2 set aldı.")
-    for kisisel in (None, {"seans_set": 20}):
-        go = a.yardim_et(dict(p, zayif_bolgeler=["göğüs", "omuz"], kisisel=kisisel))
-        assert go["seviye"]["seviye"] == 3 and go["program"]["koruma"] is True
-        notlar = go["program"]["notlar"]
-        assert kas_siniri in notlar, (kisisel, notlar)
-        assert not any("17 çalışma setiyle" in n or "Seçtiğin sınırlar" in n for n in notlar), kisisel
+    # makine öncelikli günlerle hiçbir hazır profil bu sınıra takılmıyor: not, elle kurulan seansla sınanır (⭐ hareket
+    # 2 sette, seans 17 setin altında, kullanıcı sınırı yok)
+    from atafit.asistan import yetmedi_notu
+    from atafit.program import _satir
+    seans = [dict(_satir(k, 3, "kas_kazanimi", ["omuz"], None, True), Set=2) for k in ("omuz_press", "lateral", "bench", "skull")]
+    for kisisel in ({}, {"seans_set": 20}):
+        assert yetmedi_notu([seans], kisisel, 6) == kas_siniri, kisisel
 
 
 def test_yapilamayan_hareket_programda_gorunmuyor():
@@ -1128,13 +1161,13 @@ def test_yapilamayan_hareket_programda_gorunmuyor():
         assert py == [{"gun": g["gun"], "hareketler": g["hareketler"]} for g in j]
 
     # süre sınırına tam oturan seans (30 dk = 30,000000000000004 hesaplanıyordu) sınırı aşmış sayılmaz
-    kisisel = {"seans_dk": 30, "kacinilan": ["pushdown", "delt_fly", "incline", "incline_curl", "fly", "karin",
-                                             "calf_otur", "barbell_curl"]}
-    prog, ayar = program_olustur(2, "genel_saglik", 4, [], kisisel, yas=22)
+    kisisel = {"seans_dk": 30, "kacinilan": ["bacak_kaldir", "calf", "fly", "hip_thrust", "lat_dar", "lateral",
+                                             "leg_press", "pec_deck", "preacher"]}
+    prog, ayar = program_olustur(3, "genel_saglik", 6, [], kisisel, yas=22)
     gunler = [{"gun": g, "hareketler": t.to_dict("records")} for g, t in prog]
     assert max(denetim.seans_suresi(g["hareketler"]) for g in gunler) > 30      # kayan nokta payı
     sonuc = denetim.denetle({"gunler": gunler, "kisisel": ayar["kisisel"], "koruma": ayar["koruma"],
-                             "gun_sayisi": ayar["seans"]}, 2, [])
+                             "gun_sayisi": ayar["seans"]}, 3, [])
     assert next(o for o in sonuc["olcutler"] if o["id"] == "sure")["gecti"]
 
 

@@ -264,8 +264,9 @@ KAYNAKLAR = {
         yazar="Haugen ve ark.", yil=2023, dergi="BMC Sports Science, Medicine and Rehabilitation",
         baslik="Serbest ağırlık ve makineyle kuvvet antrenmanı: sistematik derleme ve meta-analiz",
         url="https://doi.org/10.1186/s13102-023-00713-4",
-        ozet="13 çalışma, 1016 katılımcı: makine ve serbest ağırlık kası aynı ölçüde büyüttü. Kuvvet artışı antrenmanın "
-             "yapıldığı araca özgü çıktı: serbest ağırlıkla çalışan serbest ağırlık testinde daha iyiydi."),
+        ozet="13 çalışma, 1016 katılımcı. Kas büyümesini ölçen 5 çalışmada (katılımcıların çoğu antrenmansız) makine "
+             "ve serbest ağırlık arasında fark çıkmadı. Kuvvet artışı ölçüldüğü araca bağlıydı: serbest ağırlıkla "
+             "çalışanlar serbest ağırlık testinde daha çok güçlendi."),
     "nunes2021": dict(
         yazar="Nunes ve ark.", yil=2021, dergi="European Journal of Sport Science",
         baslik="Hareket sırasının kuvvet ve hipertrofiye etkisi (meta-analiz)",
@@ -452,8 +453,9 @@ BULGULAR = [
                ["Baldır: ayakta / oturarak calf raise", 5.6, 2.1]],
          sonuc="Üç ayrı çalışmada da aynı kişinin bir kolu ya da bacağı uzun, diğeri kısa pozisyonda çalıştı; "
                "uzun pozisyon her seferinde kazandı.",
-         programda="Programında oturarak leg curl ve ayakta calf raise bu yüzden var. Arka kol skull crusher ve "
-                   "pushdown ile çalışır; skull crusher yapamayanın programına overhead triceps extension gelir."),
+         programda="Programında oturarak leg curl ve ayakta calf raise bu yüzden var. Orta seviyeden itibaren arka "
+                   "kol skull crusher ve pushdown ile çalışır; skull crusher yapamayanın programına overhead triceps "
+                   "extension gelir."),
     dict(id="dinlenme", baslik="Setler arası 60 saniyeden uzun dinlenmek biraz daha iyi", tur="cubuk", birim="",
          eksen="Büyüme etki büyüklüğü", kaynak=["singer2024"],
          veri=[["60 sn ve altı", 0.48], ["60 sn'den uzun", 0.56]],
@@ -606,8 +608,9 @@ def kanitlar(p, seviye, hacim, yag_kaynagi, kan_sonuclari=None, program=None):
                            "haftada bir yapmak da bir seçenek ama bu sıklık araştırmada sınanmadı.",
                   "kaynak": ["grgic2018", "belcher2019"]})
     if adlar & MAKINE_ADLARI:
-        k.append({"metin": "Makine ve serbest ağırlık kası aynı ölçüde büyütüyor; kuvvet ise çalıştığın araçta daha "
-                           "çok artıyor.",
+        k.append({"metin": "Makine ve serbest ağırlık arasında kas büyümesinde fark bulunmadı (az sayıda çalışma, "
+                           "çoğu yeni başlayanlarda). Bir serbest ağırlık hareketinde güçlenmek istiyorsan onu "
+                           "programda tut: serbest ağırlıkla çalışanlar serbest ağırlık testinde daha çok güçlendi.",
                   "kaynak": ["haugen2023"]})
     if adlar & {"Squat", "Hack squat"}:
         k.append({"metin": "Squat ve hack squat'ı tam derinlikte yap: derin squat iç bacağı ve kalçayı da büyütüyor, "
@@ -689,8 +692,8 @@ def kanitlar(p, seviye, hacim, yag_kaynagi, kan_sonuclari=None, program=None):
         k.append({"metin": "Yeni başlayana ana hareketlerde 3 set: 2-3 set tek setten daha çok kuvvet kazandırıyor.",
                   "kaynak": ["krieger2009", "hammarstrom2020"]})
     if seviye >= 2:
-        k.append({"metin": "Her 4-6 haftada bir, yaklaşık 1 haftalık hafif hafta (deload) yap: setleri yarıya indir, "
-                           "ağırlığı koru, antrenman günlerini koru. Bir hafta tamamen ara vermek kası daha çok "
+        k.append({"metin": "Her 4-6 haftada bir, yaklaşık 1 haftalık hafif hafta (deload) yap: setleri yarıya indir "
+                           "(sınanmış bir sayı değil, pratik kural), ağırlığı koru, antrenman günlerini koru. Bir hafta tamamen ara vermek kası daha çok "
                            "büyütmedi, kuvvet artışını azalttı.",
                   "kaynak": ["bell2023", "rogerson2024", "coleman2024"]})
     if hedef == "yag_yakma":

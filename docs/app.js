@@ -1375,12 +1375,12 @@ async function takipCiz(durum = "") {
   const buHafta = v.seanslar.filter(s => haftaNo(p, s.tarih) === hb.no).length;
   const kartlar = g.hareketler.map((h, i) => {
     const gecmis = hareketGecmisi(v, h.ad);
-    let o = m.ilerlemeOner(h.ad, h.tekrar, gecmis, hb.deload, hb.rir);
+    let o = m.ilerlemeOner(h.ad, h.tekrar, gecmis, hb.deload, hb.rir, h.set);
     const ham = v.seanslar.slice().reverse().map(s => s.hareketler.find(x => x.ad === h.ad)).find(Boolean);
     if (o.durum === "ilk" && ham && ham.setler.some(s => s.tekrar > 0)) {
       o = { durum: "tekrar", kg: null, mesaj: "Vücut ağırlığıyla: geçen seferki tekrarlarını birer artırmayı dene." };
     }
-    const setSay = hb.deload ? 1 : h.set;
+    const setSay = hb.deload ? Math.max(1, Math.ceil((Number(h.set) || 2) / 2)) : h.set;   // hafif hafta: setler yarıya
     const sonYazi = ham ? ham.setler.map(s => `${tr(s.kg)} × ${s.tekrar}`).join(", ") : "";
     return `<article class="hareket-kart durum-${o.durum}">
       <header><h3>${kacis(h.ad)}${h.superset ? ` <span class="ss-etiket" title="Süperset: aynı etiketli hareketle dinlenmeden art arda">${kacis(h.superset)}</span>` : ""}</h3>
@@ -1413,7 +1413,7 @@ async function takipCiz(durum = "") {
   kutu.innerHTML = `
     <section class="kart takip-hafta">
       <div><p class="takip-hafta-no">${hb.dongu}. döngü, ${hb.hafta}. hafta: ${kacis(hb.ad)}</p>
-        <p>${hb.deload ? "Hafif hafta: her harekette tek set, ağırlık %10 düşük." : `Setleri tükenişe ${Number(hb.rir) || 0} tekrar kala bitir.`} Bu hafta ${Number(buHafta) || 0}/${Number(p.seans) || p.gunler.length} seans. Sıradaki gün: <b>${kacis(g.gun)}</b>.</p></div>
+        <p>${hb.deload ? "Hafif hafta: setler yarıya iner, ağırlık aynı kalır; setleri tükenişe en az 3 tekrar kala bitir." : `Setleri tükenişe ${Number(hb.rir) || 0} tekrar kala bitir.`} Bu hafta ${Number(buHafta) || 0}/${Number(p.seans) || p.gunler.length} seans. Sıradaki gün: <b>${kacis(g.gun)}</b>.</p></div>
       <label class="secici">Haftayı düzelt <select id="takip-hafta">${[1, 2, 3, 4, 5].map(n => `<option value="${n}" ${n === hb.hafta ? "selected" : ""}>${n}. hafta</option>`).join("")}</select></label>
     </section>
     ${eskiProgram ? `<section class="kart genis-kart takip-eski">

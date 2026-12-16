@@ -229,6 +229,56 @@ def test_overhead_yalniz_skull_crusher_yapamayana(ortam):
     assert "skull crusher" in soru["cevap"].lower()
 
 
+def test_eklenen_hareket_komsu_gunde_ayni_agir_kalip_olmaz():
+    """Yedek yollar (leg curl ya da hip thrust yapılamayınca RDL) ağır kalıbı Bacak gününün komşusu Çekiş'e koymaz:
+    Toparlanma ölçütü (aynı ağır kalıp art arda iki günde yok)."""
+    from atafit import denetim
+    from atafit.program import mezosiklus, program_olustur
+    for sv, hedef, gun, zayif, kisisel in (
+            (2, "kas_kazanimi", 4, [], {"kacinilan": ["leg_curl", "leg_curl_yat"]}),
+            (2, "kas_kazanimi", 3, ["kalça"], {"kacinilan": ["hip_thrust", "bulgarian"]}),
+            (3, "kas_kazanimi", 6, ["kalça", "bacak"], {"kacinilan": ["hip_thrust", "bulgarian", "leg_curl_yat"]})):
+        program, ayar = program_olustur(sv, hedef, gun, zayif, kisisel)
+        gunler = [{"gun": g, "hareketler": t.to_dict("records")} for g, t in program]
+        d = denetim.denetle({"gunler": gunler, "gun_sayisi": ayar["seans"], "mezosiklus": mezosiklus(sv),
+                             "kisisel": ayar["kisisel"], "koruma": ayar["koruma"]}, sv, ayar["oncelik"])
+        top = next(o for o in d["olcutler"] if o["id"] == "toparlanma")
+        assert top["gecti"], (sv, gun, zayif, kisisel, top["detay"])
+
+
+def test_gogus_yedekleri_bitince_pec_deck():
+    """Bench ve incline dumbbell press'i yapamayan yeni başlayan göğüssüz kalmaz: son yedek pec deck (makine; dips yok)."""
+    from atafit import denetim
+    from atafit.program import mezosiklus, program_olustur
+    for sv, gun, kac in ((1, 3, ["bench", "incline_db"]), (2, 3, ["bench", "incline", "incline_db"])):
+        program, ayar = program_olustur(sv, "kas_kazanimi", gun, [], {"kacinilan": kac})
+        gunler = [{"gun": g, "hareketler": t.to_dict("records")} for g, t in program]
+        adlar = {h["Hareket"] for g in gunler for h in g["hareketler"]}
+        assert "Pec deck (makinede fly)" in adlar and not adlar & {"Paralel bar dips", "Destekli dips (makine)"}, adlar
+        d = denetim.denetle({"gunler": gunler, "gun_sayisi": ayar["seans"], "mezosiklus": mezosiklus(sv),
+                             "kisisel": ayar["kisisel"], "koruma": ayar["koruma"]}, sv, ayar["oncelik"])
+        kalan = {o["id"]: o["detay"] for o in d["olcutler"] if not o["gecti"]}
+        if sv == 1:          # ileri seviyede bütün göğüs presleri işaretlenince yalnız pec deck kalır, hacim açığı beklenen
+            assert "göğüs" not in kalan.get("hacim_alt", "") and "frekans" not in kalan, (sv, kalan)
+
+
+def test_site_metinleri_yeni_kurallarla_ayni():
+    """İnceleme bulguları: kaynak abartılmasın (Haugen 2023'te kas büyümesi 5 çalışma), SSS yeni başlayanın 22 set
+    sınırını ve 3 setini anlatsın, Güncellemeler deadlift koşulunu ve leg press setini doğru yazsın."""
+    import json as _json
+    from atafit import bilim, sss
+    assert "5 çalışma" in bilim.KAYNAKLAR["haugen2023"]["ozet"]
+    p = dict(hedef="kas_kazanimi")
+    program = {"gunler": [{"gun": "Tüm vücut", "hareketler": [{"Hareket": "Leg press", "Bölge": "bacak", "Set": 3}]}]}
+    notlar = " ".join(n["metin"] for n in bilim.kanitlar(p, 1, [], "US Navy formülü", [], program))
+    assert "aynı ölçüde büyüt" not in notlar and "fark bulunmadı" in notlar
+    cevap = {x["id"]: x["cevap"] for x in sss.SSS}
+    assert "yeni başlayanda 22" in cevap["set_sayisi"] and "3 set" in cevap["iki_set"]
+    g = _json.loads((KOK / "docs" / "veri" / "guncellemeler.json").read_text(encoding="utf8"))["guncellemeler"][0]
+    metin = " ".join(g["maddeler"])
+    assert "en çok 3 gün" in metin and "leg press 4" in metin
+
+
 def test_toparlanma_olcutu():
     """Aynı ağır kalıp (squat, kalça menteşesi, yatay itiş) art arda iki günde yüklenmez (Morán-Navarro 2017, Belcher
     2019); ağır deadlift haftada en fazla bir kez gelir."""
@@ -269,6 +319,12 @@ def test_mezosiklus_tukenis_ve_deload():
     deload = next(h for h in MEZOSIKLUS if h.get("deload"))
     assert "yarıya" in deload["aciklama"] and "ağırlığı koru" in deload["aciklama"]
     assert "%10" not in deload["aciklama"]
+    # Takip ekranı ve SSS cevabı program metniyle aynı deload'u anlatır
+    from atafit import sss
+    app = (KOK / "docs" / "app.js").read_text(encoding="utf8")
+    assert "ağırlık %10 düşük" not in app and "tek set" not in app
+    cevap = next(x for x in sss.SSS if x["id"] == "deload")["cevap"]
+    assert "%10" not in cevap and "yarıya" in cevap and "ağırlık aynı" in cevap
 
 
 def test_denetim_ve_simulasyon_olcutleri():
@@ -513,7 +569,7 @@ def test_tarayici_motoru_python_ile_ayni(ortam):
             gecmis.append({"rir": r_rng.choice([0, 1, 2, 3]), "setler": [
                 {"kg": kg + r_rng.choice([0, 0, 2.5]), "tekrar": r_rng.randint(0, 16)} for _ in range(r_rng.randint(1, 3))]})
         girdiler.append([r_rng.choice(list(denetim.KAS_KATKI)), r_rng.choice(["4-6", "6-8", "8-10", "10-14", "tükenişe kadar"]),
-                         gecmis, r_rng.random() < .15, r_rng.choice([0, 1, 2, 3])])
+                         gecmis, r_rng.random() < .15, r_rng.choice([0, 1, 2, 3]), r_rng.choice([1, 2, 3, 4])])
     (ortam / "sss.json").write_text(json.dumps({"sorular": sorular, "rapor": rapor, "takip": girdiler}, ensure_ascii=False))
     betik5 = ("const {motor}=require(process.argv[1]);const fs=require('fs');"
               "const m=motor(JSON.parse(fs.readFileSync(process.argv[2])));const g=JSON.parse(fs.readFileSync(process.argv[3]));"
@@ -634,9 +690,11 @@ def test_ilerleme_kurali():
     # ağırlık sıçraması çok büyükse (Epley) önce tekrarı artır
     o = ilerleme_oner("Lateral raise", "8-10", [{"rir": 2, "setler": S((22, 10), (22, 10))}])
     assert o["durum"] == "tekrar" and "sıçrama" in o["mesaj"]
-    # deload: tek set, %10 hafif; tükenişe kadar setlerde tekrar rekoru
-    d = ilerleme_oner("Squat", "4-6", [{"rir": 2, "setler": S((100, 5))}], deload=True)
-    assert d["durum"] == "deload" and d["kg"] == 90 and d["set"] == 1
+    # deload: setler yarıya iner (2 set → 1, 3 set → 2), ağırlık aynı kalır (program metniyle aynı)
+    d = ilerleme_oner("Squat", "4-6", [{"rir": 2, "setler": S((100, 5))}], deload=True, rir=4, set_sayisi=3)
+    assert d["durum"] == "deload" and d["kg"] == 100 and d["set"] == 2 and "100 kg" in d["mesaj"]
+    assert ilerleme_oner("Squat", "4-6", [{"rir": 2, "setler": S((100, 5))}], True, 4, 2)["set"] == 1
+    assert ilerleme_oner("Lateral raise", "tükenişe kadar", [{"rir": 0, "setler": S((10, 15))}], True, 4, 2)["kg"] == 10
     assert ilerleme_oner("Lateral raise", "tükenişe kadar", [{"setler": S((10, 15))}])["durum"] == "tukenis"
 
 
@@ -869,6 +927,28 @@ console.log(JSON.stringify({u:s.uygulanan.length,red:s.reddedilen.map(d=>d.red),
     assert all(f"[{k}]" in o["baglam"] for k in bilim.KAYNAKLAR) and "deadlift" in o["baglam"]
     assert "seansta en fazla 16 set" in o["baglam16"] and "seansta en fazla" not in o["baglam"]   # seans set tavanı
     assert "doz" in o["talimat"] and "teşhis" in o["talimat"] and "uydurma" in o["talimat"]
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node yok")
+def test_yapay_zeka_toparlanmayi_bozamaz():
+    """Yapay zekâ düzenlemesi bu sürümün kaldırdığını geri getiremez: Çekiş gününde (Bacak'ın komşusu) bir hareketi
+    deadlift ya da RDL ile değiştirmek Toparlanma ölçütünü bozar, reddedilir."""
+    betik = r"""
+const {motor}=require(process.argv[1]);require(process.argv[2]);const fs=require('fs');
+const m=motor(JSON.parse(fs.readFileSync(process.argv[3])));const Y=globalThis.AtaFitYZ;
+const p={yas:28,cinsiyet:'Erkek',kilo:84,boy_cm:180,yag_orani:16,dinlenik_nabiz:60,haftalik_gun:3,dinlenme_sn:120,su:3,
+ spor_yili:4,hedef:'kas_kazanimi',zayif_bolgeler:[]};
+const r=m.yardimEt(p);
+const s=Y._uygula(m,r,[{tur:'degistir',gun:'Çekiş',hareket:'hip_thrust',yeni:'deadlift',kaynak:['pelland2026']},
+                       {tur:'degistir',gun:'Çekiş',hareket:'leg_curl_yat',yeni:'rdl',kaynak:['pelland2026']}]);
+console.log(JSON.stringify({u:s.uygulanan.length,red:s.reddedilen.map(d=>d.red),
+ den:s.rapor.bilim.denetim.olcutler.filter(o=>!o.gecti).map(o=>o.id),gunler:r.program.gunler.map(g=>g.gun)}));
+"""
+    o = json.loads(subprocess.run(["node", "-e", betik, str(KOK / "docs" / "yerel.js"), str(KOK / "docs" / "yz.js"),
+                                   str(KOK / "docs" / "veri" / "atafit.json")], capture_output=True, text=True, check=True).stdout)
+    assert o["gunler"] == ["İtiş", "Çekiş", "Bacak"]
+    assert o["u"] == 0 and len(o["red"]) == 2 and "toparlanma" not in o["den"], o
+    assert "Aynı ağır hareket kalıbı art arda iki güne düşüyordu ya da deadlift haftada birden fazla geliyordu." in o["red"], o["red"]
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="node yok")

@@ -7,7 +7,7 @@ Kural (Plotkin ve ark. 2022: tekrar artırmak da ağırlık artırmak da benzer 
   alt sınıra yetecek kadar azalt.
 - Arada ise aynı ağırlıkla tekrar ekle.
 - 5 haftalık döngüde tükenişe kalan tekrar hedefi haftadan haftaya değiştiği için beklenti bu farkla kaydırılır.
-- Deload haftasında tek set, ağırlık %10 düşük.
+- Deload haftasında setler yarıya iner (2 → 1, 3 → 2), ağırlık aynı kalır.
 Artış: 20 kg altı 1 kg, 20-40 kg 2 kg, üstü 2,5 kg; 60 kg üstündeki alt vücut çok eklemli hareketlerde 5 kg.
 Simülasyon testi: scripts/simulasyon_testi.py --bolum takip
 Aynı kural tarayıcıda da çalışır (docs/yerel.js); tests/test_atafit.py ikisini karşılaştırır.
@@ -53,7 +53,7 @@ def _gecerli(seans):
     return [s for s in seans or [] if (s.get("kg") or 0) > 0 and (s.get("tekrar") or 0) > 0]
 
 
-def ilerleme_oner(hareket, tekrar, gecmis, deload=False, rir=2):
+def ilerleme_oner(hareket, tekrar, gecmis, deload=False, rir=2, set_sayisi=None):
     """Bir sonraki seansın ağırlık önerisi.
 
     gecmis: bu hareketin deload dışı seansları, en yeniden eskiye:
@@ -76,10 +76,14 @@ def ilerleme_oner(hareket, tekrar, gecmis, deload=False, rir=2):
     calisan = [s for s in son if s["kg"] == kg_son]
     en_cok = max(s["tekrar"] for s in calisan)
     if deload:
-        kg = ondalik(denetim.yuvarla(kg_son * 0.9, 0.5))
-        alt = aralik[0] if aralik else max(en_cok - 2, 1)
-        return {"durum": "deload", "kg": kg, "set": 1,
-                "mesaj": f"Deload haftası: tek set, {yaz(kg)} kg ile {alt} tekrar. Tükenişe yaklaşma."}
+        # hafif hafta (program metniyle aynı): setler yarıya iner (2 → 1, 3 → 2), ağırlık aynı kalır, tekrar
+        # sayısı geçen seferki en iyi sete göre tükenişe en az 3 tekrar kalacak kadar
+        set_d = max(1, -(-int(set_sayisi or 2) // 2))
+        alt = max(1, en_cok + rir_son - 3)
+        alt = min(aralik[0], alt) if aralik else alt
+        return {"durum": "deload", "kg": ondalik(kg_son), "set": set_d,
+                "mesaj": f"Hafif hafta: {set_d} set, {yaz(kg_son)} kg ile {alt} tekrar. Ağırlık aynı, tükenişe "
+                         f"en az 3 tekrar kala bitir."}
     if not aralik:
         return {"durum": "tukenis", "kg": ondalik(kg_son), "set": None,
                 "mesaj": f"{yaz(kg_son)} kg ile geçen seferki {en_cok} tekrarı geçmeyi dene."}

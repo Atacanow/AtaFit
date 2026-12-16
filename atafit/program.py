@@ -162,7 +162,8 @@ ZAYIF_EK = {"göğüs": "incline_db", "sırt": "row", "omuz": "lateral", "kol": 
 # Kullanıcının yapamadığı ya da istemediği hareketin yerine geçecekler, öncelik sırasıyla: aynı kası aynı
 # hareket kalıbıyla çalıştıran hareketler. Hiçbiri uygun değilse hareket programdan çıkar.
 ALTERNATIF = {
-    "bench": ["incline_db", "incline"], "incline": ["incline_db", "bench"], "incline_db": ["incline", "bench"],
+    "bench": ["incline_db", "incline", "pec_deck"], "incline": ["incline_db", "bench", "pec_deck"],
+    "incline_db": ["incline", "bench", "pec_deck"],
     "dips": ["incline_db", "bench"], "fly": ["pec_deck", "incline_db"], "pec_deck": ["fly", "incline_db"],
     "military": ["omuz_press"], "omuz_press": ["military"], "lateral": ["omuz_press"],
     "delt_fly": ["ters_pec_deck", "lateral"], "ters_pec_deck": ["delt_fly", "lateral"],
@@ -419,9 +420,16 @@ def program_olustur(seviye, hedef, haftalik_gun, zayif_bolgeler=(), kisisel=None
     # Zayıf bölge hafta içinde hiç çalışmıyorsa, en az hareketli güne ekle
     for b in zayif:
         if not any(HAREKETLER[_oge(o)[0]][1] == b for _, liste in gunler for o in liste):
-            uygun = [g for g in gunler if set(denetim.BOLGE_KAS[b]) & set(GUN_KASLARI.get(g[0], denetim.KASLAR))]
-            hedef_gun = min(uygun or gunler, key=lambda g: len(g[1]))[1]
-            ek = _yerine(ZAYIF_EK[b], kacinilan, [_oge(o)[0] for o in hedef_gun])
+            uygun = [(i, g) for i, g in enumerate(gunler)
+                     if set(denetim.BOLGE_KAS[b]) & set(GUN_KASLARI.get(g[0], denetim.KASLAR))] or list(enumerate(gunler))
+            adlar = [[gorunen_ad(_oge(o)[0], seviye) for o in l] for _, l in gunler]
+            # en az hareketli gün; eklenecek ağır kalıp komşu günde varsa sıradaki gün (Toparlanma)
+            for i, (_, hedef_gun) in sorted(uygun, key=lambda x: len(x[1][1])):
+                ek = _yerine(ZAYIF_EK[b], kacinilan, [_oge(o)[0] for o in hedef_gun])
+                if not (ek and _komsu_agir(adlar, i, gorunen_ad(ek, seviye))):
+                    break
+            else:
+                ek = None
             if ek and ek != ZAYIF_EK[b] and HAREKETLER[ek][2] in COK_EKLEMLI:
                 yer = next((i for i, o in enumerate(hedef_gun) if HAREKETLER[_oge(o)[0]][2] not in COK_EKLEMLI),
                            len(hedef_gun))
@@ -836,6 +844,18 @@ def _koruma_uygun(liste, yeni, n):
     return not yildiz or n <= min(yildiz)
 
 
+def _komsu_agir(gun_adlari, gi, ad):
+    """`ad` ağır bir kalıpsa (squat, kalça menteşesi, yatay itiş; makine ve hafif sürümler hariç) ve döngüde komşu
+    günde (son gün ilk günle de komşu) aynı ağır kalıp varsa True. Yedek yollar (ör. leg curl yerine RDL) ağır kalıbı
+    Bacak gününün komşusuna koyup Toparlanma ölçütünü bozmasın. gun_adlari: her günün hareket adları."""
+    n = len(gun_adlari)
+    kalip = denetim._agir_kaliplar([{"Hareket": ad, "Bölge": ""}])
+    if n < 2 or not kalip:
+        return False
+    return any(kalip & denetim._agir_kaliplar([{"Hareket": a, "Bölge": ""} for a in gun_adlari[j]])
+               for j in {(gi - 1) % n, (gi + 1) % n} - {gi})
+
+
 def _hareket_ekle(gunler, kas, satir, haftalik, aralik, seanslar, supersetler, kisisel=None, koruma=False,
                   seviye=None):
     """Kasa yeni bir hareket ekler: hareketin henüz olmadığı, eklenince seans süresini aşmayan en kısa seansa.
@@ -849,12 +869,13 @@ def _hareket_ekle(gunler, kas, satir, haftalik, aralik, seanslar, supersetler, k
         return False
     yeni = satir(anahtar)
     katki = {m: c for m, c in denetim.KAS_KATKI[yeni["Hareket"]][1].items() if m in haftalik}
+    adlar = [[h["Hareket"] for h in l] for _, l in gunler]
     adaylar = []
     for gi, (ad, liste) in enumerate(gunler):
         if ad.startswith("Kardiyo") or any(h["Hareket"] == yeni["Hareket"] for h in liste):
             continue
         yabanci = kas not in GUN_KASLARI.get(ad, [kas])
-        if yabanci and kas not in HER_GUNE:
+        if yabanci and kas not in HER_GUNE or _komsu_agir(adlar, gi, yeni["Hareket"]):
             continue
         cakisma = bool(baska_eksik & set(GUN_KASLARI.get(ad, [])))
         # Varsayılan set sayısı haftalık ya da seans sınırını aşıyorsa daha az setle dene (en az 1)
@@ -918,12 +939,13 @@ def _oncelik_takasi(gunler, kas, satir, haftalik, aralik, seanslar, supersetler,
         if kas in HER_GUNE else set()
     sinir, set_ust = denetim.sure_ust(kisisel), denetim.seans_set_ust(kisisel)
     hedef_set = min(ONCELIKLI_SET, yeni["Set"])
+    adlar = [[h["Hareket"] for h in l] for _, l in gunler]
     adaylar = []
     for gi, (ad, liste) in enumerate(gunler):
         if ad.startswith("Kardiyo") or any(h["Hareket"] == yeni["Hareket"] for h in liste):
             continue
         yabanci = kas not in GUN_KASLARI.get(ad, [kas])
-        if yabanci and kas not in HER_GUNE:
+        if yabanci and kas not in HER_GUNE or _komsu_agir(adlar, gi, yeni["Hareket"]):
             continue
         cakisma = bool(baska_eksik & set(GUN_KASLARI.get(ad, [])))
         deneme = [dict(h) for h in liste]

@@ -189,7 +189,7 @@
 
   const kopya = x => JSON.parse(JSON.stringify(x));
   const bes = x => Math.floor(x / 5 + 0.5) * 5;
-  const SINIRLAR = ["hacim_alt", "hacim_ust", "frekans", "seans_hacmi", "siralama", "sure"];
+  const SINIRLAR = ["hacim_alt", "hacim_ust", "frekans", "seans_hacmi", "siralama", "toparlanma", "sure"];
 
   // Önerileri sırayla dener; her biri doğrulanır, sınırları bozan geri alınır. Rapor kopyası döner.
   function uygula(m, rapor, degisiklikler) {
@@ -247,6 +247,7 @@
               frekans: "Bir kas döngüde hiç çalışmaz hale geliyordu.",
               seans_hacmi: "Bir seansta bir kasa 11 setten fazla düşüyordu.",
               siralama: "Çok eklemli bir hareket tek eklemlilerin arkasına düşüyordu.",
+              toparlanma: "Aynı ağır hareket kalıbı art arda iki güne düşüyordu ya da deadlift haftada birden fazla geliyordu.",
               sure: "Seans, seçtiğin süreyi ya da bir antrenmandaki set sınırını aşıyordu." }[yeniBozuk[0]]);
         continue;
       }

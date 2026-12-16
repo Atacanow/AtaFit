@@ -33,17 +33,19 @@ SSS = [
                   "haftada kac set"],
          cevap="Haftalık set arttıkça büyüme artıyor ama her ek setin katkısı azalıyor. Haftada 10 ve üzeri set, "
                "5'ten aza göre belirgin daha çok büyüme sağladı. AtaFit seviyene ve haftalık gün sayına göre kas "
-               "başına 3-20 set hedefler; bir seans en fazla 17 set (bir antrenmandaki set tavanını seçtiysen o sayı) "
+               "başına 3-20 set hedefler; bir seans en fazla 17 set, yeni başlayanda 22 (bir antrenmandaki set tavanını "
+               "seçtiysen o sayı; bu sınır pratik bir kural) "
                "olduğundan az günde hedef düşük kalır. Doğrudan çalışan set 1, yardımcı set 0,5 sayılır.",
          kaynak=["schoenfeld2017_hacim", "pelland2026", "baz2022_hacim"], kisisel="hacim"),
-    dict(id="iki_set", konu="Program", soru="Neden her harekette sadece 2 set var?",
+    dict(id="iki_set", konu="Program", soru="Neden çoğu harekette 2 set var?",
          anahtar=["2 set", "iki set", "az set", "sadece 2", "neden 2", "neden iki", "3 set", "4 set", "set az"],
-         cevap="Old school düzen: az set, yüksek efor. Büyümeyi belirleyen kas başına haftalık toplam set ve setlerin "
+         cevap="Yeni başlayan ana makine hareketlerinde 3 set yapar: tek sete göre birden çok set daha çok kazandırıyor "
+               "ve form bu tekrarlarla oturuyor. Orta ve ileri seviyede old school düzen: az set, yüksek efor. Büyümeyi belirleyen kas başına haftalık toplam set ve setlerin "
                "tükenişe yakınlığı; bir seansta bir kasa yaklaşık 11 setten sonra getiri belirgin düzleşiyor. "
                "Bir kas hedefin altında kalırsa program o kasa set ya da hareket ekler. Orta ve ileri seviyede bölge "
                "seçtiysen, 60 yaşın altındaysan ve hedefin yağ yakma değilse öncelikli olmayan bölgelerin hareketleri "
                "bilerek 1-2 set alır: amaç o kasları korumak.",
-         kaynak=["remmert2026", "pelland2026", "refalo2023"], kisisel="hacim"),
+         kaynak=["krieger2009", "remmert2026", "pelland2026", "refalo2023"], kisisel="hacim"),
     dict(id="tekrar", konu="Program", soru="Kaç tekrar yapmalıyım?",
          anahtar=["kac tekrar", "tekrar$", "tekrar sayisi", "tekrar araligi", "rep", "agir mi hafif", "dusuk tekrar",
                   "yuksek tekrar", "az tekrar", "cok tekrar"],
@@ -98,16 +100,18 @@ SSS = [
     dict(id="deload", konu="Program", soru="Deload nedir, ne zaman yapmalıyım?",
          anahtar=["deload", "hafif hafta", "hafif$", "5 hafta", "besinci hafta", "dinlenme haftasi", "mola",
                   "ara hafta", "yorgunluk birik"],
-         cevap="Deload, yorgunluğu atmak için yüklemenin bilerek azaltıldığı haftadır. Programda 5. hafta: her harekette "
-               "1 set, ağırlık %10 düşük, gün sayısı aynı. Sonra yeni döngüye biraz daha ağır başlarsın.",
-         kaynak=["bell2023", "rogerson2024"], kisisel="mezo"),
+         cevap="Deload, yorgunluğu atmak için yüklemenin bilerek azaltıldığı haftadır. Programda 5. hafta: setler "
+               "yarıya iner (2 set → 1, 3 set → 2), ağırlık aynı kalır, setler tükenişe en az 3 tekrar kala biter, gün "
+               "sayısı aynı. Setlerin ne kadar azalacağı çalışmalarda sınanmış bir sayı değil, pratik bir kural. Bir "
+               "hafta tamamen ara vermek kası daha çok büyütmedi, kuvvet artışını azalttı. Sonra yeni döngüye başlarsın.",
+         kaynak=["bell2023", "rogerson2024", "coleman2024"], kisisel="mezo"),
     dict(id="uzun_pozisyon", konu="Hareket", soru="Neden oturarak leg curl ve ayakta calf raise, overhead extension ne zaman?",
          anahtar=["overhead", "leg curl", "calf", "uzun pozisyon", "esnet", "stretch", "pushdown", "oturarak",
                   "ayakta", "yatarak"],
          cevap="Aynı kişinin bir kolu ya da bacağı kasın uzun, diğeri kısa olduğu pozisyonda 12 hafta çalıştı. "
                "Uzun pozisyon her seferinde kazandı: arka kolda %19,9'a karşı %13,9, arka bacakta %14'e karşı %9, "
                "baldırda %5,6'ya karşı %2,1 hacim artışı. Programda arka bacakta oturarak leg curl, baldırda ayakta "
-               "calf raise var. Arka kol skull crusher ve pushdown ile çalışır; skull crusher yapamayanın programına "
+               "calf raise var. Orta seviyeden itibaren arka kol skull crusher ve pushdown ile çalışır; skull crusher yapamayanın programına "
                "overhead extension gelir.",
          kaynak=["maeo2023", "maeo2021", "kinoshita2023"]),
     dict(id="sira", konu="Hareket", soru="Hareketlerin sırası önemli mi?",

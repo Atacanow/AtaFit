@@ -554,6 +554,16 @@
       return !yildiz.length || n <= Math.min(...yildiz);
     }
 
+    // Eklenecek hareket ağır bir kalıpsa ve döngüde komşu günde aynı ağır kalıp varsa true (program.py _komsu_agir)
+    function komsuAgir(gunAdlari, gi, ad) {
+      const n = gunAdlari.length, kalip = agirKaliplar([{ Hareket: ad, "Bölge": "" }]);
+      if (n < 2 || !kalip.size) return false;
+      return [(gi - 1 + n) % n, (gi + 1) % n].filter(j => j !== gi).some(j => {
+        const k = agirKaliplar(gunAdlari[j].map(a => ({ Hareket: a, "Bölge": "" })));
+        return [...kalip].some(x => k.has(x));
+      });
+    }
+
     function hareketEkle(gunler, kas, yap, haftalik, aralik, seanslar, kisisel = {}, koruma = false, seviye = null) {
       // koruma açıkken her güne eklenebilen kas (baldır, karın) önce açığı olan başka bir kasın gününe girmeyen seansa
       const baskaEksik = koruma && K.her_gune.includes(kas)
@@ -562,11 +572,12 @@
       if (!anahtar) return false;
       const yeni = yap(anahtar);
       const katki = Object.entries(D.kas_katki[yeni.Hareket][1]).filter(([m]) => m in haftalik);
+      const adlar = gunler.map(([, l]) => l.map(h => h.Hareket));
       let en = null;
       gunler.forEach(([ad, liste], gi) => {
         if (ad.startsWith("Kardiyo") || liste.some(h => h.Hareket === yeni.Hareket)) return;
         const yabanci = !(K.gun_kaslari[ad] || [kas]).includes(kas);
-        if (yabanci && !K.her_gune.includes(kas)) return;
+        if (yabanci && !K.her_gune.includes(kas) || komsuAgir(adlar, gi, yeni.Hareket)) return;
         const cakisma = (K.gun_kaslari[ad] || []).some(k => baskaEksik.includes(k));
         // Varsayılan set sayısı haftalık ya da seans sınırını aşıyorsa daha az setle dene (en az 1)
         for (let n = yeni.Set; n > 0; n--) {
@@ -615,11 +626,12 @@
         ? D.kaslar.filter(k => k !== kas && !K.her_gune.includes(k) && haftalik[k] < aralik[k][0]) : [];
       const sinir = sureUst(kisisel), setUst = seansSetUst(kisisel);
       const hedefSet = Math.min(K.oncelikli_set, yeni.Set);
+      const adlar = gunler.map(([, l]) => l.map(h => h.Hareket));
       let en = null;
       gunler.forEach(([ad, liste], gi) => {
         if (ad.startsWith("Kardiyo") || liste.some(h => h.Hareket === yeni.Hareket)) return;
         const yabanci = !(K.gun_kaslari[ad] || [kas]).includes(kas);
-        if (yabanci && !K.her_gune.includes(kas)) return;
+        if (yabanci && !K.her_gune.includes(kas) || komsuAgir(adlar, gi, yeni.Hareket)) return;
         const cakisma = (K.gun_kaslari[ad] || []).some(k => baskaEksik.includes(k));
         const deneme = liste.map(h => ({ ...h }));
         const hafta = { ...haftalik }, seans = { ...seanslar[gi] }, kesilen = [];
@@ -869,9 +881,16 @@
       gunler = hareketDegistir(gunler, kacinilan, gun);
       for (const b of zayif) {
         if (!gunler.some(([, l]) => l.some(o => K.hareketler[oge(o)[0]][1] === b))) {
-          const uygun = gunler.filter(g => D.bolge_kas[b].some(k => (K.gun_kaslari[g[0]] || D.kaslar).includes(k)));
-          const hedefGun = (uygun.length ? uygun : gunler).reduce((en, g) => (g[1].length < en[1].length ? g : en))[1];
-          const ek = yerine(K.zayif_ek[b], kacinilan, hedefGun.map(o => oge(o)[0]));
+          const sirali = gunler.map((g, i) => [i, g]).filter(([, g]) => D.bolge_kas[b].some(k => (K.gun_kaslari[g[0]] || D.kaslar).includes(k)));
+          const adlar = gunler.map(([, l]) => l.map(o => gorunenAd(oge(o)[0], seviye)));
+          // en az hareketli gün; eklenecek ağır kalıp komşu günde varsa sıradaki gün (Toparlanma)
+          let ek = null, hedefGun = null;
+          for (const [i, g] of (sirali.length ? sirali : gunler.map((x, j) => [j, x])).sort((x, y) => x[1][1].length - y[1][1].length)) {
+            hedefGun = g[1];
+            ek = yerine(K.zayif_ek[b], kacinilan, hedefGun.map(o => oge(o)[0]));
+            if (!(ek && komsuAgir(adlar, i, gorunenAd(ek, seviye)))) break;
+            ek = null;
+          }
           if (ek && ek !== K.zayif_ek[b] && cokMu(ek)) {
             let yer = hedefGun.findIndex(o => !cokMu(oge(o)[0]));
             if (yer < 0) yer = hedefGun.length;
@@ -990,7 +1009,7 @@
       if (seviye >= 2 && gunler.length && !adlar.has("Deadlift") && (adlar.has("Romanian deadlift") || adlar.has("Dumbbell romanian deadlift")))
         k.push({ metin: "Programda deadlift yok, kalça menteşesini Romanian deadlift çalıştırıyor. Deadlift yapacaksan haftada en fazla bir kez, Bacak gününde Romanian deadlift'in yerine yap. İki haftada bir yapmak da bir seçenek ama bu sıklık araştırmada sınanmadı.", kaynak: ["grgic2018", "belcher2019"] });
       if (K.makine_adlari.some(a => adlar.has(a)))
-        k.push({ metin: "Makine ve serbest ağırlık kası aynı ölçüde büyütüyor; kuvvet ise çalıştığın araçta daha çok artıyor.", kaynak: ["haugen2023"] });
+        k.push({ metin: "Makine ve serbest ağırlık arasında kas büyümesinde fark bulunmadı (az sayıda çalışma, çoğu yeni başlayanlarda). Bir serbest ağırlık hareketinde güçlenmek istiyorsan onu programda tut: serbest ağırlıkla çalışanlar serbest ağırlık testinde daha çok güçlendi.", kaynak: ["haugen2023"] });
       if (adlar.has("Squat") || adlar.has("Hack squat"))
         k.push({ metin: "Squat ve hack squat'ı tam derinlikte yap: derin squat iç bacağı ve kalçayı da büyütüyor, bu yüzden programda ayrıca adductor makinesi yok.", kaynak: ["kubo2019", "plotkin2023_kalca"] });
       if (gunler.some(g => g.hareketler.some(h => h["Süperset"])))
@@ -1027,7 +1046,7 @@
         k.push({ metin: "Yeni başlayana ana hareketlerde 3 set: 2-3 set tek setten daha çok kuvvet kazandırıyor.", kaynak: ["krieger2009", "hammarstrom2020"] });
       }
       if (seviye >= 2)
-        k.push({ metin: "Her 4-6 haftada bir, yaklaşık 1 haftalık hafif hafta (deload) yap: setleri yarıya indir, ağırlığı koru, antrenman günlerini koru. Bir hafta tamamen ara vermek kası daha çok büyütmedi, kuvvet artışını azalttı.", kaynak: ["bell2023", "rogerson2024", "coleman2024"] });
+        k.push({ metin: "Her 4-6 haftada bir, yaklaşık 1 haftalık hafif hafta (deload) yap: setleri yarıya indir (sınanmış bir sayı değil, pratik kural), ağırlığı koru, antrenman günlerini koru. Bir hafta tamamen ara vermek kası daha çok büyütmedi, kuvvet artışını azalttı.", kaynak: ["bell2023", "rogerson2024", "coleman2024"] });
       if (hedef === "yag_yakma")
         k.push({ metin: "Kardiyoda bisiklet, yürüyüş veya eliptik seç ve bacak gününden ayrı yap. Koşu ve uzun kardiyo kuvvet kazanımını daha çok baltalıyor.", kaynak: ["wilson2012", "schumann2022"] });
       k.push({ metin: "Uykusuz geçen tek bir gece bile ertesi gün kas protein sentezini düşürüyor. Düzenli 7-9 saat uyku programın parçası.", kaynak: ["lamon2021"] });
@@ -1218,7 +1237,7 @@
       const k = D.kas_katki[hareket];
       return kg >= 60 && k && k[0] === "cok" && ["ön bacak", "arka bacak", "kalça"].some(m => (k[1][m] || 0) >= 1) ? 5 : 2.5;
     }
-    function ilerlemeOner(hareket, tekrar, gecmis, deload = false, rir = 2) {
+    function ilerlemeOner(hareket, tekrar, gecmis, deload = false, rir = 2, setSayisi = null) {
       const aralik = aralikCoz(tekrar);
       const seanslar = [];
       for (const x of gecmis || []) {
@@ -1232,8 +1251,11 @@
       const [rirSon, son] = seanslar[0], kgSon = Math.max(...son.map(s => s.kg));
       const calisan = son.filter(s => s.kg === kgSon), enCok = Math.max(...calisan.map(s => s.tekrar));
       if (deload) {
-        const kg = ond(yuvarla(kgSon * 0.9, 0.5)), alt = aralik ? aralik[0] : Math.max(enCok - 2, 1);
-        return { durum: "deload", kg, set: 1, mesaj: `Deload haftası: tek set, ${agirlikYaz(kg)} kg ile ${alt} tekrar. Tükenişe yaklaşma.` };
+        // hafif hafta: setler yarıya, ağırlık aynı, tükenişe en az 3 tekrar kalacak kadar tekrar
+        const setD = Math.max(1, Math.ceil((Math.trunc(Number(setSayisi)) || 2) / 2));
+        let alt = Math.max(1, enCok + rirSon - 3);
+        if (aralik) alt = Math.min(aralik[0], alt);
+        return { durum: "deload", kg: ond(kgSon), set: setD, mesaj: `Hafif hafta: ${setD} set, ${agirlikYaz(kgSon)} kg ile ${alt} tekrar. Ağırlık aynı, tükenişe en az 3 tekrar kala bitir.` };
       }
       if (!aralik) return { durum: "tukenis", kg: ond(kgSon), set: null, mesaj: `${agirlikYaz(kgSon)} kg ile geçen seferki ${enCok} tekrarı geçmeyi dene.` };
       const [alt, ust] = aralik;

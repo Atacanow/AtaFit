@@ -153,6 +153,29 @@ def test_program_hareket_secimi():
     assert {"Dumbbell fly", "Arka omuz fly (reverse fly)"} <= adlar(program), adlar(program)
 
 
+def test_baslangic_uc_set():
+    """Yeni başlayan makinede başlar (önce formu koruyarak set yapmayı öğrenir) ve kol, baldır, karın dışındaki her
+    bölgenin hareketinde 3 set yapar (Krieger 2009: 2-3 set tek setten daha çok kuvvet). Kişi sınır seçmediyse seans
+    sınırı 21 set. Sınır dolarsa önce kol, baldır ve karın hareketleri 1 sete iner; ana hareketler en son ve hep
+    birlikte kesilir (biri 1 sete inerken diğeri 3 sette kalmaz)."""
+    from atafit import denetim
+    from atafit.program import program_olustur
+    ana = ("Leg press", "Makinede göğüs press", "Oturarak kablo row", "Makinede omuz press", "Oturarak leg curl")
+    for gun in (2, 3):
+        program, _ = program_olustur(1, "kas_kazanimi", gun)
+        tablo = dict(program)["Tüm vücut"].set_index("Hareket")
+        assert all(tablo.loc[ad, "Set"] == 3 for ad in ana), tablo["Set"].to_dict()
+        assert not {"Goblet squat", "Dumbbell romanian deadlift", "Romanian deadlift"} & set(tablo.index)
+        assert denetim.seans_seti(dict(program)["Tüm vücut"].to_dict("records")) <= 21
+    for kisisel in ({"seans_dk": 45}, {"seans_set": 14}, {"seans_dk": 60}):
+        program, _ = program_olustur(1, "kas_kazanimi", 3, kisisel=kisisel)
+        tablo = dict(program)["Tüm vücut"].set_index("Hareket")["Set"]
+        ana_set = [tablo[ad] for ad in ana]
+        assert max(ana_set) - min(ana_set) <= 1, (kisisel, tablo.to_dict())
+        if min(ana_set) < 3:
+            assert all(v == 1 for ad, v in tablo.items() if ad not in ana), (kisisel, tablo.to_dict())
+
+
 def test_denetim_ve_simulasyon_olcutleri():
     from atafit import denetim
     from atafit.program import mezosiklus, program_olustur

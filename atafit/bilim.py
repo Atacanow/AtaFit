@@ -563,7 +563,7 @@ def kanitlar(p, seviye, hacim, yag_kaynagi, kan_sonuclari=None, program=None):
     k.append({"metin": "Hareketler sinir sistemi yüküne göre sıralı: önce squat ve deadlift gibi ağır, çok eklemli "
                        "hareketler, sonra makine ve tek eklemliler, en son baldır ve karın. Ağır çok eklemli hareket en "
                        "uzun toparlanmayı isteyen yüklenme; seansın başındaki hareket kuvvette daha çok gelişiyor. Bir "
-                       f"seans en fazla {denetim.seans_set_ust((program or {}).get('kisisel'))} çalışma seti.",
+                       f"seans en fazla {denetim.seans_set_ust((program or {}).get('kisisel'), seviye)} çalışma seti.",
               "kaynak": ["thomas2018", "simao2012", "nunes2021"]})
     if (program or {}).get("koruma"):
         k.append({"metin": "Öncelik vermediğin bölgeler bu döngüde koruma hacminde: hareket başına 1-2 set. Set az olsa "

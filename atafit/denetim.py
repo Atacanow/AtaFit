@@ -108,6 +108,9 @@ ZAYIF_UST = 24
 SEANS_UST = 11          # Remmert ve ark. 2025: seans başına ~11 fraksiyonel set sonrası getiri azalıyor
 SURE_UST = 80           # dakika (pratik sınır)
 SEANS_SET_UST = 17      # bir seansta en fazla çalışma seti (pratik sınır: kaliteyi düşüren uzun seans olmasın)
+# Yeni başlayanın tüm vücut antrenmanında beş bölgenin makine hareketi 3 set (Krieger 2009); kol, baldır ve karınla
+# birlikte 17 sete sığmıyor. Kişi kendi sınırını seçmediyse yeni başlayanda sınır 21 (pratik sınır, yaklaşık 65 dk).
+BASLANGIC_SEANS_SET_UST = 21
 KORUMA_ALT = 3          # öncelik seçilince öncelikli olmayan kasta haftalık koruma hacmi (en az bu kadar set)
 SEANS_SET_SECENEKLERI = (12, 14, 16, 18, 20)   # kişinin seçebileceği "bir antrenmanda en fazla set"
 DONGU_GUN = 3           # İtiş, Çekiş, Bacak (tüm vücut programında döngü tek gün)
@@ -126,8 +129,10 @@ OLCUTLER = [
     ("dinlenme", "Çok eklemlilerde en az 2 dk, tüm hareketlerde en az 60 sn dinlenme",
      ["schoenfeld2016_dinlenme", "singer2024"]),
     ("oncelik", "Öncelikli bölge fazladan set alıyor ve seansın başında; diğer bölgeler ondan fazla set almıyor", ["simao2012", "pelland2026"]),
-    ("temel", "Beş temel hareket kalıbı haftada en az bir kez", ["acsm2009"]),
-    ("sure", "Seans seçtiğin süreyi (seçmediysen 80 dakika) ve set tavanını (seçmediysen 17) aşmıyor", []),
+    ("temel", "Beş temel hareket kalıbı haftada en az bir kez (yeni başlayanda kalça menteşesi orta seviyede gelir)",
+     ["acsm2009"]),
+    ("sure", "Seans seçtiğin süreyi (seçmediysen 80 dakika) ve set tavanını (seçmediysen 17, yeni başlayanda 21; pratik "
+             "sınır) aşmıyor", []),
     ("deload", "Deload haftası olan bir mezosiklus planı var", ["bell2023", "rogerson2024"]),
     ("baslangic", "Başlangıçta haftada en fazla 3 seans, tükenişe gitme yok", ["acsm2009", "refalo2023"]),
 ]
@@ -157,9 +162,10 @@ def sure_ust(kisisel=None):
     return (kisisel or {}).get("seans_dk") or SURE_UST
 
 
-def seans_set_ust(kisisel=None):
-    """Kullanıcının seçtiği seans başına en fazla set; seçmediyse SEANS_SET_UST."""
-    return (kisisel or {}).get("seans_set") or SEANS_SET_UST
+def seans_set_ust(kisisel=None, seviye=None):
+    """Kullanıcının seçtiği seans başına en fazla set; seçmediyse yeni başlayanda BASLANGIC_SEANS_SET_UST, diğer
+    seviyelerde SEANS_SET_UST."""
+    return (kisisel or {}).get("seans_set") or (BASLANGIC_SEANS_SET_UST if seviye == 1 else SEANS_SET_UST)
 
 
 def hedef_araligi(seviye, gun_sayisi, zayif_bolgeler=(), kisisel=None, dongu_gun=DONGU_GUN, koruma=False):
@@ -380,13 +386,14 @@ def denetle(program, seviye, zayif_bolgeler=()):
     sonuc["oncelik"] = (not oncelik_hata, "; ".join(oncelik_hata))
 
     kaliplar = {KAS_KATKI[a][2] for a in adlar if a in KAS_KATKI and KAS_KATKI[a][2]}
-    eksik_kalip = [KALIPLAR[k] for k in KALIPLAR if k not in kaliplar]
+    # yeni başlayan makinede başlar; kalça menteşesi (RDL, deadlift) orta seviyede gelir
+    eksik_kalip = [KALIPLAR[k] for k in KALIPLAR if k not in kaliplar and not (seviye == 1 and k == "kalca_mentese")]
     sonuc["temel"] = (not eksik_kalip, ", ".join(eksik_kalip))
 
     sureler = [(g["gun"], seans_suresi(g["hareketler"])) for g in gunler]
     uzun = [f"{ad} {yuvarla(dk):g} dk" for ad, dk in sureler if dk > sure_ust(kisisel) + 1e-9]
     uzun += [f"{g['gun']} {seans_seti(g['hareketler'])} set" for g in gunler
-             if seans_seti(g["hareketler"]) > seans_set_ust(kisisel)]
+             if seans_seti(g["hareketler"]) > seans_set_ust(kisisel, seviye)]
     sonuc["sure"] = (not uzun, "; ".join(uzun))
 
     mezo = program.get("mezosiklus") or []

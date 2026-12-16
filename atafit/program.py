@@ -120,7 +120,12 @@ DONGU = ["İtiş", "Çekiş", "Bacak"]
 # Yeni başlayan: her seans aynı tüm vücut antrenmanı. ACSM 2009: yeni başlayana haftada 2-3 gün tüm vücut; orta
 # seviyede (yaklaşık 6 ay düzenli antrenman) bölünmüş programa geçilir. Her kas her seansta en az bir harekette,
 # arka kol, arka bacak ve baldırda uzun pozisyon hareketiyle (Maeo 2021, 2023; Kinoshita 2023).
-GUNLER["Tüm vücut"] = ["squat", "bench", "row", "rdl", "omuz_press", "overhead", "barbell_curl", "calf", "karin"]
+# Yeni başlayan önce makinede formu koruyarak set yapmayı öğrenir: bütün ana hareketler makine ya da kablo (ACSM 2009:
+# yeni başlayana makine ve serbest ağırlık; makine kası serbest ağırlık kadar büyütüyor, Haugen 2023). Kalça menteşesi
+# (RDL, deadlift) orta seviyede gelir; arka bacağı uzun pozisyonda oturarak leg curl çalıştırır (Maeo 2021).
+GUNLER["Tüm vücut"] = ["leg_press", "bench", "row", "omuz_press", "leg_curl", "pushdown", "barbell_curl", "calf", "karin"]
+# Yeni başlayanda 3 set alan bölgeler: kol, baldır ve karın dışındaki her bölgenin hareketi
+BASLANGIC_KUCUK = {"kol", "baldır", "karın"}
 TAM_VUCUT = ["Tüm vücut"]
 # Tüm vücut gününde deadlift yok: RDL yapılamazsa kalça menteşesi önce deadlift ile (başlangıçta back extension)
 # korunur; arka bacağın uzun pozisyon hareketi de gideceği için yanına oturarak leg curl gelir (Maeo 2021).
@@ -166,7 +171,8 @@ ALTERNATIF = {
     "barbell_curl": ["incline_curl", "preacher", "hammer"], "incline_curl": ["barbell_curl", "preacher"],
     "preacher": ["incline_curl", "barbell_curl"], "hammer": ["barbell_curl", "incline_curl"], "wrist": [],
     "skull": ["overhead", "pushdown"], "overhead": ["skull", "pushdown"], "pushdown": ["skull", "overhead"],
-    "squat": ["hack", "leg_press", "bulgarian", "leg_ext"], "hack": ["leg_press", "squat"], "leg_press": ["hack", "squat"],
+    "squat": ["hack", "leg_press", "bulgarian", "leg_ext"], "hack": ["leg_press", "squat"],
+    "leg_press": ["hack", "squat", "bulgarian", "leg_ext"],
     "bulgarian": ["leg_press", "hack"], "leg_ext": ["leg_press"], "rdl": ["leg_curl", "hip_thrust"],
     "leg_curl": ["leg_curl_yat", "rdl"], "leg_curl_yat": ["leg_curl", "rdl"], "hip_thrust": ["bulgarian", "rdl"],
     "calf": ["calf_otur"], "calf_otur": ["calf"], "karin": ["bacak_kaldir"], "bacak_kaldir": ["karin"],
@@ -322,8 +328,10 @@ def _satir(anahtar, seviye, hedef, zayif, set_sayisi=None, koruma=False):
         return {"Bölge": "kardiyo", "Hareket": ad, "Set": 1, "Tekrar": "30 dk", "Dinlenme": "–", "Süperset": ""}
     if seviye == 1 and kolay:
         ad = kolay
-    # koruma açıkken öncelikli olmayan baldır ve karın da 2 set
-    uc_set = anahtar in UC_SETLIK and (bolge in zayif or not koruma)
+    # koruma açıkken öncelikli olmayan baldır ve karın da 2 set. Yeni başlayan her bölgenin ana hareketinde 3 set
+    # yapar: 2-3 set tek setten daha çok kuvvet kazandırıyor (Krieger 2009); kas başına haftalık hacim yeni başlayanda
+    # da büyümeyi artırıyor (Pelland 2026)
+    uc_set = anahtar in UC_SETLIK and (bolge in zayif or not koruma) or seviye == 1 and bolge not in BASLANGIC_KUCUK
     setler = set_sayisi or (3 if uc_set else 2)
     setler += 1 if bolge in zayif else 0
     tekrar = ("tükenişe kadar" if anahtar in TUKENISE_KADAR and seviye >= 2
@@ -577,6 +585,11 @@ def _son_care(gunler, h, kayit):
     return 8 if "⭐" in h["Bölge"] else 7
 
 
+def _baslangic_ana(h):
+    """Yeni başlayanda 3 set alan hareket mi (kol, baldır ve karın dışındaki bölgeler)."""
+    return h["Bölge"].split(" ")[0] not in BASLANGIC_KUCUK and h["Bölge"] != "kardiyo"
+
+
 def _ana_kaldiris(h):
     """Programın ana kaldırışı mı (squat, deadlift, bench: HAREKETLER'de rolü "ana")."""
     return any(v[2] == "ana" and v[0] == h["Hareket"] for v in HAREKETLER.values())
@@ -630,7 +643,7 @@ def tasma_duzelt(gunler, seviye, zayif, kisisel=None, seans=None, koruma=False, 
     kisisel = kisisel or {}
     aralik = denetim.dongu_araligi(seviye, seans or len(gunler), len(gunler), zayif, kisisel, koruma)
     sinir = denetim.sure_ust(kisisel)
-    set_ust = denetim.seans_set_ust(kisisel)
+    set_ust = denetim.seans_set_ust(kisisel, seviye)
     kisisel_var = bool(kisisel.get("set_tavani") or kisisel.get("seans_dk") or kisisel.get("seans_set"))
     oncelikli = {k for b in zayif for k in denetim.BOLGE_KAS.get(b, [])}
     while True:
@@ -655,7 +668,11 @@ def tasma_duzelt(gunler, seviye, zayif, kisisel=None, seans=None, koruma=False, 
                         adaylar.append((asama, _ucun_altina(liste, kayit, oncelikli), kayit[0] == "cok",
                                         -h["Set"], -hi, gi, hi))
                     continue
-                if h["Set"] > 2:
+                if seviye == 1 and _baslangic_ana(h) and (h["Set"] > 2 or zorunlu and h["Set"] == 2):
+                    # yeni başlayanda ana hareketler izole hareketler 1 sete indikten sonra kesilir: önce hepsinin
+                    # 3. seti, sonra 2. seti (bir hareket 1 sete inerken diğeri 3 sette kalmasın)
+                    asama = 1.5 if h["Set"] > 2 else 1.75
+                elif h["Set"] > 2:
                     asama = 0
                 elif zorunlu and h["Set"] == 2:
                     asama = 1
@@ -695,7 +712,7 @@ def hacim_dengele(gunler, seviye, zayif, satir=None, supersetler=False, kisisel=
     kisisel = kisisel or {}
     aralik = denetim.dongu_araligi(seviye, seans or len(gunler), len(gunler), zayif, kisisel, koruma)
     sinir = denetim.sure_ust(kisisel)
-    set_ust = denetim.seans_set_ust(kisisel)
+    set_ust = denetim.seans_set_ust(kisisel, seviye)
     oncelikli = {k for b in zayif for k in denetim.BOLGE_KAS.get(b, [])} if koruma else set()
     while True:
         haftalik = {k: 0.0 for k in denetim.KASLAR}
@@ -728,10 +745,10 @@ def hacim_dengele(gunler, seviye, zayif, satir=None, supersetler=False, kisisel=
                 eklendi = True
                 break
             if satir and _hareket_ekle(gunler, kas, satir, haftalik, aralik, seanslar, supersetler, kisisel,
-                                       koruma):
+                                       koruma, seviye):
                 eklendi = True
                 break
-            if _set_aktar(gunler, kas, haftalik, aralik, seanslar, sinir, koruma):
+            if _set_aktar(gunler, kas, haftalik, aralik, seanslar, sinir, koruma, seviye):
                 eklendi = True
                 break
             if kas in oncelikli and satir and _oncelik_takasi(gunler, kas, satir, haftalik, aralik, seanslar,
@@ -742,11 +759,11 @@ def hacim_dengele(gunler, seviye, zayif, satir=None, supersetler=False, kisisel=
             return gunler
 
 
-def _set_aktar(gunler, kas, haftalik, aralik, seanslar, sinir, koruma=False):
+def _set_aktar(gunler, kas, haftalik, aralik, seanslar, sinir, koruma=False, seviye=None):
     """Seans süresi dolduğu için eksik kasa set eklenemiyorsa aynı seansta hedefinin üstünde kalan bir kastan set
     alınır: veren hareketin çalıştırdığı her kas set alındıktan sonra da hedefinde kalmalı, öncelikli (⭐) hareketler
-    ve son setler verilmez. Koruma açıkken alan öncelikli olmayan hareket 2 seti geçmez. Eksik kasların açığı her
-    adımda küçüldüğü için döngü biter."""
+    ve son setler verilmez; yeni başlayanda çok eklemli hareketin 3. seti de verilmez. Koruma açıkken alan öncelikli
+    olmayan hareket 2 seti geçmez. Eksik kasların açığı her adımda küçüldüğü için döngü biter."""
     eps = 1e-9
     en = None
     acik = aralik[kas][0] - haftalik[kas]
@@ -766,6 +783,8 @@ def _set_aktar(gunler, kas, haftalik, aralik, seanslar, sinir, koruma=False):
                     continue
                 # tek setli tek eklemli hareket tamamen verilebilir (kasın tek hareketi değilse)
                 if d["Set"] < 2 and (dk[0] != "tek" or _vazgecilmez(gunler, d)):
+                    continue
+                if seviye == 1 and _baslangic_ana(d) and d["Set"] <= 3:
                     continue
                 verir = {m: c for m, c in dk[1].items() if m in haftalik}
                 if any(haftalik[m] - c < aralik[m][0] - eps for m, c in verir.items()):
@@ -804,7 +823,8 @@ def _koruma_uygun(liste, yeni, n):
     return not yildiz or n <= min(yildiz)
 
 
-def _hareket_ekle(gunler, kas, satir, haftalik, aralik, seanslar, supersetler, kisisel=None, koruma=False):
+def _hareket_ekle(gunler, kas, satir, haftalik, aralik, seanslar, supersetler, kisisel=None, koruma=False,
+                  seviye=None):
     """Kasa yeni bir hareket ekler: hareketin henüz olmadığı, eklenince seans süresini aşmayan en kısa seansa.
     Koruma açıkken seanstaki öncelik düzenini bozacak set sayısıyla eklenmez (_koruma_uygun); her güne eklenebilen
     kas (baldır, karın) için önce, açığı olan başka bir kasın gününe girmeyen seans denenir."""
@@ -832,7 +852,7 @@ def _hareket_ekle(gunler, kas, satir, haftalik, aralik, seanslar, supersetler, k
             if koruma and not _koruma_uygun(liste, yeni, n):
                 continue
             deneme = [dict(h) for h in liste] + [dict(yeni, Set=n)]
-            if denetim.seans_seti(deneme) > denetim.seans_set_ust(kisisel):
+            if denetim.seans_seti(deneme) > denetim.seans_set_ust(kisisel, seviye):
                 continue
             if supersetler:
                 superset_ata(deneme)

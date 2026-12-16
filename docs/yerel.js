@@ -127,8 +127,8 @@
     const kasListesi = z => (z || []).flatMap(b => D.bolge_kas[b] || []);
 
     const sureUst = kisisel => (kisisel || {}).seans_dk || D.sure_ust;
-    // Kullanıcının seçtiği seans başına en fazla set; seçmediyse 17 (denetim.py seans_set_ust)
-    const seansSetUst = kisisel => (kisisel || {}).seans_set || D.seans_set_ust;
+    // Kullanıcının seçtiği seans başına en fazla set; seçmediyse yeni başlayanda 21, sonra 17 (denetim.py seans_set_ust)
+    const seansSetUst = (kisisel, seviye = null) => (kisisel || {}).seans_set || (seviye === 1 ? D.baslangic_seans_set_ust : D.seans_set_ust);
     // koruma: öncelikli olmayan kaslarda alt hedef en çok koruma_alt olur
     function hedefAraligi(seviye, gunSayisi, zayif, kisisel = null, donguGun = D.dongu_gun, koruma = false) {
       let [alt, ust] = D.hedef_hacim[String(seviye)];
@@ -286,11 +286,12 @@
       }
       s.oncelik = [!oncHata.length, oncHata.join("; ")];
       const kaliplar = new Set([...adlar].filter(a => a in D.kas_katki && D.kas_katki[a][2]).map(a => D.kas_katki[a][2]));
-      const eksikKalip = Object.keys(D.kaliplar).filter(k => !kaliplar.has(k)).map(k => D.kaliplar[k]);
+      // yeni başlayan makinede başlar; kalça menteşesi (RDL, deadlift) orta seviyede gelir
+      const eksikKalip = Object.keys(D.kaliplar).filter(k => !kaliplar.has(k) && !(seviye === 1 && k === "kalca_mentese")).map(k => D.kaliplar[k]);
       s.temel = [!eksikKalip.length, eksikKalip.join(", ")];
       const sureler = gunler.map(g => [g.gun, seansSuresi(g.hareketler)]);
       const uzun = sureler.filter(([, dk]) => dk > sureUst(kisisel) + 1e-9).map(([ad, dk]) => `${ad} ${yuvarla(dk)} dk`);
-      gunler.forEach(g => { if (seansSeti(g.hareketler) > seansSetUst(kisisel)) uzun.push(`${g.gun} ${seansSeti(g.hareketler)} set`); });
+      gunler.forEach(g => { if (seansSeti(g.hareketler) > seansSetUst(kisisel, seviye)) uzun.push(`${g.gun} ${seansSeti(g.hareketler)} set`); });
       s.sure = [!uzun.length, uzun.join("; ")];
       const mezo = program.mezosiklus || [];
       s.deload = [mezo.some(h => h.deload), mezo.length ? "" : "mezosiklus yok"];
@@ -315,12 +316,15 @@
     const oge = o => Array.isArray(o) ? [o[0], o[1]] : [o, null];
     const cokMu = anahtar => K.cok_eklemli.includes(K.hareketler[anahtar][2]);
 
+    // Yeni başlayanda 3 set alan hareket: kol, baldır ve karın dışındaki bölgeler (program.py _baslangic_ana)
+    const baslangicAna = h => !K.baslangic_kucuk.includes(h["Bölge"].split(" ")[0]) && h["Bölge"] !== "kardiyo";
+
     function satir(anahtar, seviye, hedef, zayif, setSayisi = null, koruma = false) {
       let [ad, bolge, rol, kolay] = K.hareketler[anahtar];
       if (rol === "kardiyo") return { "Bölge": "kardiyo", Hareket: ad, Set: 1, Tekrar: "30 dk", Dinlenme: "–", "Süperset": "" };
       if (seviye === 1 && kolay) ad = kolay;
-      // koruma açıkken öncelikli olmayan baldır ve karın da 2 set
-      const ucSet = K.uc_setlik.includes(anahtar) && (zayif.includes(bolge) || !koruma);
+      // koruma açıkken öncelikli olmayan baldır ve karın da 2 set; yeni başlayan kol, baldır, karın dışındaki bölgelerde 3 set
+      const ucSet = (K.uc_setlik.includes(anahtar) && (zayif.includes(bolge) || !koruma)) || (seviye === 1 && !K.baslangic_kucuk.includes(bolge));
       let setler = setSayisi || (ucSet ? 3 : 2);
       setler += zayif.includes(bolge) ? 1 : 0;
       const tekrar = K.tukenise_kadar.includes(anahtar) && seviye >= 2 ? "tükenişe kadar"
@@ -466,7 +470,7 @@
 
     function tasmaDuzelt(gunler, seviye, zayif, kisisel = {}, seans = null, koruma = false, hedef = null) {
       const aralik = donguAraligi(seviye, seans || gunler.length, gunler.length, zayif, kisisel, koruma);
-      const sinir = sureUst(kisisel), setUst = seansSetUst(kisisel);
+      const sinir = sureUst(kisisel), setUst = seansSetUst(kisisel, seviye);
       const kisiselVar = Boolean(kisisel.set_tavani || kisisel.seans_dk || kisisel.seans_set);
       const oncelikli = new Set(kasListesi(zayif));
       for (;;) {
@@ -491,7 +495,9 @@
               return;
             }
             let asama;
-            if (h.Set > 2) asama = 0;
+            // yeni başlayanda ana hareketler izole hareketler 1 sete indikten sonra kesilir: önce hepsinin 3. seti, sonra 2. seti
+            if (seviye === 1 && baslangicAna(h) && (h.Set > 2 || (zorunlu && h.Set === 2))) asama = h.Set > 2 ? 1.5 : 1.75;
+            else if (h.Set > 2) asama = 0;
             else if (zorunlu && h.Set === 2) asama = 1;
             else if (zorunlu && kayit[0] === "tek" && !vazgecilmez(gunler, h)) asama = 2;
             else {
@@ -527,7 +533,7 @@
       return !yildiz.length || n <= Math.min(...yildiz);
     }
 
-    function hareketEkle(gunler, kas, yap, haftalik, aralik, seanslar, kisisel = {}, koruma = false) {
+    function hareketEkle(gunler, kas, yap, haftalik, aralik, seanslar, kisisel = {}, koruma = false, seviye = null) {
       // koruma açıkken her güne eklenebilen kas (baldır, karın) önce açığı olan başka bir kasın gününe girmeyen seansa
       const baskaEksik = koruma && K.her_gune.includes(kas)
         ? D.kaslar.filter(k => k !== kas && !K.her_gune.includes(k) && haftalik[k] < aralik[k][0]) : [];
@@ -546,7 +552,7 @@
           if (katki.some(([m, c]) => haftalik[m] + c * n > aralik[m][1] || seanslar[gi][m] + c * n > D.seans_ust)) continue;
           if (koruma && !korumaUygun(liste, yeni, n)) continue;
           const deneme = [...liste.map(h => ({ ...h })), { ...yeni, Set: n }];
-          if (seansSeti(deneme) > seansSetUst(kisisel)) continue;
+          if (seansSeti(deneme) > seansSetUst(kisisel, seviye)) continue;
           supersetAta(deneme);
           const sure = seansSuresi(deneme);
           if (sure <= sureUst(kisisel) + 1e-9) {
@@ -649,7 +655,7 @@
 
     function hacimDengele(gunler, seviye, zayif, yap, kisisel = {}, seans = null, koruma = false) {
       const aralik = donguAraligi(seviye, seans || gunler.length, gunler.length, zayif, kisisel, koruma), sinir = sureUst(kisisel);
-      const setUst = seansSetUst(kisisel);
+      const setUst = seansSetUst(kisisel, seviye);
       // koruma açıkken önce öncelikli kasların açığı kapatılır, sonra koruma hacmi
       const oncelikli = new Set(koruma ? kasListesi(zayif) : []);
       for (;;) {
@@ -670,8 +676,8 @@
             if (!aday || kucukMu(a, aday)) aday = a;
           }));
           if (aday) { gunler[aday[2]][1][aday[3]].Set += 1; eklendi = true; break; }
-          if (hareketEkle(gunler, kas, yap, haftalik, aralik, seanslar, kisisel, koruma)) { eklendi = true; break; }
-          if (setAktar(gunler, kas, haftalik, aralik, seanslar, sinir, koruma)) { eklendi = true; break; }
+          if (hareketEkle(gunler, kas, yap, haftalik, aralik, seanslar, kisisel, koruma, seviye)) { eklendi = true; break; }
+          if (setAktar(gunler, kas, haftalik, aralik, seanslar, sinir, koruma, seviye)) { eklendi = true; break; }
           // öncelikli kasa başka yoldan set eklenemiyorsa öncelikli olmayan setlerden yer açılır
           if (oncelikli.has(kas) && oncelikTakasi(gunler, kas, yap, haftalik, aralik, seanslar, kisisel, oncelikli)) { eklendi = true; break; }
         }
@@ -680,7 +686,7 @@
     }
 
     // Süre dolduğu için eksik kasa set eklenemiyorsa aynı seansta hedefinin üstünde kalan kastan set alır (program.py _set_aktar)
-    function setAktar(gunler, kas, haftalik, aralik, seanslar, sinir, koruma = false) {
+    function setAktar(gunler, kas, haftalik, aralik, seanslar, sinir, koruma = false, seviye = null) {
       const eps = 1e-9, acik = aralik[kas][0] - haftalik[kas];
       let en = null;
       gunler.forEach(([, liste], gi) => liste.forEach((h, hi) => {
@@ -693,6 +699,7 @@
           const dk = D.kas_katki[d.Hareket];
           if (di === hi || !dk || d["Bölge"].includes("⭐") || (dk[1][kas] || 0) > 0) return;
           if (d.Set < 2 && (dk[0] !== "tek" || vazgecilmez(gunler, d))) return;
+          if (seviye === 1 && baslangicAna(d) && d.Set <= 3) return;   // yeni başlayanda ana hareketin setleri verilmez
           const verir = Object.entries(dk[1]).filter(([m]) => m in haftalik);
           if (verir.some(([m, c]) => haftalik[m] - c < aralik[m][0] - eps)) return;
           let deneme = liste.map(x => ({ ...x }));
@@ -953,7 +960,7 @@
         k.push({ metin: "Aynı harfle eşlenen iki hareket süperset: birini bitirip dinlenmeden diğerine geç, sonra dinlen. Hacim düşmeden seans kısalıyor.", kaynak: ["zhang2025"] });
       if (((program || {}).kisisel || {}).set_tavani)
         k.push({ metin: "Haftalık set sayısı senin söylediğin tavanla sınırlandı. Hacme verilen yanıt kişiden kişiye değişiyor; hacmi kişinin kendi toparlanmasına göre ayarlamak herkese aynı hacmi vermekten daha iyi sonuç veriyor.", kaynak: ["scarpelli2022", "hammarstrom2020"] });
-      k.push({ metin: `Hareketler sinir sistemi yüküne göre sıralı: önce squat ve deadlift gibi ağır, çok eklemli hareketler, sonra makine ve tek eklemliler, en son baldır ve karın. Ağır çok eklemli hareket en uzun toparlanmayı isteyen yüklenme; seansın başındaki hareket kuvvette daha çok gelişiyor. Bir seans en fazla ${seansSetUst((program || {}).kisisel)} çalışma seti.`, kaynak: ["thomas2018", "simao2012", "nunes2021"] });
+      k.push({ metin: `Hareketler sinir sistemi yüküne göre sıralı: önce squat ve deadlift gibi ağır, çok eklemli hareketler, sonra makine ve tek eklemliler, en son baldır ve karın. Ağır çok eklemli hareket en uzun toparlanmayı isteyen yüklenme; seansın başındaki hareket kuvvette daha çok gelişiyor. Bir seans en fazla ${seansSetUst((program || {}).kisisel, seviye)} çalışma seti.`, kaynak: ["thomas2018", "simao2012", "nunes2021"] });
       if ((program || {}).koruma) {
         k.push({ metin: "Öncelik vermediğin bölgeler bu döngüde koruma hacminde: hareket başına 1-2 set. Set az olsa da ağırlığı düşürme; kası korumanın anahtarı yükü korumak. 20-35 yaşlarında haftada 3 set, yük korunduğunda kas lifi büyümesini 32 hafta (yaklaşık 7 ay) korudu; 60 yaş üstünde korumadı, bu yüzden 60 yaşından sonra bu yöntem uygulanmıyor. Bir bölgeyi 7 aydan uzun koruma hacminde bırakma: döngü yenilenirken öncelik verdiğin bölgeleri değiştir. İleri seviye sporcularda bu konuda yeterli veri yok.", kaynak: ["bickel2011", "spiering2021"] });
         k.push({ metin: "Öncelikli bölgeye hareket başına 3 set: set arttıkça kas daha çok büyüyor, ama her ek setin katkısı azalıyor. Seanstaki toplam set sınırı ve \"zayıf bölgeye yüklen, diğerlerini koru\" yöntemi bir bütün olarak test edilmedi; program bu iki bulguyu birleştiriyor.", kaynak: ["krieger2010", "schoenfeld2019_hacim", "bickel2011"] });

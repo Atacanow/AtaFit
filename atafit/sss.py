@@ -43,7 +43,7 @@ SSS = [
                "Bir kas hedefin altında kalırsa program o kasa set ya da hareket ekler. Orta ve ileri seviyede bölge "
                "seçtiysen, 60 yaşın altındaysan ve hedefin yağ yakma değilse öncelikli olmayan bölgelerin hareketleri "
                "bilerek 1-2 set alır: amaç o kasları korumak.",
-         kaynak=["remmert2025", "pelland2026", "refalo2023"], kisisel="hacim"),
+         kaynak=["remmert2026", "pelland2026", "refalo2023"], kisisel="hacim"),
     dict(id="tekrar", konu="Program", soru="Kaç tekrar yapmalıyım?",
          anahtar=["kac tekrar", "tekrar$", "tekrar sayisi", "tekrar araligi", "rep", "agir mi hafif", "dusuk tekrar",
                   "yuksek tekrar", "az tekrar", "cok tekrar"],
@@ -70,7 +70,7 @@ SSS = [
                "her kas her seansta çalışır. Orta seviyede program itiş/çekiş/bacak döngüsü; haftada 3 gün çalışırsan "
                "her kas haftada 1, 6 gün çalışırsan 2 kez çalışır. Bir seansta kas başına 11 setten sonrası az katkı "
                "verdiği için yüksek hacimde döngüyü haftada iki kez döndürmek daha iyi.",
-         kaynak=["pelland2026", "ramos_campo2024", "remmert2025", "acsm2009"], kisisel="gun"),
+         kaynak=["pelland2026", "ramos_campo2024", "remmert2026", "acsm2009"], kisisel="gun"),
     dict(id="tam_vucut", konu="Program", soru="Yeni başladım, tüm vücut mu bölgesel mi çalışmalıyım?",
          anahtar=["tum vucut", "full body", "fullbody", "bolgesel", "split", "bolunmus", "ppl", "itis cekis",
                   "ne zaman gec", "bolgesele gec"],

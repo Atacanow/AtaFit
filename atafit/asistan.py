@@ -170,7 +170,8 @@ class Asistan:
             notlar.append(f"{istenen_dk} dakika seçtin; tüm vücut antrenmanı ısınmayla birlikte en az {kisisel['seans_dk']} "
                           "dakika sürer, programın buna göre hazırlandı.")
         if s["seviye"] >= 2:
-            notlar.append("Çalışma setlerini tükenişe 0-1 tekrar kala bitir; her 4-6 haftada bir hafif hafta (deload) yap.")
+            notlar.append("Çok eklemli hareketlerde setleri tükenişe 1-2 tekrar kala bitir, tükenişe yalnızca izole hareketlerin son "
+                          "setinde git; her 4-6 haftada bir hafif hafta (deload) yap.")
         else:
             notlar.append("Tükenişe gitme, 2 tekrar kala bitir: önce formu oturt.")
         if ayar["ertelenen"]:

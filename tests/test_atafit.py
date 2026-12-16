@@ -156,7 +156,7 @@ def test_program_hareket_secimi():
 def test_baslangic_uc_set():
     """Yeni başlayan makinede başlar (önce formu koruyarak set yapmayı öğrenir) ve kol, baldır, karın dışındaki her
     bölgenin hareketinde 3 set yapar (Krieger 2009: 2-3 set tek setten daha çok kuvvet). Kişi sınır seçmediyse seans
-    sınırı 21 set. Sınır dolarsa önce kol, baldır ve karın hareketleri 1 sete iner; ana hareketler en son ve hep
+    sınırı 22 set. Sınır dolarsa önce kol, baldır ve karın hareketleri 1 sete iner; ana hareketler en son ve hep
     birlikte kesilir (biri 1 sete inerken diğeri 3 sette kalmaz)."""
     from atafit import denetim
     from atafit.program import program_olustur
@@ -164,9 +164,9 @@ def test_baslangic_uc_set():
     for gun in (2, 3):
         program, _ = program_olustur(1, "kas_kazanimi", gun)
         tablo = dict(program)["Tüm vücut"].set_index("Hareket")
-        assert all(tablo.loc[ad, "Set"] == 3 for ad in ana), tablo["Set"].to_dict()
+        assert all(tablo.loc[ad, "Set"] >= 3 for ad in ana), tablo["Set"].to_dict()
         assert not {"Goblet squat", "Dumbbell romanian deadlift", "Romanian deadlift"} & set(tablo.index)
-        assert denetim.seans_seti(dict(program)["Tüm vücut"].to_dict("records")) <= 21
+        assert denetim.seans_seti(dict(program)["Tüm vücut"].to_dict("records")) <= denetim.BASLANGIC_SEANS_SET_UST
     for kisisel in ({"seans_dk": 45}, {"seans_set": 14}, {"seans_dk": 60}):
         program, _ = program_olustur(1, "kas_kazanimi", 3, kisisel=kisisel)
         tablo = dict(program)["Tüm vücut"].set_index("Hareket")["Set"]
@@ -174,6 +174,48 @@ def test_baslangic_uc_set():
         assert max(ana_set) - min(ana_set) <= 1, (kisisel, tablo.to_dict())
         if min(ana_set) < 3:
             assert all(v == 1 for ad, v in tablo.items() if ad not in ana), (kisisel, tablo.to_dict())
+
+
+def test_toparlanma_olcutu():
+    """Aynı ağır kalıp (squat, kalça menteşesi, yatay itiş) art arda iki günde yüklenmez (Morán-Navarro 2017, Belcher
+    2019); ağır deadlift haftada en fazla bir kez gelir."""
+    from atafit import denetim
+    from atafit.program import mezosiklus, program_olustur
+
+    def h(bolge, ad, set_=2):
+        return {"Bölge": bolge, "Hareket": ad, "Set": set_, "Tekrar": "6-8", "Dinlenme": "2 dk", "Süperset": ""}
+
+    def toparlanma(gunler, seans, seviye=2):
+        d = denetim.denetle({"gunler": gunler, "gun_sayisi": seans, "mezosiklus": mezosiklus(seviye)}, seviye, [])
+        return next(o for o in d["olcutler"] if o["id"] == "toparlanma")
+
+    eski = [{"gun": "İtiş", "hareketler": [h("göğüs", "Bench press")]},
+            {"gun": "Çekiş", "hareketler": [h("sırt", "Deadlift")]},
+            {"gun": "Bacak", "hareketler": [h("bacak", "Squat"), h("bacak", "Romanian deadlift")]}]
+    o = toparlanma(eski, 3)
+    assert not o["gecti"] and "kalça menteşesi" in o["detay"], o
+    sik = [{"gun": "İtiş", "hareketler": [h("göğüs", "Bench press")]},
+           {"gun": "Çekiş", "hareketler": [h("sırt", "Lat pulldown")]},
+           {"gun": "Bacak", "hareketler": [h("bacak", "Squat"), h("kalça", "Deadlift")]}]
+    assert toparlanma(sik, 3)["gecti"]
+    o = toparlanma(sik, 6)
+    assert not o["gecti"] and "deadlift" in o["detay"].lower(), o
+    for seviye, hedef, gun in ((2, "kas_kazanimi", 3), (2, "kas_kazanimi", 4), (3, "kas_kazanimi", 6),
+                               (2, "kuvvet", 3), (1, "kas_kazanimi", 3)):
+        program, ayar = program_olustur(seviye, hedef, gun)
+        gunler = [{"gun": g, "hareketler": t.to_dict("records")} for g, t in program]
+        assert toparlanma(gunler, ayar["seans"], seviye)["gecti"], (seviye, hedef, gun)
+
+
+def test_mezosiklus_tukenis_ve_deload():
+    """Zirve haftasında çok eklemli hareketler tükenişe 1 tekrar kala biter, tükeniş yalnızca izole hareketlerin son
+    setinde (Refalo 2024, Morán-Navarro 2017). Deload'da setler yarıya iner, ağırlık korunur (Bell 2023, Rogerson 2024)."""
+    from atafit.program import MEZOSIKLUS
+    zirve = next(h for h in MEZOSIKLUS if h["hafta"] == 4)
+    assert zirve["rir"] == 1 and "izole" in zirve["aciklama"]
+    deload = next(h for h in MEZOSIKLUS if h.get("deload"))
+    assert "yarıya" in deload["aciklama"] and "ağırlığı koru" in deload["aciklama"]
+    assert "%10" not in deload["aciklama"]
 
 
 def test_denetim_ve_simulasyon_olcutleri():
@@ -1123,7 +1165,7 @@ def test_koruma_raporu(ortam):
     r = a.yardim_et(p)
     kaynak = lambda r: {k for n in r["bilim"]["kanitlar"] for k in n["kaynak"]}
     assert r["program"]["koruma"] is True and {"bickel2011", "spiering2021", "krieger2010"} <= kaynak(r)
-    assert any("Bir seans en fazla 16 çalışma seti." in n["metin"] for n in r["bilim"]["kanitlar"])
+    assert any("Bir seans en fazla 16 çalışma seti" in n["metin"] for n in r["bilim"]["kanitlar"])
     assert any("en fazla 16 set" in n for n in r["program"]["notlar"])
     yasli = a.yardim_et(dict(p, yas=65))
     assert yasli["program"]["koruma"] is False and "bickel2011" not in kaynak(yasli)

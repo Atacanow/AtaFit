@@ -93,6 +93,12 @@ UZUN_POZISYON = {
     "arka bacak": ["Oturarak leg curl", "Romanian deadlift", "Dumbbell romanian deadlift"],
     "baldır": ["Ayakta calf raise"],
 }
+# Uzun pozisyon ölçütüne giren kaslar. Arka kolda overhead extension önerilir ama zorunlu değil (rapor notu, Maeo 2023)
+UZUN_ZORUNLU = ("arka bacak", "baldır")
+# Ağır kalıplar ve bu kalıpta ağır sayılmayan makine ya da hafif sürümler (toparlanma ölçütü)
+AGIR_KALIPLAR = ("squat", "kalca_mentese", "itis_yatay")
+AGIR_DISI = {"Leg press", "Hack squat", "Makinede göğüs press", "Back extension", "Goblet squat", "Walking lunge",
+             "Bulgarian split squat", "Destekli dips (makine)"}
 KALIPLAR = {"squat": "squat kalıbı", "itis_yatay": "yatay itiş", "itis_dikey": "dikey itiş",
             "cekis": "çekiş", "kalca_mentese": "kalça menteşesi"}
 
@@ -109,8 +115,9 @@ SEANS_UST = 11          # Remmert ve ark. 2025: seans başına ~11 fraksiyonel s
 SURE_UST = 80           # dakika (pratik sınır)
 SEANS_SET_UST = 17      # bir seansta en fazla çalışma seti (pratik sınır: kaliteyi düşüren uzun seans olmasın)
 # Yeni başlayanın tüm vücut antrenmanında beş bölgenin makine hareketi 3 set (Krieger 2009); kol, baldır ve karınla
-# birlikte 17 sete sığmıyor. Kişi kendi sınırını seçmediyse yeni başlayanda sınır 21 (pratik sınır, yaklaşık 65 dk).
-BASLANGIC_SEANS_SET_UST = 21
+# birlikte 17 sete sığmıyor. Kişi kendi sınırını seçmediyse yeni başlayanda sınır 22 (pratik sınır, yaklaşık 65 dk;
+# 3 günde kalça yalnız leg press'ten yarım set aldığı için leg press 4. seti alabilsin).
+BASLANGIC_SEANS_SET_UST = 22
 KORUMA_ALT = 3          # öncelik seçilince öncelikli olmayan kasta haftalık koruma hacmi (en az bu kadar set)
 SEANS_SET_SECENEKLERI = (12, 14, 16, 18, 20)   # kişinin seçebileceği "bir antrenmanda en fazla set"
 DONGU_GUN = 3           # İtiş, Çekiş, Bacak (tüm vücut programında döngü tek gün)
@@ -121,17 +128,18 @@ OLCUTLER = [
      ["baz2022_hacim", "scarpelli2022"]),
     ("frekans", "Her kas her döngüde doğrudan çalışıyor (tüm vücutta her seans, İtiş-Çekiş-Bacak'ta üç günde bir)",
      ["acsm2009", "ramos_campo2024", "pelland2026"]),
-    ("seans_hacmi", "Bir seansta bir kasa en fazla 11 set", ["remmert2025"]),
-    ("uzun_pozisyon", "Arka kol, arka bacak ve baldırda uzun pozisyon hareketi var",
-     ["maeo2023", "maeo2021", "kinoshita2023"]),
-    ("siralama", "Sinir sistemi tazeyken ağır çok eklemli hareketler önce, tek eklemliler ve küçük kaslar sonra",
-     ["simao2012", "nunes2021", "thomas2018"]),
+    ("seans_hacmi", "Bir seansta bir kasa en fazla 11 set", ["remmert2026"]),
+    ("uzun_pozisyon", "Arka bacak ve baldırda uzun pozisyon hareketi var", ["maeo2021", "kinoshita2023"]),
+    ("siralama", "Ağır çok eklemli hareketler seansın başında, tek eklemliler ve küçük kaslar sonra",
+     ["simao2012", "nunes2021"]),
+    ("toparlanma", "Aynı ağır kalıp (squat, kalça menteşesi, yatay itiş) art arda iki günde yüklenmiyor; ağır deadlift "
+                   "haftada en fazla bir kez", ["morannavarro2017", "belcher2019", "grgic2018"]),
     ("dinlenme", "Çok eklemlilerde en az 2 dk, tüm hareketlerde en az 60 sn dinlenme",
      ["schoenfeld2016_dinlenme", "singer2024"]),
     ("oncelik", "Öncelikli bölge fazladan set alıyor ve seansın başında; diğer bölgeler ondan fazla set almıyor", ["simao2012", "pelland2026"]),
     ("temel", "Beş temel hareket kalıbı haftada en az bir kez (yeni başlayanda kalça menteşesi orta seviyede gelir)",
      ["acsm2009"]),
-    ("sure", "Seans seçtiğin süreyi (seçmediysen 80 dakika) ve set tavanını (seçmediysen 17, yeni başlayanda 21; pratik "
+    ("sure", "Seans seçtiğin süreyi (seçmediysen 80 dakika) ve set tavanını (seçmediysen 17, yeni başlayanda 22; pratik "
              "sınır) aşmıyor", []),
     ("deload", "Deload haftası olan bir mezosiklus planı var", ["bell2023", "rogerson2024"]),
     ("baslangic", "Başlangıçta haftada en fazla 3 seans, tükenişe gitme yok", ["acsm2009", "refalo2023"]),
@@ -306,6 +314,27 @@ def seans_suresi(hareketler):
     return dk
 
 
+def _agir_kaliplar(hareketler):
+    return {KAS_KATKI[h["Hareket"]][2] for h in hareketler
+            if h["Hareket"] in KAS_KATKI and h["Bölge"] != "kardiyo" and KAS_KATKI[h["Hareket"]][0] == "cok"
+            and KAS_KATKI[h["Hareket"]][2] in AGIR_KALIPLAR and h["Hareket"] not in AGIR_DISI}
+
+
+def _toparlanma(gunler, seans):
+    """Aynı ağır kalıp döngünün art arda iki gününde (son gün ilk günle de komşu) ve ağır deadlift haftada birden fazla."""
+    hatalar = []
+    n = len(gunler)
+    if n > 1:
+        for i in range(n if n > 2 else 1):
+            a, b = gunler[i], gunler[(i + 1) % n]
+            for k in sorted(_agir_kaliplar(a["hareketler"]) & _agir_kaliplar(b["hareketler"])):
+                hatalar.append(f"{a['gun']} ve {b['gun']}: {KALIPLAR[k]}")
+    deadlift = sum(any(h["Hareket"] == "Deadlift" for h in g["hareketler"]) for g in gunler) * seans / max(n, 1)
+    if deadlift > 1 + 1e-9:
+        hatalar.append(f"deadlift haftada {yuvarla(deadlift, .5):g} kez")
+    return (not hatalar, "; ".join(hatalar))
+
+
 def denetle(program, seviye, zayif_bolgeler=()):
     """program: raporun 'program' bölümü ({'gunler': [...], 'mezosiklus': ...}). Sonuç JSON uyumludur."""
     gunler = program["gunler"]
@@ -330,8 +359,9 @@ def denetle(program, seviye, zayif_bolgeler=()):
     sonuc["seans_hacmi"] = (not yogun, ", ".join(f"{k} {yuvarla(seans_en[k], .5):g}" for k in yogun))
 
     adlar = {h["Hareket"] for g in gunler for h in g["hareketler"]}
-    uzun_yok = [k for k, liste in UZUN_POZISYON.items() if not adlar & set(liste)]
+    uzun_yok = [k for k in UZUN_ZORUNLU if not adlar & set(UZUN_POZISYON[k])]
     sonuc["uzun_pozisyon"] = (not uzun_yok, ", ".join(uzun_yok))
+    sonuc["toparlanma"] = _toparlanma(gunler, seans)
 
     sira_hata = []
     for g in gunler:

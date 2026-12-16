@@ -737,16 +737,16 @@ $(".sayfa-ici").addEventListener("click", e => {
 
 /* ------------------------------------------------ bilim sayfası */
 const BILIM_GRUPLAR = [
-  ["Hacim ve sıklık", ["schoenfeld2017_hacim", "baz2022_hacim", "pelland2026", "remmert2025", "scarpelli2022", "hammarstrom2020", "schoenfeld2016_frekans", "ramos_campo2024", "acsm2009",
-    "krieger2010", "schoenfeld2019_hacim", "bickel2011", "spiering2021"]],
-  ["Hareket seçimi", ["maeo2021", "maeo2023", "kinoshita2023", "wolf2023", "simao2012", "nunes2021", "thomas2018", "zhang2025",
+  ["Hacim ve sıklık", ["schoenfeld2017_hacim", "baz2022_hacim", "pelland2026", "remmert2026", "scarpelli2022", "hammarstrom2020", "schoenfeld2016_frekans", "ramos_campo2024", "acsm2009",
+    "krieger2010", "krieger2009", "schoenfeld2019_hacim", "bickel2011", "spiering2021", "grgic2018"]],
+  ["Hareket seçimi", ["maeo2021", "maeo2023", "kinoshita2023", "wolf2023", "simao2012", "nunes2021", "zhang2025",
     "fry2003", "noteboom2024", "madsen1984", "kubo2019", "plotkin2023_kalca", "green2007",
-    "schoenfeld_grgic2020", "escamilla2001_diz", "hartmann2013", "edington2018"]],
+    "schoenfeld_grgic2020", "escamilla2001_diz", "hartmann2013", "edington2018", "haugen2023"]],
   ["Yük ve dinlenme", ["schoenfeld2017_yuk", "schoenfeld2021_yuk", "refalo2023", "robinson2024", "schoenfeld2016_dinlenme", "singer2024",
     "plotkin2022", "schoenfeld2015_tempo"]],
   ["Beslenme", ["morton2018", "issn2017_protein", "schoenfeld_aragon2018", "helms2014", "iraki2019", "helms2023", "tenhaaf2014",
     "oneill2023", "frankenfield2005", "efsa2010_su"]],
-  ["Toparlanma", ["bell2023", "rogerson2024", "lamon2021", "leproult2011", "wilson2012", "schumann2022"]],
+  ["Toparlanma", ["bell2023", "rogerson2024", "coleman2024", "morannavarro2017", "belcher2019", "thomas2018", "lamon2021", "leproult2011", "wilson2012", "schumann2022"]],
   ["Tahlil ve ölçüm", ["pettersson2008", "kreider2017", "iom2011", "endo2024", "ada2025", "ais_demir", "potter2022"]],
 ];
 const BULGU_KONU = { hacim: "Hacim", frekans: "Sıklık", uzun: "Hareket seçimi", dinlenme: "Dinlenme", protein: "Beslenme", uyku: "Toparlanma", tahlil: "Tahlil" };

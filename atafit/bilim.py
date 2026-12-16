@@ -26,9 +26,9 @@ KAYNAKLAR = {
         ozet="Antrenmanlı genç erkeklerde kas başına haftada 12-20 set makul bir standart; 20 setin üstü "
              "orta hacme göre ek fayda göstermedi."),
     "pelland2026": dict(
-        yazar="Pelland, Remmert, Robinson, Hinson, Zourdos", yil=2026, dergi="Sports Medicine (ön baskı: SportRxiv 2024)",
+        yazar="Pelland, Remmert, Robinson, Hinson, Zourdos", yil=2026, dergi="Sports Medicine 56(2):481-505",
         baslik="Direnç antrenmanında doz-yanıt: haftalık hacim ve frekansın hipertrofi ve kuvvete etkisi (meta-regresyon)",
-        url="https://sportrxiv.org/index.php/server/preprint/view/460",
+        url="https://pubmed.ncbi.nlm.nih.gov/41343037/",
         ozet="Haftalık set sayısı arttıkça büyüme artıyor ama her ek setin katkısı azalıyor. Hacim eşitken frekansın "
              "büyümeye etkisi ihmal edilebilir düzeyde; kuvvette ise frekansın etkisi daha belirgin."),
     "schoenfeld2016_frekans": dict(
@@ -194,12 +194,19 @@ KAYNAKLAR = {
         url="https://doi.org/10.1113/JP278455",
         ozet="34 kişide iki bacak farklı hacimle çalıştırıldı. Orta hacim ortalamada daha çok büyüttü, ama yüksek "
              "hacimden fayda gören ve görmeyen kişiler vardı: hacme verilen yanıt kişiye göre değişiyor."),
-    "remmert2025": dict(
-        yazar="Remmert, Pelland, Robinson, Hinson, Zourdos", yil=2025, dergi="SportRxiv (ön baskı)",
+    "remmert2026": dict(
+        yazar="Remmert ve ark.", yil=2026, dergi="Sports Medicine",
         baslik="Seans başına hacmin hipertrofi ve kuvvete etkisi (meta-regresyon)",
-        url="https://sportrxiv.org/index.php/server/preprint/view/537",
-        ozet="Seans başına set arttıkça kazanım artıyor ama getiri azalıyor; hipertrofide fayda yaklaşık 11 fraksiyonel "
-             "setten sonra belirgin biçimde düzleşiyor, kuvvette ise çok daha erken."),
+        url="https://pubmed.ncbi.nlm.nih.gov/43155272/",
+        ozet="Seans başına set arttıkça kazanım artıyor ama getiri azalıyor; hipertrofide fark yaklaşık 11 fraksiyonel "
+             "setten sonra saptanamıyor, kuvvette ise çok daha erken (yaklaşık 2 doğrudan set). Yazarlar dolaylı seti "
+             "0,5 saymanın deneysel olarak türetilmediğini, eşiğin kayabileceğini belirtiyor."),
+    "krieger2009": dict(
+        yazar="Krieger", yil=2009, dergi="Journal of Strength and Conditioning Research",
+        baslik="Tek set ve çoklu set direnç egzersizi: meta-regresyon",
+        url="https://doi.org/10.1519/JSC.0b013e3181b370be",
+        ozet="Hareket başına 2-3 set, tek sete göre yaklaşık %46 daha fazla kuvvet artışı sağladı; 4-6 set ile 2-3 set "
+             "arasında anlamlı fark çıkmadı."),
     "maeo2021": dict(
         yazar="Maeo, Huang, Wu ve ark.", yil=2021, dergi="Medicine & Science in Sports & Exercise",
         baslik="Uzun ve kısa kas boyunda antrenman: arka bacak hipertrofisi",
@@ -229,6 +236,36 @@ KAYNAKLAR = {
         url="https://doi.org/10.1249/MSS.0000000000001733",
         ozet="Ağır squat (10 x 5, 1RM'nin %80'i) sonrası istemli aktivasyon 48 saat düşük kaldı, yorgunluk ancak 72 "
              "saatte geçti; sıçrama ve sprintten daha uzun sürdü. Yorgunluğun büyük kısmı kasın kendisindeydi."),
+    "morannavarro2017": dict(
+        yazar="Morán-Navarro ve ark.", yil=2017, dergi="European Journal of Applied Physiology",
+        baslik="Tükenişe giden ve gitmeyen direnç antrenmanından sonra toparlanmanın zaman seyri",
+        url="https://doi.org/10.1007/s00421-017-3725-7",
+        ozet="Antrenmanlı erkeklerde bench ve tam squat: tükenişe giden setler (3 x 10) aynı hacimli tükenişsiz setlerden "
+             "(6 x 5) daha büyük düşüş yaptı; tükenişsiz protokoller 24-48 saatte daha hızlı toparlandı."),
+    "belcher2019": dict(
+        yazar="Belcher ve ark.", yil=2019, dergi="Applied Physiology, Nutrition, and Metabolism",
+        baslik="Squat, bench press ve deadlift sonrası toparlanma antrenmanlı erkeklerde benzer",
+        url="https://pubmed.ncbi.nlm.nih.gov/30779596/",
+        ozet="Ortalama 7 yıllık antrenmanlı 12 erkek her hareketi 4 set tükenişe kadar %80 1RM ile yaptı. Kas hasarı "
+             "işaretleri üç hareketten sonra da 48-72 saatte toparlandı; deadlift squat ya da bench'ten daha yorucu çıkmadı."),
+    "grgic2018": dict(
+        yazar="Grgic, Schoenfeld, Davies ve ark.", yil=2018, dergi="Sports Medicine 48(5):1207-1220",
+        baslik="Antrenman sıklığının kuvvet kazanımına etkisi (sistematik derleme ve meta-analiz)",
+        url="https://pubmed.ncbi.nlm.nih.gov/29470825/",
+        ozet="Haftalık sıklık arttıkça kuvvet kazanımı arttı, ama hacim eşitlendiğinde sıklığın anlamlı etkisi kalmadı: "
+             "sık antrenman kuvveti esas olarak daha fazla hacme izin vererek artırıyor."),
+    "coleman2024": dict(
+        yazar="Coleman, Burke, Augustin ve ark.", yil=2024, dergi="PeerJ 12:e16777",
+        baslik="Daha az yaparak daha çok kazanmak mı? Bir haftalık deload'un kas uyumlarına etkisi",
+        url="https://doi.org/10.7717/peerj.16777",
+        ozet="Antrenmanlı 39 yetişkin, 9 haftalık programın ortasında bir hafta antrenmanı tamamen bıraktı ya da devam "
+             "etti. Kas kalınlığı farklı çıkmadı; devam eden grupta alt vücut kuvveti daha çok arttı."),
+    "haugen2023": dict(
+        yazar="Haugen ve ark.", yil=2023, dergi="BMC Sports Science, Medicine and Rehabilitation",
+        baslik="Serbest ağırlık ve makineyle kuvvet antrenmanı: sistematik derleme ve meta-analiz",
+        url="https://doi.org/10.1186/s13102-023-00713-4",
+        ozet="13 çalışma, 1016 katılımcı: makine ve serbest ağırlık kası aynı ölçüde büyüttü. Kuvvet artışı antrenmanın "
+             "yapıldığı araca özgü çıktı: serbest ağırlıkla çalışan serbest ağırlık testinde daha iyiydi."),
     "nunes2021": dict(
         yazar="Nunes ve ark.", yil=2021, dergi="European Journal of Sport Science",
         baslik="Hareket sırasının kuvvet ve hipertrofiye etkisi (meta-analiz)",
@@ -538,6 +575,12 @@ def beslenme(cinsiyet, yas, kilo, boy_cm, yag_orani, hedef, haftalik_gun, seviye
 
 
 # ------------------------------------------------------------------ kaynaklı notlar
+# Programda geçen makine ve kablo hareketleri (makine notu, Haugen 2023)
+MAKINE_ADLARI = {"Leg press", "Hack squat", "Makinede göğüs press", "Makinede omuz press", "Smith machine shoulder press",
+                 "Pec deck (makinede fly)", "Ters pec deck (arka omuz)", "Lat pulldown", "Close grip lat pulldown",
+                 "Oturarak kablo row", "Oturarak leg curl", "Yatarak leg curl", "Leg extension", "Triceps pushdown"}
+
+
 def kanitlar(p, seviye, hacim, yag_kaynagi, kan_sonuclari=None, program=None):
     hedef = p["hedef"]
     k = []
@@ -547,6 +590,19 @@ def kanitlar(p, seviye, hacim, yag_kaynagi, kan_sonuclari=None, program=None):
         k.append({"metin": "Oturarak leg curl, overhead triceps extension ve ayakta calf raise programda bilerek var: "
                            "kas uzun boydayken yüklenince daha çok büyüyor.",
                   "kaynak": ["maeo2021", "maeo2023", "kinoshita2023"]})
+    if gunler and "Overhead triceps extension" not in adlar and adlar & {"Triceps pushdown", "Skull crusher"}:
+        k.append({"metin": "Overhead triceps extension arka kolun uzun başını pushdown'dan daha çok büyütüyor; istersen "
+                           "pushdown yerine koy.",
+                  "kaynak": ["maeo2023"]})
+    if seviye >= 2 and gunler and "Deadlift" not in adlar and adlar & {"Romanian deadlift", "Dumbbell romanian deadlift"}:
+        k.append({"metin": "Programda deadlift yok, kalça menteşesini Romanian deadlift çalıştırıyor. Deadlift "
+                           "yapacaksan haftada en fazla bir kez, Bacak gününde Romanian deadlift'in yerine yap. İki "
+                           "haftada bir yapmak da bir seçenek ama bu sıklık araştırmada sınanmadı.",
+                  "kaynak": ["grgic2018", "belcher2019"]})
+    if adlar & MAKINE_ADLARI:
+        k.append({"metin": "Makine ve serbest ağırlık kası aynı ölçüde büyütüyor; kuvvet ise çalıştığın araçta daha "
+                           "çok artıyor.",
+                  "kaynak": ["haugen2023"]})
     if adlar & {"Squat", "Hack squat"}:
         k.append({"metin": "Squat ve hack squat'ı tam derinlikte yap: derin squat iç bacağı ve kalçayı da büyütüyor, "
                            "bu yüzden programda ayrıca adductor makinesi yok.",
@@ -560,11 +616,10 @@ def kanitlar(p, seviye, hacim, yag_kaynagi, kan_sonuclari=None, program=None):
                            "değişiyor; hacmi kişinin kendi toparlanmasına göre ayarlamak herkese aynı hacmi vermekten "
                            "daha iyi sonuç veriyor.",
                   "kaynak": ["scarpelli2022", "hammarstrom2020"]})
-    k.append({"metin": "Hareketler sinir sistemi yüküne göre sıralı: önce squat ve deadlift gibi ağır, çok eklemli "
-                       "hareketler, sonra makine ve tek eklemliler, en son baldır ve karın. Ağır çok eklemli hareket en "
-                       "uzun toparlanmayı isteyen yüklenme; seansın başındaki hareket kuvvette daha çok gelişiyor. Bir "
-                       f"seans en fazla {denetim.seans_set_ust((program or {}).get('kisisel'), seviye)} çalışma seti.",
-              "kaynak": ["thomas2018", "simao2012", "nunes2021"]})
+    k.append({"metin": "Ağır ve toparlanması uzun süren çok eklemli hareketler önce, sonra makine ve tek eklemliler, "
+                       "en son baldır ve karın; seansın başındaki hareket kuvvette daha çok gelişiyor. Bir seans en "
+                       f"fazla {denetim.seans_set_ust((program or {}).get('kisisel'), seviye)} çalışma seti (pratik sınır).",
+              "kaynak": ["simao2012", "nunes2021"]})
     if (program or {}).get("koruma"):
         k.append({"metin": "Öncelik vermediğin bölgeler bu döngüde koruma hacminde: hareket başına 1-2 set. Set az olsa "
                            "da ağırlığı düşürme; kası korumanın anahtarı yükü korumak. 20-35 yaşlarında haftada 3 set, "
@@ -599,8 +654,9 @@ def kanitlar(p, seviye, hacim, yag_kaynagi, kan_sonuclari=None, program=None):
         k.append({"metin": "Maksimal kuvvet ağır yükle (düşük tekrar) daha çok artar; temel hareketlerde 3-5 tekrar bu yüzden.",
                   "kaynak": ["schoenfeld2017_yuk", "acsm2009"]})
     k.append({"metin": "Tam tükenişe gitmek, 1-2 tekrar kala bitirmekten daha fazla büyüme sağlamıyor ama daha çok "
-                       "yorgunluk biriktiriyor. Tükenişi son sete ya da izole hareketlere sakla.",
-              "kaynak": ["refalo2023", "robinson2024"]})
+                       "yorgunluk biriktiriyor; ağır çok eklemli harekette toparlanma 1-2 gün uzuyor. Tükenişi izole "
+                       "hareketlerin son setine sakla.",
+              "kaynak": ["refalo2023", "robinson2024", "morannavarro2017"]})
     seans = (program or {}).get("gun_sayisi")
     if seans and seviye == 1:
         k.append({"metin": f"Yeni başlayana haftada 2-3 gün tüm vücut öneriliyor; bölünmüş programa yaklaşık 6 ay "
@@ -618,15 +674,19 @@ def kanitlar(p, seviye, hacim, yag_kaynagi, kan_sonuclari=None, program=None):
             k.append({"metin": "Her kas haftada bir kez çalıştığı için bir seansta kasa düşen set sınırlı (en fazla ~11): "
                                "daha fazla set kaldırabiliyorsan gün ekleyip döngüyü haftada iki kez döndürmek "
                                "hacmi seanslara yayar.",
-                      "kaynak": ["remmert2025", "schoenfeld2016_frekans"]})
+                      "kaynak": ["remmert2026", "schoenfeld2016_frekans"]})
     if seviye == 1:
-        k.append({"metin": "Başlangıçta haftada en fazla 3 seans, makine ya da daha kolay hareket sürümleri, 8-12 tekrar "
-                           "ve düşük hacimle başlıyorsun; önce formu oturt.",
+        k.append({"metin": "Başlangıçta haftada en fazla 3 seans, makinelerde 8-12 tekrarla başlıyorsun: önce formu "
+                           "koruyarak set yapmayı öğren. Romanian deadlift ve squat gibi serbest ağırlık hareketleri "
+                           "orta seviyede gelir.",
                   "kaynak": ["acsm2009"]})
+        k.append({"metin": "Yeni başlayana ana hareketlerde 3 set: 2-3 set tek setten daha çok kuvvet kazandırıyor.",
+                  "kaynak": ["krieger2009", "hammarstrom2020"]})
     if seviye >= 2:
-        k.append({"metin": "Her 4-6 haftada bir, yaklaşık 1 haftalık hafif hafta (deload) yap: set ve tekrar sayısını "
-                           "azalt, antrenman günlerini koru.",
-                  "kaynak": ["bell2023", "rogerson2024"]})
+        k.append({"metin": "Her 4-6 haftada bir, yaklaşık 1 haftalık hafif hafta (deload) yap: setleri yarıya indir, "
+                           "ağırlığı koru, antrenman günlerini koru. Bir hafta tamamen ara vermek kası daha çok "
+                           "büyütmedi, kuvvet artışını azalttı.",
+                  "kaynak": ["bell2023", "rogerson2024", "coleman2024"]})
     if hedef == "yag_yakma":
         k.append({"metin": "Kardiyoda bisiklet, yürüyüş veya eliptik seç ve bacak gününden ayrı yap. Koşu ve uzun "
                            "kardiyo kuvvet kazanımını daha çok baltalıyor.",

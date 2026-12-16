@@ -127,7 +127,7 @@
     const kasListesi = z => (z || []).flatMap(b => D.bolge_kas[b] || []);
 
     const sureUst = kisisel => (kisisel || {}).seans_dk || D.sure_ust;
-    // Kullanıcının seçtiği seans başına en fazla set; seçmediyse yeni başlayanda 21, sonra 17 (denetim.py seans_set_ust)
+    // Kullanıcının seçtiği seans başına en fazla set; seçmediyse yeni başlayanda 22, sonra 17 (denetim.py seans_set_ust)
     const seansSetUst = (kisisel, seviye = null) => (kisisel || {}).seans_set || (seviye === 1 ? D.baslangic_seans_set_ust : D.seans_set_ust);
     // koruma: öncelikli olmayan kaslarda alt hedef en çok koruma_alt olur
     function hedefAraligi(seviye, gunSayisi, zayif, kisisel = null, donguGun = D.dongu_gun, koruma = false) {
@@ -221,6 +221,25 @@
     }
     const g5 = x => String(yuvarla(x, 0.5));
 
+    // Bir günün ağır kalıpları: makine ve hafif sürümler sayılmaz (denetim.py _agir_kaliplar)
+    const agirKaliplar = hareketler => new Set(hareketler.filter(h => h.Hareket in D.kas_katki && h["Bölge"] !== "kardiyo"
+      && D.kas_katki[h.Hareket][0] === "cok" && D.agir_kaliplar.includes(D.kas_katki[h.Hareket][2])
+      && !D.agir_disi.includes(h.Hareket)).map(h => D.kas_katki[h.Hareket][2]));
+
+    // Aynı ağır kalıp döngünün art arda iki gününde (son gün ilk günle de komşu) ve ağır deadlift haftada birden fazla
+    function toparlanma(gunler, seans) {
+      const hatalar = [], n = gunler.length;
+      if (n > 1)
+        for (let i = 0; i < (n > 2 ? n : 1); i++) {
+          const a = gunler[i], b = gunler[(i + 1) % n], kb = agirKaliplar(b.hareketler);
+          [...agirKaliplar(a.hareketler)].filter(k => kb.has(k)).sort()
+            .forEach(k => hatalar.push(`${a.gun} ve ${b.gun}: ${D.kaliplar[k]}`));
+        }
+      const deadlift = gunler.filter(g => g.hareketler.some(h => h.Hareket === "Deadlift")).length * seans / Math.max(n, 1);
+      if (deadlift > 1 + 1e-9) hatalar.push(`deadlift haftada ${g5(deadlift)} kez`);
+      return [!hatalar.length, hatalar.join("; ")];
+    }
+
     function denetle(program, seviye, zayif) {
       const gunler = program.gunler, kisisel = program.kisisel || null, koruma = Boolean(program.koruma);
       const seans = program.gun_sayisi || gunler.length;
@@ -239,8 +258,9 @@
       const yogun = D.kaslar.filter(k => seansEn[k] > D.seans_ust);
       s.seans_hacmi = [!yogun.length, yogun.map(k => `${k} ${g5(seansEn[k])}`).join(", ")];
       const adlar = new Set(gunler.flatMap(g => g.hareketler.map(h => h.Hareket)));
-      const uzunYok = Object.entries(D.uzun_pozisyon).filter(([, l]) => !l.some(a => adlar.has(a))).map(([k]) => k);
+      const uzunYok = D.uzun_zorunlu.filter(k => !D.uzun_pozisyon[k].some(a => adlar.has(a)));
       s.uzun_pozisyon = [!uzunYok.length, uzunYok.join(", ")];
+      s.toparlanma = toparlanma(gunler, seans);
       const siraHata = [];
       for (const g of gunler) {
         let tek = false;
@@ -954,13 +974,19 @@
       const adlar = new Set(gunler.flatMap(g => g.hareketler.map(h => h.Hareket)));
       if (["Oturarak leg curl", "Overhead triceps extension", "Ayakta calf raise"].some(a => adlar.has(a)))
         k.push({ metin: "Oturarak leg curl, overhead triceps extension ve ayakta calf raise programda bilerek var: kas uzun boydayken yüklenince daha çok büyüyor.", kaynak: ["maeo2021", "maeo2023", "kinoshita2023"] });
+      if (gunler.length && !adlar.has("Overhead triceps extension") && (adlar.has("Triceps pushdown") || adlar.has("Skull crusher")))
+        k.push({ metin: "Overhead triceps extension arka kolun uzun başını pushdown'dan daha çok büyütüyor; istersen pushdown yerine koy.", kaynak: ["maeo2023"] });
+      if (seviye >= 2 && gunler.length && !adlar.has("Deadlift") && (adlar.has("Romanian deadlift") || adlar.has("Dumbbell romanian deadlift")))
+        k.push({ metin: "Programda deadlift yok, kalça menteşesini Romanian deadlift çalıştırıyor. Deadlift yapacaksan haftada en fazla bir kez, Bacak gününde Romanian deadlift'in yerine yap. İki haftada bir yapmak da bir seçenek ama bu sıklık araştırmada sınanmadı.", kaynak: ["grgic2018", "belcher2019"] });
+      if (K.makine_adlari.some(a => adlar.has(a)))
+        k.push({ metin: "Makine ve serbest ağırlık kası aynı ölçüde büyütüyor; kuvvet ise çalıştığın araçta daha çok artıyor.", kaynak: ["haugen2023"] });
       if (adlar.has("Squat") || adlar.has("Hack squat"))
         k.push({ metin: "Squat ve hack squat'ı tam derinlikte yap: derin squat iç bacağı ve kalçayı da büyütüyor, bu yüzden programda ayrıca adductor makinesi yok.", kaynak: ["kubo2019", "plotkin2023_kalca"] });
       if (gunler.some(g => g.hareketler.some(h => h["Süperset"])))
         k.push({ metin: "Aynı harfle eşlenen iki hareket süperset: birini bitirip dinlenmeden diğerine geç, sonra dinlen. Hacim düşmeden seans kısalıyor.", kaynak: ["zhang2025"] });
       if (((program || {}).kisisel || {}).set_tavani)
         k.push({ metin: "Haftalık set sayısı senin söylediğin tavanla sınırlandı. Hacme verilen yanıt kişiden kişiye değişiyor; hacmi kişinin kendi toparlanmasına göre ayarlamak herkese aynı hacmi vermekten daha iyi sonuç veriyor.", kaynak: ["scarpelli2022", "hammarstrom2020"] });
-      k.push({ metin: `Hareketler sinir sistemi yüküne göre sıralı: önce squat ve deadlift gibi ağır, çok eklemli hareketler, sonra makine ve tek eklemliler, en son baldır ve karın. Ağır çok eklemli hareket en uzun toparlanmayı isteyen yüklenme; seansın başındaki hareket kuvvette daha çok gelişiyor. Bir seans en fazla ${seansSetUst((program || {}).kisisel, seviye)} çalışma seti.`, kaynak: ["thomas2018", "simao2012", "nunes2021"] });
+      k.push({ metin: `Ağır ve toparlanması uzun süren çok eklemli hareketler önce, sonra makine ve tek eklemliler, en son baldır ve karın; seansın başındaki hareket kuvvette daha çok gelişiyor. Bir seans en fazla ${seansSetUst((program || {}).kisisel, seviye)} çalışma seti (pratik sınır).`, kaynak: ["simao2012", "nunes2021"] });
       if ((program || {}).koruma) {
         k.push({ metin: "Öncelik vermediğin bölgeler bu döngüde koruma hacminde: hareket başına 1-2 set. Set az olsa da ağırlığı düşürme; kası korumanın anahtarı yükü korumak. 20-35 yaşlarında haftada 3 set, yük korunduğunda kas lifi büyümesini 32 hafta (yaklaşık 7 ay) korudu; 60 yaş üstünde korumadı, bu yüzden 60 yaşından sonra bu yöntem uygulanmıyor. Bir bölgeyi 7 aydan uzun koruma hacminde bırakma: döngü yenilenirken öncelik verdiğin bölgeleri değiştir. İleri seviye sporcularda bu konuda yeterli veri yok.", kaynak: ["bickel2011", "spiering2021"] });
         k.push({ metin: "Öncelikli bölgeye hareket başına 3 set: set arttıkça kas daha çok büyüyor, ama her ek setin katkısı azalıyor. Seanstaki toplam set sınırı ve \"zayıf bölgeye yüklen, diğerlerini koru\" yöntemi bir bütün olarak test edilmedi; program bu iki bulguyu birleştiriyor.", kaynak: ["krieger2010", "schoenfeld2019_hacim", "bickel2011"] });
@@ -975,7 +1001,7 @@
         k.push({ metin: "Kas büyümesi için ağır ya da hafif yük benzer sonuç verir, yeter ki setler tükenişe yakın bitsin. Bu yüzden programda tekrar aralığı hareketin rolüne göre değişiyor.", kaynak: ["schoenfeld2017_yuk"] });
       else
         k.push({ metin: "Maksimal kuvvet ağır yükle (düşük tekrar) daha çok artar; temel hareketlerde 3-5 tekrar bu yüzden.", kaynak: ["schoenfeld2017_yuk", "acsm2009"] });
-      k.push({ metin: "Tam tükenişe gitmek, 1-2 tekrar kala bitirmekten daha fazla büyüme sağlamıyor ama daha çok yorgunluk biriktiriyor. Tükenişi son sete ya da izole hareketlere sakla.", kaynak: ["refalo2023", "robinson2024"] });
+      k.push({ metin: "Tam tükenişe gitmek, 1-2 tekrar kala bitirmekten daha fazla büyüme sağlamıyor ama daha çok yorgunluk biriktiriyor; ağır çok eklemli harekette toparlanma 1-2 gün uzuyor. Tükenişi izole hareketlerin son setine sakla.", kaynak: ["refalo2023", "robinson2024", "morannavarro2017"] });
       const seans = (program || {}).gun_sayisi;
       if (seans && seviye === 1)
         k.push({ metin: `Yeni başlayana haftada 2-3 gün tüm vücut öneriliyor; bölünmüş programa yaklaşık 6 ay düzenli antrenmandan sonra, orta seviyede geçiliyor. Bu yüzden programın tek bir tüm vücut antrenmanı: haftada ${seans} gün, her kas her seansta çalışıyor.`, kaynak: ["acsm2009"] });
@@ -983,12 +1009,14 @@
         const siklik = String(Number((seans / 3).toPrecision(2))).replace(".", ",");
         k.push({ metin: `Program tek bir İtiş-Çekiş-Bacak döngüsü: üç günü sırayla yap, bir gün atlarsan kaldığın günden devam et. Haftada ${seans} gün çalıştığın için her kas haftada ortalama ${siklik} kez çalışıyor. Haftalık set sayısı eşitken bölünmüş program ile tüm vücut arasında büyüme ve kuvvet farkı yok; bu yüzden hedef haftalık sete göre ayarlandı.`, kaynak: ["ramos_campo2024", "pelland2026"] });
         if (seans <= 3)
-          k.push({ metin: "Her kas haftada bir kez çalıştığı için bir seansta kasa düşen set sınırlı (en fazla ~11): daha fazla set kaldırabiliyorsan gün ekleyip döngüyü haftada iki kez döndürmek hacmi seanslara yayar.", kaynak: ["remmert2025", "schoenfeld2016_frekans"] });
+          k.push({ metin: "Her kas haftada bir kez çalıştığı için bir seansta kasa düşen set sınırlı (en fazla ~11): daha fazla set kaldırabiliyorsan gün ekleyip döngüyü haftada iki kez döndürmek hacmi seanslara yayar.", kaynak: ["remmert2026", "schoenfeld2016_frekans"] });
       }
-      if (seviye === 1)
-        k.push({ metin: "Başlangıçta haftada en fazla 3 seans, makine ya da daha kolay hareket sürümleri, 8-12 tekrar ve düşük hacimle başlıyorsun; önce formu oturt.", kaynak: ["acsm2009"] });
+      if (seviye === 1) {
+        k.push({ metin: "Başlangıçta haftada en fazla 3 seans, makinelerde 8-12 tekrarla başlıyorsun: önce formu koruyarak set yapmayı öğren. Romanian deadlift ve squat gibi serbest ağırlık hareketleri orta seviyede gelir.", kaynak: ["acsm2009"] });
+        k.push({ metin: "Yeni başlayana ana hareketlerde 3 set: 2-3 set tek setten daha çok kuvvet kazandırıyor.", kaynak: ["krieger2009", "hammarstrom2020"] });
+      }
       if (seviye >= 2)
-        k.push({ metin: "Her 4-6 haftada bir, yaklaşık 1 haftalık hafif hafta (deload) yap: set ve tekrar sayısını azalt, antrenman günlerini koru.", kaynak: ["bell2023", "rogerson2024"] });
+        k.push({ metin: "Her 4-6 haftada bir, yaklaşık 1 haftalık hafif hafta (deload) yap: setleri yarıya indir, ağırlığı koru, antrenman günlerini koru. Bir hafta tamamen ara vermek kası daha çok büyütmedi, kuvvet artışını azalttı.", kaynak: ["bell2023", "rogerson2024", "coleman2024"] });
       if (hedef === "yag_yakma")
         k.push({ metin: "Kardiyoda bisiklet, yürüyüş veya eliptik seç ve bacak gününden ayrı yap. Koşu ve uzun kardiyo kuvvet kazanımını daha çok baltalıyor.", kaynak: ["wilson2012", "schumann2022"] });
       k.push({ metin: "Uykusuz geçen tek bir gece bile ertesi gün kas protein sentezini düşürüyor. Düzenli 7-9 saat uyku programın parçası.", kaynak: ["lamon2021"] });
@@ -1070,7 +1098,7 @@
       const istenenDk = Number((p.kisisel || {}).seans_dk);
       if (K.seans_sureleri.includes(istenenDk) && istenenDk < kisisel.seans_dk)
         notlar.push(`${istenenDk} dakika seçtin; tüm vücut antrenmanı ısınmayla birlikte en az ${kisisel.seans_dk} dakika sürer, programın buna göre hazırlandı.`);
-      if (s.seviye >= 2) notlar.push("Çalışma setlerini tükenişe 0-1 tekrar kala bitir; her 4-6 haftada bir hafif hafta (deload) yap.");
+      if (s.seviye >= 2) notlar.push("Çok eklemli hareketlerde setleri tükenişe 1-2 tekrar kala bitir, tükenişe yalnızca izole hareketlerin son setinde git; her 4-6 haftada bir hafif hafta (deload) yap.");
       else notlar.push("Tükenişe gitme, 2 tekrar kala bitir: önce formu oturt.");
       if (ayar.ertelenen.length)
         notlar.push(`Haftada ${ayar.seans} gün antrenmanda aynı anda en fazla ${ayar.oncelik.length} bölgeye öncelik verilir. Şimdilik ${ayar.oncelik.join(", ")}; ${ayar.ertelenen.join(", ")} sırada: Takip sayfası 5 haftalık döngü bitince öncelikleri sırayla değiştirerek programını yeniler.`);

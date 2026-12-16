@@ -307,14 +307,19 @@ HEDEF_AYAR = {
     "genel_saglik": dict(ad="Genel sağlık", kardiyo="Haftada 150 dk orta yoğunlukta aktivite (WHO önerisi)"),
 }
 
-# 5 haftalık mezosiklus: tükenişe kalan tekrar (RIR) her hafta azalır, 5. hafta deload (Bell 2023, Rogerson 2024)
+# 5 haftalık mezosiklus: tükenişe kalan tekrar (RIR) her hafta azalır, 5. hafta deload (Bell 2023, Rogerson 2024).
+# Çok eklemli hareketler tükenişe gitmez: tükeniş toparlanmayı 24-48 saat uzatıyor (Morán-Navarro 2017) ve 1-2 tekrar
+# kala bitirmekten daha çok büyütmüyor (Refalo 2023). Deload'da yük korunur, setler azalır (Bell 2023).
 MEZOSIKLUS = [
     {"hafta": 1, "ad": "Alışma", "rir": 3, "aciklama": "Ağırlıkları tükenişe 3 tekrar kalacak şekilde seç; formu oturt."},
     {"hafta": 2, "ad": "Yükleme", "rir": 2, "aciklama": "Geçen haftaya göre ya tekrar ya ağırlık ekle."},
     {"hafta": 3, "ad": "Yükleme", "rir": 1, "aciklama": "Setleri tükenişe 1 tekrar kala bitir."},
-    {"hafta": 4, "ad": "Zirve", "rir": 0, "aciklama": "Son setler tükenişe kadar ya da 1 tekrar kala; formdan ödün verme."},
+    {"hafta": 4, "ad": "Zirve", "rir": 1,
+     "aciklama": "Çok eklemli hareketlerde son seti tükenişe 1 tekrar kala bitir; tükenişe yalnızca izole hareketlerin son "
+                 "setinde git."},
     {"hafta": 5, "ad": "Deload", "rir": 4, "deload": True,
-     "aciklama": "Her harekette 1 set yap, ağırlığı %10 azalt, gün sayısını koru. Sonra yeni döngüye daha ağır başla."},
+     "aciklama": "Setleri yarıya indir (2 set → 1, 3 set → 2), ağırlığı koru, setleri tükenişe 3 ya da daha fazla tekrar "
+                 "kala bitir. Antrenman günlerini koru; sonra yeni döngüye başla."},
 ]
 
 

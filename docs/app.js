@@ -845,26 +845,27 @@ function stratejiTablo(t) {
 function yillikKart(y) {
   if (!y || !y.length) return "";
   const ilk = y[0], son = y[y.length - 1], sa = son.senaryo.sabit, ye = son.senaryo.yenile;
+  const olcutSayisi = Object.keys(son.olcutler || {}).length;   // ölçüt seti turdan tura değişebilir
   const yuzde = v => v == null ? "–" : `%${tr((v * 100).toFixed(1))}`;
   const desteksiz = o => Object.values(o.desteksiz || {}).reduce((t, x) => t + x, 0);
   const satirlar = [
     ["İstenen öncelikli bölgelerin yıl içinde öncelik alması", sa.oncelik_kapsam, ye.oncelik_kapsam],
     ["Yıl sonunda program seviyesi kaldırışlara göre ölçülen seviyeyle aynı", sa.seviye_son_dogru, ye.seviye_son_dogru],
     ["4+ gün isteyen yeni başlayanın yıl sonunda hâlâ 3 seansta kalması", sa.baslangic_4gun_ustu_kisitli, ye.baslangic_4gun_ustu_kisitli],
-    ["Yıl boyunca bütün programlar 12 ölçütü geçti", sa.denetim_yil_boyu, ye.denetim_yil_boyu],
+    [`Yıl boyunca bütün programlar ${olcutSayisi} ölçütü geçti`, sa.denetim_yil_boyu, ye.denetim_yil_boyu],
     ["Bench press: bir set tekrar aralığının altında kaldı", sa.gogus_alti, ye.gogus_alti],
     ["Barbell row: bir set tekrar aralığının altında kaldı", sa.sirt_alti, ye.sirt_alti],
   ];
   return `<div class="kart"><h3 style="margin-top:0">1 yıllık simülasyon: ${son.n} kişilik veri seti</h3>
     <p class="ipucu">Sihirbazın bütün sorularına verilmiş cevaplar, kan değerleri ve bench press ile barbell row setlerinden oluşan, test için hazırlanmış bir veri seti (gerçek kişiler değil). Her kişiye program kuruldu, sonra 52 hafta boyunca 5 haftalık döngülerle antrenman yapıldı. Bench ve row'da her seans Takip sayfasının ilerleme kuralı ağırlığı önerdi.</p>
     <div class="ozet-sayilar">
-      <div><b>${yuzde(son.tamam0)}</b><span>ilk program 12 ölçütün tamamını geçti (${kacis(ilk.tur)}: ${yuzde(ilk.tamam0)})</span></div>
+      <div><b>${yuzde(son.tamam0)}</b><span>ilk program ${olcutSayisi} ölçütün tamamını geçti (${kacis(ilk.tur)}: ${yuzde(ilk.tamam0)})</span></div>
       <div><b>${desteksiz(son)}</b><span>kişinin seçtiği sınır sitede yoktu (${kacis(ilk.tur)}: ${desteksiz(ilk)}; 14-18-22 set ve 30-75 dk eklendi)</span></div>
     </div>
     <div class="tablo-kaydir"><table class="strateji"><thead><tr><th>${kacis(son.tur)}, 52 hafta</th><th>Program bütün yıl aynı</th><th>Takip her döngüde yeniliyor</th></tr></thead>
       <tbody>${satirlar.map(([ad, a, b]) => `<tr><th>${kacis(ad)}</th><td><b>${yuzde(a)}</b></td><td><b>${yuzde(b)}</b></td></tr>`).join("")}</tbody></table></div>
     <ol class="tur-listesi">${y.map(t => `<li><b>${kacis(t.tur)}</b> ${kacis(t.aciklama)}</li>`).join("")}</ol>
-    <p class="ipucu">Takip sayfası bu yüzden her 5 haftalık döngü bitince programı yeniliyor: deneyime yalnızca yapılan seanslar kadar süre eklenir, sıradaki öncelikli bölgeler öne geçer. Kalan açıklar çoğunlukla seans 17 sete dolduğunda baldır ve karında yarım setlik hacim farkları, kısa seçilen sürelerde süre aşımı ve deadlift ile romanian deadlift'i birlikte yapamayanlarda kalça menteşesi hareketinin olmaması. Kuvvet artışı simülasyonda bir varsayım (seviyeye göre haftada %0,15-1); bu bir tahmin değil, kuralların bir yıl boyunca tutarlı kaldığının sınaması. Betik: scripts/yillik_simulasyon.py.</p></div>`;
+    <p class="ipucu">Takip sayfası bu yüzden her 5 haftalık döngü bitince programı yeniliyor: deneyime yalnızca yapılan seanslar kadar süre eklenir, sıradaki öncelikli bölgeler öne geçer. Kalan açıklar çoğunlukla romanian deadlift yapamayıp haftada 4 gün ya da daha fazla çalışanlarda kalça menteşesi hareketinin olmaması (deadlift haftada en fazla bir kez gelir) ve dar seans sınırında kalçada yarım setlik hacim farkı. Kuvvet artışı simülasyonda bir varsayım (seviyeye göre haftada %0,15-1); bu bir tahmin değil, kuralların bir yıl boyunca tutarlı kaldığının sınaması. Betik: scripts/yillik_simulasyon.py.</p></div>`;
 }
 
 async function dogrulamaYukle() {
@@ -886,7 +887,7 @@ async function dogrulamaYukle() {
       return ` Başarısız programlarda en sık karşılanamayan ölçüt: "${kacis(o ? o.ad : id)}" (${kacis(bolge.join(": "))}, ${kacis(neden[1])} program).`; })() : "";
     const govde = `
       <div class="ozet-sayilar">
-        <div><b>%${Math.round(pSon.genel * 100)}</b><span>programın 12 ölçütün tamamını geçti (ilk tur %${Math.round(p[0].genel * 100)})</span></div>
+        <div><b>%${Math.round(pSon.genel * 100)}</b><span>programın ${Object.keys(pSon.olcutler || {}).length} ölçütün tamamını geçti (ilk tur %${Math.round(p[0].genel * 100)})</span></div>
         <div><b>%${tr((kSon.rapor_tam * 100).toFixed(1))}</b><span>tahlil raporu hatasız okundu (ilk tur %${tr((k[0].rapor_tam * 100).toFixed(1))})</span></div>
         <div><b>${tr(s.simule_canli_model.macro_f1.toFixed(2))}</b><span>canlı veriyle eğitilen modelin macro F1'i (Kaggle modeli ${tr(s.kaggle_model.macro_f1.toFixed(2))})</span></div>
         ${qYeni.length ? `<div><b>%${Math.round(qYeni[qYeni.length - 1].yeni * 100)}</b><span>soru motorunun ilk kez gördüğü sorularda doğru cevap (ilk ölçüm %${Math.round(qYeni[0].yeni * 100)})</span></div>` : ""}

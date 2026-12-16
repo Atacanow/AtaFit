@@ -979,10 +979,14 @@
       const hedef = p.hedef, k = [];
       const gunler = (program || {}).gunler || [];
       const adlar = new Set(gunler.flatMap(g => g.hareketler.map(h => h.Hareket)));
-      if (["Oturarak leg curl", "Overhead triceps extension", "Ayakta calf raise"].some(a => adlar.has(a)))
-        k.push({ metin: "Oturarak leg curl, overhead triceps extension ve ayakta calf raise programda bilerek var: kas uzun boydayken yüklenince daha çok büyüyor.", kaynak: ["maeo2021", "maeo2023", "kinoshita2023"] });
-      if (gunler.length && !adlar.has("Overhead triceps extension") && (adlar.has("Triceps pushdown") || adlar.has("Skull crusher")))
-        k.push({ metin: "Overhead triceps extension arka kolun uzun başını pushdown'dan daha çok büyütüyor; istersen pushdown yerine koy.", kaynak: ["maeo2023"] });
+      // uzun pozisyon hareketleri: yalnızca programda olanlar (overhead yalnız skull crusher yapamayanın programında)
+      const uzun = [["Oturarak leg curl", "maeo2021"], ["Overhead triceps extension", "maeo2023"], ["Ayakta calf raise", "kinoshita2023"]]
+        .filter(([a]) => adlar.has(a));
+      if (uzun.length) {
+        const ad = uzun.map(([a]) => a[0].toLowerCase() + a.slice(1));
+        const liste = ad.length === 1 ? ad[0] : `${ad.slice(0, -1).join(", ")} ve ${ad[ad.length - 1]}`;
+        k.push({ metin: `${liste[0].toUpperCase() + liste.slice(1)} programda bilerek var: kas uzun boydayken yüklenince daha çok büyüyor.`, kaynak: uzun.map(([, i]) => i) });
+      }
       if (seviye >= 2 && gunler.length && !adlar.has("Deadlift") && (adlar.has("Romanian deadlift") || adlar.has("Dumbbell romanian deadlift")))
         k.push({ metin: "Programda deadlift yok, kalça menteşesini Romanian deadlift çalıştırıyor. Deadlift yapacaksan haftada en fazla bir kez, Bacak gününde Romanian deadlift'in yerine yap. İki haftada bir yapmak da bir seçenek ama bu sıklık araştırmada sınanmadı.", kaynak: ["grgic2018", "belcher2019"] });
       if (K.makine_adlari.some(a => adlar.has(a)))

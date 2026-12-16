@@ -101,12 +101,14 @@ SSS = [
          cevap="Deload, yorgunluğu atmak için yüklemenin bilerek azaltıldığı haftadır. Programda 5. hafta: her harekette "
                "1 set, ağırlık %10 düşük, gün sayısı aynı. Sonra yeni döngüye biraz daha ağır başlarsın.",
          kaynak=["bell2023", "rogerson2024"], kisisel="mezo"),
-    dict(id="uzun_pozisyon", konu="Hareket", soru="Neden overhead extension, oturarak leg curl ve ayakta calf raise?",
+    dict(id="uzun_pozisyon", konu="Hareket", soru="Neden oturarak leg curl ve ayakta calf raise, overhead extension ne zaman?",
          anahtar=["overhead", "leg curl", "calf", "uzun pozisyon", "esnet", "stretch", "pushdown", "oturarak",
                   "ayakta", "yatarak"],
          cevap="Aynı kişinin bir kolu ya da bacağı kasın uzun, diğeri kısa olduğu pozisyonda 12 hafta çalıştı. "
                "Uzun pozisyon her seferinde kazandı: arka kolda %19,9'a karşı %13,9, arka bacakta %14'e karşı %9, "
-               "baldırda %5,6'ya karşı %2,1 hacim artışı.",
+               "baldırda %5,6'ya karşı %2,1 hacim artışı. Programda arka bacakta oturarak leg curl, baldırda ayakta "
+               "calf raise var. Arka kol skull crusher ve pushdown ile çalışır; skull crusher yapamayanın programına "
+               "overhead extension gelir.",
          kaynak=["maeo2023", "maeo2021", "kinoshita2023"]),
     dict(id="sira", konu="Hareket", soru="Hareketlerin sırası önemli mi?",
          anahtar=["sira", "once hangi", "hangi hareket", "basla", "once mi", "buyuk hareket", "basta", "sonda",

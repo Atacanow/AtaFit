@@ -199,6 +199,36 @@ def test_dar_seans_tavani_ve_oncelik_sirasi():
         assert d["tamam"], (gun, zayif, kisisel, [(o["id"], o["detay"]) for o in d["olcutler"] if not o["gecti"]])
 
 
+def test_dogrulama_olcut_sayisi_veriden():
+    """Ölçüt seti değişince (Toparlanma eklendi) Doğrulama sayfası eski sayıyı yazmasın: sayı turun kendi verisinden."""
+    import re
+    app = (KOK / "docs" / "app.js").read_text(encoding="utf8")
+    assert not re.search(r"\b1[0-9] ölçüt", app), "ölçüt sayısı app.js'te sabit yazılmış"
+
+
+def test_overhead_yalniz_skull_crusher_yapamayana(ortam):
+    """Arka kol skull crusher + pushdown. Overhead extension yalnız skull crusher yapamayanın programına girer;
+    rapor, Bilim ve SSS herkese overhead önermez, herkesin programında varmış gibi anlatmaz."""
+    from atafit import bilim, egitim, sss
+    from atafit.asistan import Asistan
+    egitim.calistir()
+    a = Asistan()
+    p = dict(yas=28, cinsiyet="Erkek", kilo=80, boy_cm=178, yag_orani=15, dinlenik_nabiz=60, haftalik_gun=3,
+             dinlenme_sn=120, su=3, spor_yili=8, hedef="kas_kazanimi", zayif_bolgeler=[])
+    adlar = lambda r: {h["Hareket"] for g in r["program"]["gunler"] for h in g["hareketler"]}
+    notlar = lambda r: " ".join(n["metin"] for n in r["bilim"]["kanitlar"]).lower()
+    r = a.yardim_et(p)
+    assert {"Skull crusher", "Triceps pushdown"} <= adlar(r) and "Overhead triceps extension" not in adlar(r)
+    assert "overhead" not in notlar(r)
+    r = a.yardim_et(dict(p, kisisel={"kacinilan": ["skull"]}))
+    assert "Overhead triceps extension" in adlar(r) and "Skull crusher" not in adlar(r)
+    assert "overhead" in notlar(r)
+    uzun = next(b for b in bilim.BULGULAR if b["id"] == "uzun")
+    assert "skull crusher" in uzun["programda"].lower()
+    soru = next(x for x in sss.SSS if x["id"] == "uzun_pozisyon")
+    assert "skull crusher" in soru["cevap"].lower()
+
+
 def test_toparlanma_olcutu():
     """Aynı ağır kalıp (squat, kalça menteşesi, yatay itiş) art arda iki günde yüklenmez (Morán-Navarro 2017, Belcher
     2019); ağır deadlift haftada en fazla bir kez gelir."""
@@ -313,6 +343,8 @@ def test_tarayici_motoru_python_ile_ayni(ortam):
              kan={"vitamin_d": 14, "ferritin": 22, "ldl": 142}),
         dict(yas=41, cinsiyet="Kadın", kilo=63, boy_cm=164, yag_orani=27.5, dinlenik_nabiz=70, haftalik_gun=6,
              dinlenme_sn=45, su=2.0, spor_yili=6, hedef="kuvvet", zayif_bolgeler=["kalça"]),
+        dict(yas=28, cinsiyet="Erkek", kilo=80, boy_cm=178, yag_orani=15, dinlenik_nabiz=60, haftalik_gun=3,
+             dinlenme_sn=120, su=3, spor_yili=8, hedef="kas_kazanimi", zayif_bolgeler=[], kisisel={"kacinilan": ["skull"]}),
         # kişisel ayarlar: set tavanı, kısa seans, yapılamayan hareketler
         dict(yas=29, cinsiyet="Erkek", kilo=90, boy_cm=183, yag_orani=17, dinlenik_nabiz=58, haftalik_gun=5,
              dinlenme_sn=120, su=3, spor_yili=5, hedef="kas_kazanimi", zayif_bolgeler=["kalça", "kol"],

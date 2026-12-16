@@ -452,7 +452,8 @@ BULGULAR = [
                ["Baldır: ayakta / oturarak calf raise", 5.6, 2.1]],
          sonuc="Üç ayrı çalışmada da aynı kişinin bir kolu ya da bacağı uzun, diğeri kısa pozisyonda çalıştı; "
                "uzun pozisyon her seferinde kazandı.",
-         programda="Programında overhead triceps extension, oturarak leg curl ve ayakta calf raise bu yüzden var."),
+         programda="Programında oturarak leg curl ve ayakta calf raise bu yüzden var. Arka kol skull crusher ve "
+                   "pushdown ile çalışır; skull crusher yapamayanın programına overhead triceps extension gelir."),
     dict(id="dinlenme", baslik="Setler arası 60 saniyeden uzun dinlenmek biraz daha iyi", tur="cubuk", birim="",
          eksen="Büyüme etki büyüklüğü", kaynak=["singer2024"],
          veri=[["60 sn ve altı", 0.48], ["60 sn'den uzun", 0.56]],
@@ -581,19 +582,24 @@ MAKINE_ADLARI = {"Leg press", "Hack squat", "Makinede göğüs press", "Makinede
                  "Oturarak kablo row", "Oturarak leg curl", "Yatarak leg curl", "Leg extension", "Triceps pushdown"}
 
 
+# Uzun pozisyon hareketi -> kaynağı (Maeo 2021 arka bacak, Maeo 2023 arka kol, Kinoshita 2023 baldır)
+UZUN_HAREKET = {"Oturarak leg curl": "maeo2021", "Overhead triceps extension": "maeo2023", "Ayakta calf raise": "kinoshita2023"}
+
+
 def kanitlar(p, seviye, hacim, yag_kaynagi, kan_sonuclari=None, program=None):
     hedef = p["hedef"]
     k = []
     gunler = (program or {}).get("gunler", [])
     adlar = {h["Hareket"] for g in gunler for h in g["hareketler"]}
-    if adlar & {"Oturarak leg curl", "Overhead triceps extension", "Ayakta calf raise"}:
-        k.append({"metin": "Oturarak leg curl, overhead triceps extension ve ayakta calf raise programda bilerek var: "
-                           "kas uzun boydayken yüklenince daha çok büyüyor.",
-                  "kaynak": ["maeo2021", "maeo2023", "kinoshita2023"]})
-    if gunler and "Overhead triceps extension" not in adlar and adlar & {"Triceps pushdown", "Skull crusher"}:
-        k.append({"metin": "Overhead triceps extension arka kolun uzun başını pushdown'dan daha çok büyütüyor; istersen "
-                           "pushdown yerine koy.",
-                  "kaynak": ["maeo2023"]})
+    # uzun pozisyon hareketleri: yalnızca programda olanlar sayılır (overhead extension yalnız skull crusher
+    # yapamayanın programında, herkese önerilmez)
+    uzun = [a for a in UZUN_HAREKET if a in adlar]
+    if uzun:
+        ad = [a[0].lower() + a[1:] for a in uzun]
+        liste = ad[0] if len(ad) == 1 else ", ".join(ad[:-1]) + " ve " + ad[-1]
+        k.append({"metin": f"{liste[0].upper() + liste[1:]} programda bilerek var: kas uzun boydayken yüklenince "
+                           "daha çok büyüyor.",
+                  "kaynak": [UZUN_HAREKET[a] for a in uzun]})
     if seviye >= 2 and gunler and "Deadlift" not in adlar and adlar & {"Romanian deadlift", "Dumbbell romanian deadlift"}:
         k.append({"metin": "Programda deadlift yok, kalça menteşesini Romanian deadlift çalıştırıyor. Deadlift "
                            "yapacaksan haftada en fazla bir kez, Bacak gününde Romanian deadlift'in yerine yap. İki "

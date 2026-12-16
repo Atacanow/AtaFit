@@ -182,7 +182,8 @@ def hedef_araligi(seviye, gun_sayisi, zayif_bolgeler=(), kisisel=None, dongu_gun
     kisisel: {"set_tavani": kas başına haftalık en fazla set, "seans_dk": seans süresi}. Hacme verilen yanıt kişiden
     kişiye değişiyor ve kişinin kendi geçmiş hacmine göre ayarlanan program standart programdan daha çok büyütüyor
     (Hammarström 2020, Scarpelli 2022): kullanıcının söylediği tavan üst sınır olur. Kısa seansta alt hedef
-    süreyle orantılı küçülür; kişinin seçtiği seans set tavanı (seans_set) 17'nin altındaysa aynı biçimde.
+    süreyle orantılı küçülür; kişinin seçtiği seans set tavanı (seans_set) seviyenin varsayılan tavanının altındaysa
+    aynı biçimde.
     koruma: öncelikli olmayan kaslarda alt hedef en çok KORUMA_ALT olur.
     """
     alt, ust = HEDEF_HACIM[seviye]
@@ -195,13 +196,14 @@ def hedef_araligi(seviye, gun_sayisi, zayif_bolgeler=(), kisisel=None, dongu_gun
         alt = min(alt, int(alt * dk / SURE_UST))
         karin = int(karin_alt * dk / SURE_UST)
         zayif_ek = int(zayif_ek_alt * dk / SURE_UST)
-    ss = k.get("seans_set")
-    if ss and ss < SEANS_SET_UST:
-        alt = min(alt, int(alt * ss / SEANS_SET_UST))
-        karin = int(karin * ss / SEANS_SET_UST)
-        zayif_ek = int(zayif_ek * ss / SEANS_SET_UST)
+    # seçilen seans set tavanı, seviyenin varsayılan tavanına (yeni başlayanda 22, sonra 17) oranla küçültür
+    ss, taban = k.get("seans_set"), seans_set_ust(None, seviye)
+    if ss and ss < taban:
+        alt = min(alt, int(alt * ss / taban))
+        karin = int(karin * ss / taban)
+        zayif_ek = int(zayif_ek * ss / taban)
     zayif = _kas_listesi(zayif_bolgeler)
-    # Her kas her döngüde bir seans çalışır; seansta 11 setten sonrası getiri sağlamadığı için (Remmert 2025)
+    # Her kas her döngüde bir seans çalışır; seansta 11 setten sonrası getiri sağlamadığı için (Remmert 2026)
     # alt hedef, haftalık seans sayısının izin verdiği kadar olabilir.
     sigan = math.floor(SEANS_UST * gun_sayisi / dongu_gun)
     sonuc = {}

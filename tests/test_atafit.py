@@ -174,6 +174,29 @@ def test_baslangic_uc_set():
         assert max(ana_set) - min(ana_set) <= 1, (kisisel, tablo.to_dict())
         if min(ana_set) < 3:
             assert all(v == 1 for ad, v in tablo.items() if ad not in ana), (kisisel, tablo.to_dict())
+    # kişi set tavanı ya da öncelikli bölge seçtiyse haftalık en az hacim (baldır, karın, kalça) 3. setten önce gelir
+    from atafit.program import mezosiklus
+    for gun, kisisel, zayif in ((3, {"seans_set": 18}, []), (3, {"seans_set": 14}, []), (3, None, ["kol"]),
+                                (2, None, ["bacak"])):
+        program, ayar = program_olustur(1, "kas_kazanimi", gun, zayif, kisisel)
+        gunler = [{"gun": g, "hareketler": t.to_dict("records")} for g, t in program]
+        d = denetim.denetle({"gunler": gunler, "gun_sayisi": ayar["seans"], "mezosiklus": mezosiklus(1),
+                             "kisisel": ayar["kisisel"]}, 1, ayar["oncelik"])
+        assert d["tamam"], (gun, kisisel, zayif, [(o["id"], o["detay"]) for o in d["olcutler"] if not o["gecti"]])
+
+
+def test_dar_seans_tavani_ve_oncelik_sirasi():
+    """Deadlift Çekiş gününden çıkınca kalça yalnız yarım setler alıyor: dar seans set tavanında açığı yarım setle
+    çalıştıran hareketler (squat, RDL, leg press) adım adım kapatır. Öncelikli (⭐) Smith omuz press, öncelikli
+    olmayan pec deck'in arkasında kalmaz (sıralama ölçütü)."""
+    from atafit import denetim
+    from atafit.program import mezosiklus, program_olustur
+    for gun, zayif, kisisel in ((4, [], {"seans_set": 14}), (5, [], {"seans_set": 14}), (6, ["kol", "omuz"], {"seans_set": 20})):
+        program, ayar = program_olustur(2, "kas_kazanimi", gun, zayif, kisisel)
+        gunler = [{"gun": g, "hareketler": t.to_dict("records")} for g, t in program]
+        d = denetim.denetle({"gunler": gunler, "gun_sayisi": ayar["seans"], "mezosiklus": mezosiklus(2),
+                             "kisisel": ayar["kisisel"], "koruma": ayar["koruma"]}, 2, ayar["oncelik"])
+        assert d["tamam"], (gun, zayif, kisisel, [(o["id"], o["detay"]) for o in d["olcutler"] if not o["gecti"]])
 
 
 def test_toparlanma_olcutu():

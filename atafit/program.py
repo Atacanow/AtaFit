@@ -112,7 +112,7 @@ TUKENISE_KADAR = {"lateral"}           # orta ve ileri seviyede son set tükeni�
 # barfiks yok. Deadlift Çekiş gününde değil: ertesi günkü RDL ile kalça menteşesi art arda iki gün yüklenirdi
 # (aynı ağır kalıp için en az 48 saat, Morán-Navarro 2017; Belcher 2019).
 GUNLER = {
-    "İtiş": ["bench", "incline", "pec_deck", "omuz_press", "lateral", "skull", "pushdown"],
+    "İtiş": ["bench", "incline", "omuz_press", "pec_deck", "lateral", "skull", "pushdown"],
     "Çekiş": ["lat", "lat_dar", "row", "ters_pec_deck", "preacher", "hammer"],
     "Bacak": ["squat", "rdl", "leg_press", "leg_curl", "leg_ext", "calf", "karin"],
 }
@@ -753,7 +753,10 @@ def hacim_dengele(gunler, seviye, zayif, satir=None, supersetler=False, kisisel=
                                        koruma, seviye):
                 eklendi = True
                 break
-            if _set_aktar(gunler, kas, haftalik, aralik, seanslar, sinir, koruma, seviye):
+            # yeni başlayanda ana hareketin 3. seti korunur; kişi seans süresini ya da set tavanını sınırladıysa ya
+            # da öncelikli bölge seçtiyse önce haftalık hedefler (3. set baldır, karın ve kalçanın en az hacmine verilebilir)
+            ana_koru = seviye == 1 and not (kisisel.get("seans_set") or kisisel.get("seans_dk") or zayif)
+            if _set_aktar(gunler, kas, haftalik, aralik, seanslar, sinir, koruma, ana_koru):
                 eklendi = True
                 break
             if kas in oncelikli and satir and _oncelik_takasi(gunler, kas, satir, haftalik, aralik, seanslar,
@@ -764,48 +767,53 @@ def hacim_dengele(gunler, seviye, zayif, satir=None, supersetler=False, kisisel=
             return gunler
 
 
-def _set_aktar(gunler, kas, haftalik, aralik, seanslar, sinir, koruma=False, seviye=None):
+def _set_aktar(gunler, kas, haftalik, aralik, seanslar, sinir, koruma=False, ana_koru=False):
     """Seans süresi dolduğu için eksik kasa set eklenemiyorsa aynı seansta hedefinin üstünde kalan bir kastan set
     alınır: veren hareketin çalıştırdığı her kas set alındıktan sonra da hedefinde kalmalı, öncelikli (⭐) hareketler
-    ve son setler verilmez; yeni başlayanda çok eklemli hareketin 3. seti de verilmez. Koruma açıkken alan öncelikli
+    ve son setler verilmez; ana_koru açıkken (yeni başlayan, kişisel sınır yok) ana hareketin 3. seti de verilmez. Koruma açıkken alan öncelikli
     olmayan hareket 2 seti geçmez. Eksik kasların açığı her adımda küçüldüğü için döngü biter."""
     eps = 1e-9
     en = None
     acik = aralik[kas][0] - haftalik[kas]
-    for gi, (_, liste) in enumerate(gunler):
-        for hi, h in enumerate(liste):
-            kayit = denetim.KAS_KATKI.get(h["Hareket"])
-            # yarım setlik açığı yardımcı olarak çalıştıran hareket de kapatabilir (ör. kalçaya squat)
-            if not kayit or kayit[1].get(kas, 0) < min(1, acik) - eps or kayit[1].get(kas, 0) == 0 \
-                    or h["Set"] >= _set_siniri(h, koruma):
-                continue
-            katki = {m: c for m, c in kayit[1].items() if m in haftalik}
-            if any(haftalik[m] + c > aralik[m][1] or seanslar[gi][m] + c > denetim.SEANS_UST for m, c in katki.items()):
-                continue
-            for di, d in enumerate(liste):
-                dk = denetim.KAS_KATKI.get(d["Hareket"])
-                if di == hi or not dk or "⭐" in d["Bölge"] or dk[1].get(kas, 0) > 0:
+    # önce kası doğrudan çalıştıran hareketler alır; bulunmazsa yarım setle çalıştıranlar açığı adım adım kapatır
+    # (ör. kalçaya squat ya da leg press)
+    for esik in [min(1, acik)] + ([0.5] if acik > 0.5 + eps else []):
+        if en is not None:
+            break
+        for gi, (_, liste) in enumerate(gunler):
+            for hi, h in enumerate(liste):
+                kayit = denetim.KAS_KATKI.get(h["Hareket"])
+                # yarım setlik açığı yardımcı olarak çalıştıran hareket de kapatabilir (ör. kalçaya squat)
+                if not kayit or kayit[1].get(kas, 0) < esik - eps or kayit[1].get(kas, 0) == 0 \
+                        or h["Set"] >= _set_siniri(h, koruma):
                     continue
-                # tek setli tek eklemli hareket tamamen verilebilir (kasın tek hareketi değilse)
-                if d["Set"] < 2 and (dk[0] != "tek" or _vazgecilmez(gunler, d)):
+                katki = {m: c for m, c in kayit[1].items() if m in haftalik}
+                if any(haftalik[m] + c > aralik[m][1] or seanslar[gi][m] + c > denetim.SEANS_UST for m, c in katki.items()):
                     continue
-                if seviye == 1 and _baslangic_ana(d) and d["Set"] <= 3:
-                    continue
-                verir = {m: c for m, c in dk[1].items() if m in haftalik}
-                if any(haftalik[m] - c < aralik[m][0] - eps for m, c in verir.items()):
-                    continue
-                deneme = [dict(x) for x in liste]
-                deneme[hi]["Set"] += 1
-                deneme[di]["Set"] -= 1
-                if deneme[di]["Set"] == 0:
-                    del deneme[di]
-                    superset_ata(deneme)
-                if denetim.seans_suresi(deneme) > sinir + 1e-9:
-                    continue
-                fazla = min(haftalik[m] - aralik[m][0] for m in verir) if verir else 0
-                anahtar = (-fazla, h["Set"], gi, hi, di)
-                if en is None or anahtar < en:
-                    en = anahtar
+                for di, d in enumerate(liste):
+                    dk = denetim.KAS_KATKI.get(d["Hareket"])
+                    if di == hi or not dk or "⭐" in d["Bölge"] or dk[1].get(kas, 0) > 0:
+                        continue
+                    # tek setli tek eklemli hareket tamamen verilebilir (kasın tek hareketi değilse)
+                    if d["Set"] < 2 and (dk[0] != "tek" or _vazgecilmez(gunler, d)):
+                        continue
+                    if ana_koru and _baslangic_ana(d) and d["Set"] <= 3:
+                        continue
+                    verir = {m: c for m, c in dk[1].items() if m in haftalik}
+                    if any(haftalik[m] - c < aralik[m][0] - eps for m, c in verir.items()):
+                        continue
+                    deneme = [dict(x) for x in liste]
+                    deneme[hi]["Set"] += 1
+                    deneme[di]["Set"] -= 1
+                    if deneme[di]["Set"] == 0:
+                        del deneme[di]
+                        superset_ata(deneme)
+                    if denetim.seans_suresi(deneme) > sinir + 1e-9:
+                        continue
+                    fazla = min(haftalik[m] - aralik[m][0] for m in verir) if verir else 0
+                    anahtar = (-fazla, h["Set"], gi, hi, di)
+                    if en is None or anahtar < en:
+                        en = anahtar
     if en is None:
         return False
     *_, gi, hi, di = en

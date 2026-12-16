@@ -141,11 +141,12 @@
         karin = Math.trunc(karinAlt * dk / D.sure_ust);
         zayifEk = Math.trunc(zayifEkAlt * dk / D.sure_ust);
       }
-      const ss = (kisisel || {}).seans_set;
-      if (ss && ss < D.seans_set_ust) {
-        alt = Math.min(alt, Math.trunc(alt * ss / D.seans_set_ust));
-        karin = Math.trunc(karin * ss / D.seans_set_ust);
-        zayifEk = Math.trunc(zayifEk * ss / D.seans_set_ust);
+      // seçilen seans set tavanı, seviyenin varsayılan tavanına (yeni başlayanda 22, sonra 17) oranla küçültür
+      const ss = (kisisel || {}).seans_set, taban = seansSetUst(null, seviye);
+      if (ss && ss < taban) {
+        alt = Math.min(alt, Math.trunc(alt * ss / taban));
+        karin = Math.trunc(karin * ss / taban);
+        zayifEk = Math.trunc(zayifEk * ss / taban);
       }
       const zk = kasListesi(zayif), sonuc = {};
       const sigan = Math.floor(D.seans_ust * gunSayisi / donguGun);
@@ -697,7 +698,9 @@
           }));
           if (aday) { gunler[aday[2]][1][aday[3]].Set += 1; eklendi = true; break; }
           if (hareketEkle(gunler, kas, yap, haftalik, aralik, seanslar, kisisel, koruma, seviye)) { eklendi = true; break; }
-          if (setAktar(gunler, kas, haftalik, aralik, seanslar, sinir, koruma, seviye)) { eklendi = true; break; }
+          // yeni başlayanda ana hareketin 3. seti korunur; kişi seans süresini ya da set tavanını sınırladıysa ya da öncelikli bölge seçtiyse önce haftalık hedefler
+          const anaKoru = seviye === 1 && !(kisisel.seans_set || kisisel.seans_dk || (zayif || []).length);
+          if (setAktar(gunler, kas, haftalik, aralik, seanslar, sinir, koruma, anaKoru)) { eklendi = true; break; }
           // öncelikli kasa başka yoldan set eklenemiyorsa öncelikli olmayan setlerden yer açılır
           if (oncelikli.has(kas) && oncelikTakasi(gunler, kas, yap, haftalik, aralik, seanslar, kisisel, oncelikli)) { eklendi = true; break; }
         }
@@ -706,31 +709,35 @@
     }
 
     // Süre dolduğu için eksik kasa set eklenemiyorsa aynı seansta hedefinin üstünde kalan kastan set alır (program.py _set_aktar)
-    function setAktar(gunler, kas, haftalik, aralik, seanslar, sinir, koruma = false, seviye = null) {
+    function setAktar(gunler, kas, haftalik, aralik, seanslar, sinir, koruma = false, anaKoru = false) {
       const eps = 1e-9, acik = aralik[kas][0] - haftalik[kas];
       let en = null;
-      gunler.forEach(([, liste], gi) => liste.forEach((h, hi) => {
-        const kayit = D.kas_katki[h.Hareket];
-        const k = kayit ? (kayit[1][kas] || 0) : 0;
-        if (!kayit || k < Math.min(1, acik) - eps || k === 0 || h.Set >= setSiniri(h, koruma)) return;
-        const katki = Object.entries(kayit[1]).filter(([m]) => m in haftalik);
-        if (katki.some(([m, c]) => haftalik[m] + c > aralik[m][1] || seanslar[gi][m] + c > D.seans_ust)) return;
-        liste.forEach((d, di) => {
-          const dk = D.kas_katki[d.Hareket];
-          if (di === hi || !dk || d["Bölge"].includes("⭐") || (dk[1][kas] || 0) > 0) return;
-          if (d.Set < 2 && (dk[0] !== "tek" || vazgecilmez(gunler, d))) return;
-          if (seviye === 1 && baslangicAna(d) && d.Set <= 3) return;   // yeni başlayanda ana hareketin setleri verilmez
-          const verir = Object.entries(dk[1]).filter(([m]) => m in haftalik);
-          if (verir.some(([m, c]) => haftalik[m] - c < aralik[m][0] - eps)) return;
-          let deneme = liste.map(x => ({ ...x }));
-          deneme[hi].Set += 1; deneme[di].Set -= 1;
-          if (deneme[di].Set === 0) { deneme.splice(di, 1); supersetAta(deneme); }
-          if (seansSuresi(deneme) > sinir + 1e-9) return;
-          const fazla = verir.length ? Math.min(...verir.map(([m]) => haftalik[m] - aralik[m][0])) : 0;
-          const a = [-fazla, h.Set, gi, hi, di];
-          if (!en || kucukMu(a, en)) en = a;
-        });
-      }));
+      // önce kası doğrudan çalıştıran hareketler alır; bulunmazsa yarım setle çalıştıranlar açığı adım adım kapatır
+      for (const esik of [Math.min(1, acik), ...(acik > 0.5 + eps ? [0.5] : [])]) {
+        if (en) break;
+        gunler.forEach(([, liste], gi) => liste.forEach((h, hi) => {
+          const kayit = D.kas_katki[h.Hareket];
+          const k = kayit ? (kayit[1][kas] || 0) : 0;
+          if (!kayit || k < esik - eps || k === 0 || h.Set >= setSiniri(h, koruma)) return;
+          const katki = Object.entries(kayit[1]).filter(([m]) => m in haftalik);
+          if (katki.some(([m, c]) => haftalik[m] + c > aralik[m][1] || seanslar[gi][m] + c > D.seans_ust)) return;
+          liste.forEach((d, di) => {
+            const dk = D.kas_katki[d.Hareket];
+            if (di === hi || !dk || d["Bölge"].includes("⭐") || (dk[1][kas] || 0) > 0) return;
+            if (d.Set < 2 && (dk[0] !== "tek" || vazgecilmez(gunler, d))) return;
+            if (anaKoru && baslangicAna(d) && d.Set <= 3) return;   // yeni başlayanda ana hareketin 3. seti verilmez
+            const verir = Object.entries(dk[1]).filter(([m]) => m in haftalik);
+            if (verir.some(([m, c]) => haftalik[m] - c < aralik[m][0] - eps)) return;
+            let deneme = liste.map(x => ({ ...x }));
+            deneme[hi].Set += 1; deneme[di].Set -= 1;
+            if (deneme[di].Set === 0) { deneme.splice(di, 1); supersetAta(deneme); }
+            if (seansSuresi(deneme) > sinir + 1e-9) return;
+            const fazla = verir.length ? Math.min(...verir.map(([m]) => haftalik[m] - aralik[m][0])) : 0;
+            const a = [-fazla, h.Set, gi, hi, di];
+            if (!en || kucukMu(a, en)) en = a;
+          });
+        }));
+      }
       if (!en) return false;
       const [, , gi, hi, di] = en, liste = gunler[gi][1];
       liste[hi].Set += 1; liste[di].Set -= 1;

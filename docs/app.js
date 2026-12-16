@@ -1055,7 +1055,7 @@ function formIcerik(v, meta) {
 let uc3dSoz = null;
 async function uc3dAc(kutu, v, ad) {
   try {
-    uc3dSoz = uc3dSoz || import("./hareket3d.js?v=20261222");
+    uc3dSoz = uc3dSoz || import("./hareket3d.js?v=20261224");
     const M = await uc3dSoz;
     if (!M.destekli()) throw new Error("WebGL yok");
     await M.oynatici(kutu, v, ad, hareketAz);

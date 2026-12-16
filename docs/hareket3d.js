@@ -220,6 +220,21 @@ export function ekipmanKur(liste, grup) {
         ip.scale.set(1, yon.length(), 1);
         eksenle(ip, ucNokta.clone().addScaledVector(yon, 0.5), yon);
       });
+    } else if (e.tur === "kol_mil") {
+      // Pec deck kolları: her elde dikey tutamak; tutamağın üst ucundan makinenin dönme miline (mil, sağda x aynalanır) bir boru
+      ["l", "r"].forEach((y, i) => {
+        const tut = etiket(silindir(0.018, 0.16, "koyu"), "tutamak", true); grup.add(tut);
+        const kol = etiket(silindir(0.02, 1, "iskelet", 16), "kol"); grup.add(kol);
+        const mil = new THREE.Vector3(i ? -e.mil[0] : e.mil[0], e.mil[1], e.mil[2]);
+        parcalar.push(n => {
+          const el = n[`el_${y}`], eksen = n[`kavrama_${y}`].clone();
+          if (eksen.y < 0) eksen.negate();               // tutamağın üst ucu yukarıda
+          eksenle(tut, el, eksen);
+          const ust = el.clone().addScaledVector(eksen, 0.08), d = mil.clone().sub(ust);
+          kol.scale.set(1, Math.max(d.length(), 0.01), 1);
+          eksenle(kol, ust.clone().addScaledVector(d, 0.5), d);
+        });
+      });
     } else if (e.tur === "ped") {
       // Silindir ped: bilek önü/arkası (makine leg extension, leg curl) ya da diz üstü (oturarak calf raise)
       // diz pedinde eller pedin üstünde durur (tutulan: elle temas çarpışma sayılmaz)

@@ -193,6 +193,30 @@ POZ3D["delt_fly"] = _p(
     dict(kol=dict(a=0, ab=80, f=4, fab=86)),
     ekipman=[DAMBIL], gorunus="on")
 
+# Pec deck: dik oturuş; makine kolları omuzların üstündeki dikey milden döner, el omzun çevresinde yay çizer.
+# Başlangıçta kollar yanda, omuz hizasında, dirsek hafif bükük; bitişte eller göğsün önünde birleşir.
+PEC_OTUR = dict(t=184, bacak=dict(ik=[0.2, 0.098, 0.42], diz=[90, 5]))
+POZ3D["pec_deck"] = _p(
+    dict(PEC_OTUR, kol=dict(ik=[0.67, 1.02, 0.11], dirsek=[-90, 75], pr=-90)),
+    dict(kol=dict(ik=[0.06, 1.02, 0.45])),
+    ara=[(0.33, dict(kol=dict(ik=[0.55, 1.02, 0.33]))), (0.67, dict(kol=dict(ik=[0.32, 1.02, 0.455])))],
+    # gövde: millerden geriye uzanan iki kiriş, başın arkasında birleşir, sırtlığın arkasındaki kolona iner
+    ekipman=[dict(tur="kol_mil", mil=[0.2, 1.42, -0.02])] + _koltuk(0.46, 0.05, sirt=(4, 0.75))
+    + [_boru([s * 0.2, 1.42, -0.02], [s * 0.2, 1.42, -0.3], r=0.03) for s in (-1, 1)]
+    + [_boru([-0.2, 1.42, -0.3], [0.2, 1.42, -0.3], r=0.03), _boru([0, 0, -0.3], [0, 1.42, -0.3], r=0.035)],
+    kok=_pelvis(0, 0.55, 0.02), gorunus="on")
+
+# Ters pec deck: göğüs pede dayalı, makineye dönük oturuş; kollar önde omuz hizasından yana açılır, dirsek hafif bükük
+POZ3D["ters_pec_deck"] = _p(
+    dict(t=178, bacak=dict(ik=[0.2, 0.098, 0.42], diz=[90, 5]), kol=dict(ik=[0.15, 1.02, 0.6], dirsek=[-90, 80], pr=-90)),
+    dict(kol=dict(ik=[0.8, 1.02, 0.0])),
+    ara=[(0.33, dict(kol=dict(ik=[0.46, 1.02, 0.55]))), (0.67, dict(kol=dict(ik=[0.71, 1.02, 0.33])))],
+    ekipman=[dict(tur="kol_mil", mil=[0.2, 1.42, 0.0]), _kutu([0, 0.95, 0.205], [0.3, 0.36, 0.08]),
+             _boru([0, 0.95, 0.245], [0, 0.95, 0.8], r=0.03), _boru([0, 0, 0.8], [0, 1.42, 0.8], r=0.035),
+             _boru([-0.2, 1.42, 0.8], [0.2, 1.42, 0.8], r=0.03)]
+    + [_boru([s * 0.2, 1.42, 0.0], [s * 0.2, 1.42, 0.8], r=0.03) for s in (-1, 1)] + _koltuk(0.46, 0.0),
+    kok=_pelvis(0, 0.55, 0.0), gorunus="capraz")
+
 # ------------------------------------------------------------------ sırt
 # Deadlift: bar orta ayağın üstünde (z=0,06: topuk -0,09 ile parmak ucu 0,205 arası) ve yerde (plaka yarıçapı 0,225);
 # kollar düz, omuzlar barın biraz önünde, kalça dizden yüksek, kaval bara yakın. Kalkışta önce dizler açılır (kaval dikleşir),

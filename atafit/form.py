@@ -60,6 +60,14 @@ FORM["dips"] = _h(
     hata=["Omuzları kulağa doğru yükseltmek.",
           "Çok derine inip omuz önünde gerilme hissetmek: ağrı varsa dur."])
 
+FORM["pec_deck"] = _h(
+    ipucu=[("Koltuğu, tutamaklar omuz hizasının biraz altında kalacak yüksekliğe ayarla; sırtın minderde kalsın.", []),
+           ("Dirsekleri hafif bükülü sabit tut; kolları kucaklar gibi göğsünün önünde birleştir, hareket omuzdan gelsin.", []),
+           ("Geri açarken göğüste gerilmeyi hissedene kadar git, kolların omuz çizgisinin gerisine kaçmasın; yükü kontrollü bırak.", [])],
+    hata=["Ağırlığı geri dönüşte bırakıp makinenin çarpmasına izin vermek.",
+          "Omuzları öne yuvarlayıp göğsü minderden ayırmak.",
+          "Dirsekleri büküp açarak hareketi press'e çevirmek."])
+
 # ------------------------------------------------------------------ omuz
 FORM["military"] = _h(
     ipucu=[("Bar çene hizasında başlar; çenen geri giderek barın yolunu açar.", []),
@@ -88,6 +96,14 @@ FORM["delt_fly"] = _h(
            ("Üstte durup yükü kontrollü indir.", [])],
     hata=["Gövdeyi kaldırıp sallanarak ivme almak.",
           "Kolları çok yukarı çıkarıp sırt ortasını çalıştırmak."])
+
+FORM["ters_pec_deck"] = _h(
+    ipucu=[("Makineye dönük otur, göğsünü pede daya; tutamaklar omuz hizasında olsun.", []),
+           ("Kolları dirsekler hafif bükülü olarak yana aç; eller gövde çizgisine gelince dur.", []),
+           ("Omuzlarını kulaklardan uzak tut, yükü kontrollü geri götür.", [])],
+    hata=["Göğsü pedden kaldırıp gövdeyle ivme almak.",
+          "Omuzları kulağa çekip trapezle kaldırmak.",
+          "Kürek kemiklerini çok sıkıp hareketi sırt ortasına kaydırmak."])
 
 # ------------------------------------------------------------------ sırt
 FORM["deadlift"] = _h(

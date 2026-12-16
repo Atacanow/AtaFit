@@ -632,7 +632,7 @@ def test_gosterim_bilim_kaynaklari_dogru():
 # Ayak tabanı yere basan hareketler (oturarak ya da yatarak yapılanlar dahil); diğerlerinde ayak askıda ya da platformda
 AYAK_YERDE = {"bench", "incline", "incline_db", "fly", "military", "omuz_press", "lateral", "delt_fly", "deadlift", "rdl",
               "lat", "lat_dar", "row", "barbell_curl", "hammer", "incline_curl", "preacher", "wrist", "skull", "overhead",
-              "pushdown", "squat", "hack", "bulgarian", "hip_thrust", "calf", "karin"}
+              "pushdown", "squat", "hack", "bulgarian", "hip_thrust", "calf", "karin", "pec_deck", "ters_pec_deck"}
 
 
 def _poz3d_olc(tmp_path):
@@ -717,7 +717,7 @@ ROM_DIRSEK = {"bench": 110, "incline": 110, "incline_db": 90, "dips": 90, "milit
 ROM_DIZ = {"deadlift": 60, "squat": 110, "hack": 100, "leg_press": 80, "bulgarian": 55, "leg_ext": 80, "leg_curl": 85,
            "leg_curl_yat": 95}
 ROM_KALCA = {"deadlift": 120, "rdl": 80, "squat": 90, "hip_thrust": 38, "bacak_kaldir": 85}
-EL_YOLU = {"fly": 0.6, "lateral": 0.6, "delt_fly": 0.6, "wrist": 0.09}       # elin baştan sona yer değiştirmesi
+EL_YOLU = {"fly": 0.6, "lateral": 0.6, "delt_fly": 0.6, "wrist": 0.09, "pec_deck": 0.6, "ters_pec_deck": 0.6}       # elin baştan sona yer değiştirmesi
 TOPUK = {"calf": 0.12, "calf_otur": 0.15}                                      # topuğun kalkışı
 OMUZ = {"karin": 0.12, "dips": 0.22, "barfiks": 0.45}                         # omzun inişi ya da kalkışı
 

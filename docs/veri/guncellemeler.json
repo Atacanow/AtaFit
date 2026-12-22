@@ -1,13 +1,25 @@
 {
   "guncellemeler": [
     {
+      "tarih": "2026-12-23",
+      "baslik": "Kendi programını gir",
+      "maddeler": [
+        "Kendi programın varsa Takip sayfasında gün gün girebilirsin: hareket, set, tekrar ve dinlenme. Taslak tarayıcında kalır; sayfayı yenilersen kaldığın yerden devam edersin.",
+        "Site programını, kendi ürettiği programları sınadığı aynı 13 ölçütle denetler; örneğin kas başına haftalık set, ağır hareketler arasında toparlanma, uzun pozisyon, temel hareket kalıpları ve hareket sırası.",
+        "Düzeltme hareketlerini korur: dinlenmeyi, seti ve sırayı ayarlar; gerekirse bir hareketi aynı kasın başka sürümüne çevirir ya da eksik kalan kas için hareket ekler. Her değişikliğin yanında gerekçesi ve kaynağı var; hepsi seçili gelir, istemediğinin işaretini kaldırırsın ve skor seçtiklerinle anında güncellenir.",
+        "Eklenen bir hareketi yapamıyorsan \"Bunu yapamıyorum\"a bas: site yerine başka hareket önerir, diğer seçimlerin korunur.",
+        "Site bir hareketini tanımazsa \"Şuna benzer\" ile benzerini seç; adı seninki kalır, o hareket gibi sayılır. Seçmezsen sayılmaz ve dokunulmaz.",
+        "Programınla takibe başlayınca sıradaki ağırlık önerisi ve 5 haftalık döngünün hafif haftası kendi programında da çalışır. \"Programımı düzenle\" ile değiştirebilirsin: kayıtların silinmez, takipte yaptığın düzenli antrenman deneyimine eklenir."
+      ]
+    },
+    {
       "tarih": "2026-12-16",
       "baslik": "Daha iyi antrenman programları",
       "maddeler": [
         "Yeni başlayan makinelerde başlıyor: leg press, göğüs press, kablo row, omuz press ve leg curl, her biri 3 set (leg press 4; süre ya da set sınırı seçersen bazıları daha az). Önce formu koruyarak set yapmayı öğrenirsin; Romanian deadlift ve squat orta seviyede gelir.",
         "İtiş gününde bench ve incline bench, pec deck, Smith makinesinde omuz press, skull crusher, pushdown ve ayakta calf raise var; dips ve ayakta military press yok. Çekiş gününde iki çeşit pulldown, row, arka omuz için ters pec deck, pazu ve karın var; bacak hareketi yok. Bacak günü bacak, kalça ve arka bacağa kalıyor.",
-"Birden çok öncelikli bölge seçtiğinde her biri en az bir antrenmanın ilk iki hareketinde yer alıyor.",
-"Romanian deadlift yapamıyorsan ve programına deadlift de gelemiyorsa kalça menteşesini back extension çalıştırıyor. Yeni başlayan iki leg curl'ü de yapamıyorsa ona da Romanian deadlift değil back extension geliyor.",
+        "Birden çok öncelikli bölge seçtiğinde her biri en az bir antrenmanın ilk iki hareketinde yer alıyor.",
+        "Romanian deadlift yapamıyorsan ve programına deadlift de gelemiyorsa kalça menteşesini back extension çalıştırıyor. Yeni başlayan iki leg curl'ü de yapamıyorsa ona da Romanian deadlift değil back extension geliyor.",
         "Overhead triceps extension yalnızca skull crusher yapamayanın programına geliyor; rapor artık herkese pushdown yerine overhead önermiyor.",
         "Deadlift haftada en fazla bir kez geliyor: yalnızca hedefin kuvvetse ya da Romanian deadlift yapamıyorsan, haftada en çok 3 gün antrenman yapıyorsan ve Bacak gününde.",
         "Zirve haftasında çok eklemli hareketleri tükenişe 1 tekrar kala bitiriyorsun; tükenişe yalnızca izole hareketlerin son setinde gidiyorsun. Hafif haftada setler yarıya iniyor, ağırlık aynı kalıyor; Takip sayfası da artık bunu öneriyor.",

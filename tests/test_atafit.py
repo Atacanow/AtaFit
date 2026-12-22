@@ -274,7 +274,8 @@ def test_site_metinleri_yeni_kurallarla_ayni():
     assert "aynı ölçüde büyüt" not in notlar and "fark bulunmadı" in notlar
     cevap = {x["id"]: x["cevap"] for x in sss.SSS}
     assert "yeni başlayanda 22" in cevap["set_sayisi"] and "3 set" in cevap["iki_set"]
-    g = _json.loads((KOK / "docs" / "veri" / "guncellemeler.json").read_text(encoding="utf8"))["guncellemeler"][0]
+    kayitlar = _json.loads((KOK / "docs" / "veri" / "guncellemeler.json").read_text(encoding="utf8"))["guncellemeler"]
+    g = next(k for k in kayitlar if k["baslik"] == "Daha iyi antrenman programları")   # sonraki kayıtlar üste eklenir
     metin = " ".join(g["maddeler"])
     assert "en çok 3 gün" in metin and "leg press 4" in metin
 

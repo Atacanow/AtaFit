@@ -1297,10 +1297,10 @@ const olcutSayisi = () => (paketHam ? paketHam.kurallar.denetim.olcutler.length 
 function kendiDuzgun(t) {
   if (!t || typeof t !== "object" || !Array.isArray(t.gunler) || !t.bilgi || typeof t.bilgi !== "object") return null;
   const b = t.bilgi, m = (x, n = 60) => (typeof x === "string" ? x : x == null ? "" : String(x)).slice(0, n);
-  const liste = x => (Array.isArray(x) ? x.filter(y => typeof y === "string").map(y => y.slice(0, 200)).slice(0, 100) : []);
+  const liste = (x, n = 200) => (Array.isArray(x) ? x.filter(y => typeof y === "string").map(y => y.slice(0, n)).slice(0, 100) : []);
   return {
     acik: !!t.acik, ekran: t.ekran === "sonuc" ? "sonuc" : "editor", kaynak: t.kaynak === "takip" ? "takip" : null,
-    kapali: liste(t.kapali), kacin_acik: !!t.kacin_acik,
+    kapali: liste(t.kapali, 400), kacin_acik: !!t.kacin_acik,
     bilgi: { deneyim: m(b.deneyim, 10), hedef: m(b.hedef, 40) || "kas_kazanimi", seans: Number.isInteger(b.seans) ? b.seans : 3,
              seans_elle: !!b.seans_elle, oncelik: liste(b.oncelik), seans_dk: m(b.seans_dk, 10), seans_set: m(b.seans_set, 10),
              kacinilan: liste(b.kacinilan), seviye: [1, 2, 3].includes(b.seviye) ? b.seviye : null, seviye_yil: m(b.seviye_yil, 10),
@@ -1341,12 +1341,16 @@ function kendiBos() {
 
 // Takipteki kendi programından taslak. Takibe başladığından beri yapılan düzenli antrenman deneyime eklenir
 // (döngü yenilemesindeki duzenliHafta kuralı): 0,5 yıl giren kişi düzenli çalıştıkça yeni başlayan kurallarından çıkar.
+// Takipteki programla yapılan düzenli antrenman, yıl olarak (deneyime eklenir; program başlangıcından bugüne)
+function kendiIlerleme(m, v, bugun) {
+  const p = v.program;
+  const gecen = Math.max(0, (Date.parse(bugun) - Date.parse(p.baslangic)) / 864e5 / 7);
+  const yapilan = v.seanslar.filter(s => s.tarih >= p.baslangic).length;
+  return m.duzenliHafta(yapilan, p.seans || p.gunler.length, gecen) / 52;
+}
 function kendiTakiptenTaslak() {
   const v = takipOku(), p = v.program, b = p.bilgi || {}, m = yerel, sc = m.kendiSecenekler();
-  const gecen = Math.max(0, (Date.parse(yerelTarih()) - Date.parse(p.baslangic)) / 864e5 / 7);
-  const yapilan = v.seanslar.filter(s => s.tarih >= p.baslangic).length;
-  const hafta = m.duzenliHafta(yapilan, p.seans || p.gunler.length, gecen);
-  const yil = typeof b.deneyim === "number" ? Math.round((b.deneyim + hafta / 52) * 10) / 10 : null;
+  const yil = typeof b.deneyim === "number" ? Math.round((b.deneyim + kendiIlerleme(m, v, yerelTarih())) * 10) / 10 : null;
   const seviye = Math.max(p.seviye || 1, yil === null ? 1 : m.seviyeBul(yil));
   const hedef = b.hedef || (sc.hedefler.find(h => h.ad === p.hedef) || {}).anahtar || "kas_kazanimi";
   return kendiDuzgun({ acik: true, ekran: "editor", kaynak: "takip", kapali: [],
@@ -1573,10 +1577,24 @@ function kendiDenetleBas() {
 }
 
 // Seçimler değişiklik anahtarıyla saklanır: öneriler yeniden hesaplanınca (Bunu yapamıyorum, Şuna benzer) korunur
-const kendiAnahtar = d => [d.tur, d.gun ?? "", d.hareket ?? "", JSON.stringify(d.eski),
-  d.tur === "ekle" ? `${d.yeni.Hareket}:${d.yeni.Set}` : JSON.stringify(d.yeni)].join("|");
-const kendiSecimleriKoru = (kapali, degisiklikler) =>
-  new Set(degisiklikler.filter(d => !kapali.includes(kendiAnahtar(d))).map(d => d.id));
+// Seçimin anahtarı (yeniden hesaplamada ve sayfa yenilemede seçim kalsın): tür + gün + satır + hareket (aynı adlı
+// iki satır ayrı seçilir; yeni set sayısı değişse de seçim kalır), değiştirmede yeni ad da; eklemede tür + gün +
+// hareket; sırada tür + gün. Aynı anahtar bir daha çıkarsa sıra numarası eklenir.
+function kendiAnahtarlar(ds) {
+  const say = new Map();
+  return ds.map(d => {
+    const parca = d.tur === "sira" || d.tur === "gun_sirasi" ? [d.tur, d.gun ?? ""]
+      : d.tur === "ekle" ? [d.tur, d.gun ?? "", d.hareket ?? d.yeni.Hareket]
+      : [d.tur, d.gun ?? "", d.satir ?? "", d.hareket ?? "", d.tur === "degistir" ? d.yeni : ""];
+    const a = parca.join("|"), n = (say.get(a) || 0) + 1;
+    say.set(a, n);
+    return n > 1 ? `${a}#${n}` : a;
+  });
+}
+function kendiSecimleriKoru(kapali, ds) {
+  const a = kendiAnahtarlar(ds);
+  return new Set(ds.filter((d, i) => !kapali.includes(a[i])).map(d => d.id));
+}
 
 function kendiDegisiklikYazi(d) {
   const yer = d.gun_ad ? `${d.gun_ad} · ` : "";
@@ -1668,7 +1686,7 @@ function kendiDenetleCiz(durum = "", odak = null) {
   sec.addEventListener("change", e => {
     const x = e.target;
     if (x.dataset.d) {
-      const d = ds.find(y => y.id === x.dataset.d), a = kendiAnahtar(d);
+      const a = kendiAnahtarlar(ds)[ds.findIndex(y => y.id === x.dataset.d)];
       t.kapali = x.checked ? t.kapali.filter(y => y !== a) : [...t.kapali, a];
       kendiYaz(t); kendiDenetleCiz();
     } else if (x.dataset.benzerAd !== undefined) {
@@ -1698,13 +1716,30 @@ function kendiDenetleCiz(durum = "", odak = null) {
 
 // Seçilenler uygulanmış program takip programı olur. "Programımı düzenle"den gelindiyse eski seanslar korunan
 // günlerine eşlenir; silinen güne ait seans ve yeni girilen programdan önceki seanslar programda olmayan gün (9) olur.
+// Takibe alınacak program ve seansların yeni günleri. Programımı düzenle'de (kaynak takip) başlangıç tarihi ve döngü
+// kalır (5 haftalık döngü ve hafif hafta kaymaz); deneyim başlangıçtaki hâliyle saklanır, editörde gösterilen ilerleme
+// her açılışta yeniden eklenir (yuvarlama kaybı birikmez). Kişi deneyimi değiştirdiyse yazdığı, bugünkü deneyimidir.
+function kendiTakipHazirla(m, v, t, bilgi, uyg, bugun) {
+  const eski = v.program, eslesme = {}, duzenle = t.kaynak === "takip" && !!eski && eski.kaynak === "kendi";
+  if (t.kaynak === "takip") uyg.gunler.forEach((g, j) => { const k = (t.gunler[g._gun] || {}).kaynak; if (Number.isInteger(k)) eslesme[k] = j; });
+  let b = bilgi, baslangic = bugun;
+  if (duzenle) {
+    baslangic = eski.baslangic;
+    const ed = (eski.bilgi || {}).deneyim;
+    const deneyim = t.bilgi.deneyim === t.bilgi.seviye_yil && typeof ed === "number" ? ed
+      : typeof bilgi.deneyim === "number" ? Math.max(0, bilgi.deneyim - kendiIlerleme(m, v, bugun)) : bilgi.deneyim;
+    b = { ...bilgi, deneyim };
+  }
+  const program = m.kendiTakipProgrami(m.kendiDisari(uyg), b, baslangic);
+  if (duzenle && Number.isInteger(eski.dongu) && eski.dongu > 0) program.dongu = eski.dongu;
+  return { program, seanslar: m.gunEsle(v.seanslar, eslesme) };
+}
 function kendiTakibeAl() {
   const t = kendiOku(), m = yerel, { bilgi, prog, duz } = kendiSonuc;
   const uyg = m.kendiUygula(prog, duz.degisiklikler, [...kendiSecimleriKoru(t.kapali, duz.degisiklikler)]);
-  const v = takipOku(), eslesme = {};
-  if (t.kaynak === "takip") uyg.gunler.forEach((g, j) => { const k = (t.gunler[g._gun] || {}).kaynak; if (Number.isInteger(k)) eslesme[k] = j; });
-  v.seanslar = m.gunEsle(v.seanslar, eslesme);
-  v.program = m.kendiTakipProgrami(m.kendiDisari(uyg), bilgi, yerelTarih());
+  const v = takipOku(), yeni = kendiTakipHazirla(m, v, t, bilgi, uyg, yerelTarih());
+  v.seanslar = yeni.seanslar;
+  v.program = yeni.program;
   const kaydedildi = takipYaz(v);
   kendiYaz(null); kendiSonuc = null; takipGun = null;
   takipCiz(kaydedildi ? "Programın takipte. Her seansta setlerini buraya yaz."

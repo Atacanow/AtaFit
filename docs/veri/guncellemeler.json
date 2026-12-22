@@ -6,10 +6,10 @@
       "maddeler": [
         "Kendi programın varsa Takip sayfasında gün gün girebilirsin: hareket, set, tekrar ve dinlenme. Taslak tarayıcında kalır; sayfayı yenilersen kaldığın yerden devam edersin.",
         "Site programını, kendi ürettiği programları sınadığı aynı 13 ölçütle denetler; örneğin kas başına haftalık set, ağır hareketler arasında toparlanma, uzun pozisyon, temel hareket kalıpları ve hareket sırası.",
-        "Düzeltme hareketlerini korur: dinlenmeyi, seti ve sırayı ayarlar; gerekirse bir hareketi aynı kasın başka sürümüne çevirir ya da eksik kalan kas için hareket ekler. Her değişikliğin yanında gerekçesi ve kaynağı var; hepsi seçili gelir, istemediğinin işaretini kaldırırsın ve skor seçtiklerinle anında güncellenir.",
-        "Eklenen bir hareketi yapamıyorsan \"Bunu yapamıyorum\"a bas: site yerine başka hareket önerir, diğer seçimlerin korunur.",
+        "Düzeltme programını baştan yazmaz, senin hareketlerinden yola çıkar: dinlenmeyi, seti ve sırayı ayarlar; gerekirse bir hareketi aynı kasın başka sürümüne çevirir, eksik kalan kas için o kası çalıştırdığın güne hareket ekler, seans sınırını aşan günden set ya da hareket çıkarır. Her değişikliğin yanında gerekçesi ve kaynağı var; hepsi seçili gelir, istemediğinin işaretini kaldırırsın ve skor seçtiklerinle anında güncellenir.",
+        "Eklenen bir hareketi yapamıyorsan \"Bunu yapamıyorum\"a bas: site o hareketi çıkarıp düzeltmeyi yeniden hesaplar, gerekirse yerine başka hareket önerir; diğer seçimlerin korunur.",
         "Site bir hareketini tanımazsa \"Şuna benzer\" ile benzerini seç; adı seninki kalır, o hareket gibi sayılır. Seçmezsen sayılmaz ve dokunulmaz.",
-        "Programınla takibe başlayınca sıradaki ağırlık önerisi ve 5 haftalık döngünün hafif haftası kendi programında da çalışır. \"Programımı düzenle\" ile değiştirebilirsin: kayıtların silinmez, takipte yaptığın düzenli antrenman deneyimine eklenir."
+        "Programınla takibe başlayınca sıradaki ağırlık önerisi ve 5 haftalık döngünün hafif haftası kendi programında da çalışır. \"Programımı düzenle\" ile değiştirebilirsin: kayıtların silinmez, döngün kaldığı haftadan sürer, takipte yaptığın düzenli antrenman deneyimine eklenir."
       ]
     },
     {

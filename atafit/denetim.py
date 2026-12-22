@@ -322,13 +322,17 @@ def _agir_kaliplar(hareketler):
             and KAS_KATKI[h["Hareket"]][2] in AGIR_KALIPLAR and h["Hareket"] not in AGIR_DISI}
 
 
-def _toparlanma(gunler, seans, art_arda=True):
+def _toparlanma(gunler, seans, art_arda=True, tek_gun=False):
     """Aynı ağır kalıp döngünün art arda iki gününde (son gün ilk günle de komşu) ve ağır deadlift haftada birden fazla.
 
     art_arda=False: seanslar arasında dinlenme günü var (haftada en çok 3 antrenmanlık kendi programı); komşu günler
-    karşılaştırılmaz, 48 saat zaten geçiyor."""
+    karşılaştırılmaz, 48 saat zaten geçiyor. tek_gun=True: tek günlük döngü art arda günlerde yapılıyor (haftada 4+
+    antrenmanlık kendi programı), gün kendisiyle komşu; site programında verilmez."""
     hatalar = []
     n = len(gunler)
+    if n == 1 and tek_gun:
+        for k in sorted(_agir_kaliplar(gunler[0]["hareketler"])):
+            hatalar.append(f"{gunler[0]['gun']} art arda iki günde: {KALIPLAR[k]}")
     if n > 1 and art_arda:
         for i in range(n if n > 2 else 1):
             a, b = gunler[i], gunler[(i + 1) % n]
@@ -366,7 +370,7 @@ def denetle(program, seviye, zayif_bolgeler=()):
     adlar = {h["Hareket"] for g in gunler for h in g["hareketler"]}
     uzun_yok = [k for k in UZUN_ZORUNLU if not adlar & set(UZUN_POZISYON[k])]
     sonuc["uzun_pozisyon"] = (not uzun_yok, ", ".join(uzun_yok))
-    sonuc["toparlanma"] = _toparlanma(gunler, seans, program.get("art_arda") is not False)
+    sonuc["toparlanma"] = _toparlanma(gunler, seans, program.get("art_arda") is not False, program.get("art_arda") is True)
 
     sira_hata = []
     for g in gunler:

@@ -387,3 +387,133 @@ def test_kendi_arayuz_metinleri():
     assert app.count('class="yardim"') >= 4             # editörün dört "?" düğmesi (sihirbazınkiler index.html'de)
     # editörün seçim düğmeleri sihirbazın belge genelindeki seçicilerine karışmamalı (profilTopla .bolge ve [data-kacin] okur)
     assert 'class="kendi-bolge"' in app and "data-kacinma=" in app
+
+
+def _iki_gun_17_set():
+    return _ham(("A", [_h("Squat", 4), _h("Bench press", 4), _h("Barbell row", 3), _h("Military press (ayakta barbell)", 3),
+                       _h("Lat pulldown", 3)]),
+                ("B", [_h("Leg press", 4), _h("Incline bench press", 4), _h("Oturarak kablo row", 3),
+                       _h("Lateral raise", 3, "12-15", "60 sn"), _h("Triceps pushdown", 3, "10-15", "60 sn")]))
+
+
+def test_eklemeye_yer_acan_set_kesintisi_sure_gerekceli():
+    """Uzun pozisyon / temel kalıp eklemesi seansı sınırın üstüne taşırınca kesilen setin gerekçesi seans sınırıdır;
+    eklenen hareketin kaynağı (Maeo 2021 vb.) kesilen sete yazılmaz."""
+    b = kendi.bilgi_duzenle({"deneyim": 2, "seans": 2})
+    s = kendi.duzelt(kendi.cozumle(_iki_gun_17_set(), b), b)
+    assert {"uzun_pozisyon", "temel"} <= {g["olcut"] for d in s["degisiklikler"] if d["tur"] == "ekle"
+                                          for g in d["gerekce"]}
+    for d in s["degisiklikler"]:
+        if d["tur"] in ("set", "cikar"):
+            olcutler = [g["olcut"] for g in d["gerekce"]]
+            assert "uzun_pozisyon" not in olcutler and "temel" not in olcutler, (d["hareket"], olcutler)
+    kesilen = {d["hareket"]: [g["olcut"] for g in d["gerekce"]] for d in s["degisiklikler"] if d["tur"] == "set"}
+    assert kesilen["Bench press"] == ["sure"] and kesilen["Incline bench press"] == ["sure"]
+
+
+def _app_fonksiyonlari(adlar, govde, *arg):
+    """app.js'ten DOM kullanmayan fonksiyonları node'da çalıştırır; govde sonucu console.log'a JSON yazar."""
+    al = "".join(f"eval(src.match(/function {a}\\([^)]*\\) \\{{[\\s\\S]*?\\r?\\n\\}}\\r?\\n/)[0]);" for a in adlar)
+    betik = ("const fs=require('fs');const {motor}=require(process.argv[1]);"
+             "const m=motor(JSON.parse(fs.readFileSync(process.argv[2])));"
+             "const src=fs.readFileSync(process.argv[3],'utf8');" + al + govde)
+    r = subprocess.run(["node", "-e", betik, str(KOK / "docs" / "yerel.js"), str(KOK / "docs" / "veri" / "atafit.json"),
+                        str(KOK / "docs" / "app.js"), *arg], capture_output=True, text=True, encoding="utf-8")
+    assert r.returncode == 0, r.stderr[-2000:]
+    return json.loads(r.stdout)
+
+
+def test_secim_anahtarlari_satir_satir_ve_yenilemede_kalir():
+    """Aynı adlı iki satırın aynı değişikliği ayrı seçilir; uzun sıra anahtarı taslakta kesilmez; eklemenin seçimi
+    set sayısı değişince de kalır (tür + gün + hareket)."""
+    ham = json.dumps(_ham(("Sırt", [_h("Lat pulldown", 3, dinlenme="60 sn"), _h("Barbell row", 3), _h("Face pull", 3),
+                                    _h("Lat pulldown", 3, dinlenme="60 sn"), _h("Squat", 3), _h("Leg press", 3)]),
+                          ("Bacak", [_h("Leg extension", 3), _h("Squat", 4, "5"), _h("Hip thrust", 3)])), ensure_ascii=False)
+    # İtiş gününde izole hareketler başta: sıra değişikliği (eski anahtarda bütün ad listesi, 200 karakteri aşıyordu)
+    ham_sira = json.dumps(_ham(("İtiş", [_h("Lateral raise", 3, "12-15", "60 sn"), _h("Triceps pushdown", 3, "10-15", "60 sn"),
+                                         _h("Bench press", 3), _h("Incline dumbbell press", 3),
+                                         _h("Smith machine shoulder press", 3), _h("Pec deck (makinede fly)", 3, "12-15", "60 sn")]),
+                               ("Çekiş", [_h("Lat pulldown", 3), _h("Oturarak kablo row", 3)]),
+                               ("Bacak", [_h("Leg press", 3), _h("Romanian deadlift", 3), _h("Oturarak leg curl", 3),
+                                          _h("Ayakta calf raise", 3, "12-15", "60 sn")])), ensure_ascii=False)
+    govde = ("const bilgi=m.kendiBilgi({deneyim:2,seans:2}),p=m.kendiCozumle(JSON.parse(process.argv[4]),bilgi);"
+             "const ds=m.kendiDuzelt(p,bilgi).degisiklikler,a=kendiAnahtarlar(ds);"
+             "const lat=ds.map((d,i)=>[d,a[i]]).filter(([d])=>d.tur==='dinlenme'&&d.hareket==='Lat pulldown');"
+             "const sec=kendiSecimleriKoru([lat[1][1]],ds);"
+             "const b3=m.kendiBilgi({deneyim:2,seans:3}),ds3=m.kendiDuzelt(m.kendiCozumle(JSON.parse(process.argv[5]),b3),b3).degisiklikler;"
+             "const a3=kendiAnahtarlar(ds3),sira=ds3.map((d,i)=>[d,a3[i]]).filter(([d])=>d.tur==='sira').map(x=>x[1]);"
+             "const sec3=kendiSecimleriKoru(kendiDuzgun({gunler:[],bilgi:{},kapali:sira}).kapali,ds3);"
+             "const t=kendiDuzgun({gunler:[],bilgi:{},kapali:sira});"
+             "const ek=e=>kendiAnahtarlar([{id:'d1',tur:'ekle',gun:0,gun_ad:'A',hareket:'Lateral raise',eski:null,"
+             "yeni:{Hareket:'Lateral raise',Set:e}}])[0];"
+             "console.log(JSON.stringify({n:ds.length,tek:new Set(a).size,lat:lat.map(x=>x[0].id),"
+             "sec:lat.map(x=>sec.has(x[0].id)),sira,kalan:t.kapali,sira_secili:ds3.filter(d=>d.tur==='sira').map(d=>sec3.has(d.id)),"
+             "ek:[ek(3),ek(2)]}))")
+    o = _app_fonksiyonlari(["kendiAnahtarlar", "kendiSecimleriKoru", "kendiDuzgun"], govde, ham, ham_sira)
+    assert len(o["lat"]) == 2 and o["tek"] == o["n"]
+    assert o["sec"] == [True, False]
+    assert o["sira"] and o["kalan"] == o["sira"] and o["sira_secili"] == [False] * len(o["sira"])
+    assert o["ek"][0] == o["ek"][1]
+
+
+def test_tek_gunluk_program_haftada_4_ve_ustu_art_arda_sayilir():
+    """Tek günlük döngü haftada 4+ kez yapılınca gün kendisiyle komşu (son gün ilk günle komşu kuralı): aynı ağır
+    kalıplar art arda yüklenir. Haftada 3'te seanslar arasında dinlenme var. Site programı (art_arda verilmez) aynı kalır."""
+    ham = _ham(("Tüm vücut", [_h("Squat", 5, "5"), _h("Bench press", 5, "5"), _h("Romanian deadlift", 3)]))
+    sonuc = {}
+    for seans in (3, 5):
+        b = kendi.bilgi_duzenle({"deneyim": 2, "seans": seans})
+        d = kendi.denetle(kendi.cozumle(ham, b), b)
+        sonuc[seans] = next(o for o in d["olcutler"] if o["id"] == "toparlanma")
+    assert sonuc[3]["gecti"] and not sonuc[5]["gecti"]
+    assert "squat" in sonuc[5]["detay"] and "Tüm vücut" in sonuc[5]["detay"]
+    assert denetim._toparlanma(kendi.cozumle(ham, kendi.bilgi_duzenle({"deneyim": 2, "seans": 5}))["gunler"], 5)[0]
+
+
+def test_programimi_duzenle_takip_saatini_korur():
+    """Programımı düzenle'de başlangıç tarihi ve döngü kalır (hafif hafta kaymaz); deneyim başlangıçtaki hâliyle
+    saklanır, ilerleme yuvarlanıp kaybolmaz. Yeni girilen programda takip bugünden başlar."""
+    ham = json.dumps(_ham(("Üst", [_h("Bench press", 3), _h("Lat pulldown", 3)]),
+                          ("Alt", [_h("Squat", 3, "5"), _h("Oturarak leg curl", 3)])), ensure_ascii=False)
+    govde = ("const ham=JSON.parse(process.argv[4]),b0=m.kendiBilgi({deneyim:0.5,seans:3});"
+             "const eski=m.kendiTakipProgrami(m.kendiDisari(m.kendiCozumle(ham,b0)),b0,'2026-11-01');eski.dongu=2;"
+             "const seanslar=[];for(let i=0;i<9;i++)seanslar.push({tarih:`2026-11-${String(2+i*2).padStart(2,'0')}`,gun:i%2,hareketler:[]});"
+             "const v={program:eski,seanslar};"
+             "const al=(dy,kaynak)=>{const b=m.kendiBilgi({deneyim:Number(dy),seans:3}),uyg=m.kendiCozumle(ham,b);"
+             "const t={kaynak,bilgi:{deneyim:dy,seviye_yil:'0.6'},gunler:[{kaynak:0},{kaynak:1}]};"
+             "const r=kendiTakipHazirla(m,JSON.parse(JSON.stringify(v)),t,b,uyg,'2026-11-22');"
+             "return {baslangic:r.program.baslangic,dongu:r.program.dongu,deneyim:r.program.bilgi.deneyim,gun:r.seanslar.map(s=>s.gun)}};"
+             "console.log(JSON.stringify({ilerleme:kendiIlerleme(m,v,'2026-11-22'),ayni:al('0.6','takip'),"
+             "degisti:al('2','takip'),yeni:al('0.6',null)}))")
+    o = _app_fonksiyonlari(["kendiIlerleme", "kendiTakipHazirla"], govde, ham)
+    assert o["ilerleme"] == pytest.approx(3 / 52)
+    assert o["ayni"] == {"baslangic": "2026-11-01", "dongu": 2, "deneyim": 0.5, "gun": [0, 1] * 4 + [0]}
+    assert o["degisti"]["baslangic"] == "2026-11-01" and o["degisti"]["deneyim"] == pytest.approx(2 - 3 / 52)
+    assert o["yeni"]["baslangic"] == "2026-11-22" and o["yeni"]["dongu"] == 1 and o["yeni"]["deneyim"] == 0.6
+    assert set(o["yeni"]["gun"]) == {9}
+
+
+def test_eklenen_hareket_kasin_gunune_ust_gunune_bacak_girmez():
+    """Hip thrust yapamayan Üst/Alt programında kalça açığı Alt günlerinde kapanır; kası (ya da komşu kası) çalıştıran
+    gün varken alakasız güne (Üst'e Bulgarian split squat) hareket eklenmez."""
+    ham = _ham(("Üst 1", [_h("Bench press", 3), _h("Barbell row", 3)]), ("Alt 1", [_h("Squat", 3), _h("Yatarak leg curl", 3)]),
+               ("Üst 2", [_h("Military press (ayakta barbell)", 3), _h("Lat pulldown", 3)]),
+               ("Alt 2", [_h("Romanian deadlift", 3), _h("Leg press", 3)]))
+    b = kendi.bilgi_duzenle({"deneyim": 2, "seans": 4, "kacinilan": ["hip_thrust"]})
+    s = kendi.duzelt(kendi.cozumle(ham, b), b)
+    bacak = {"ön bacak", "arka bacak", "kalça"}
+    for g in s["program"]["gunler"]:
+        if g["gun"].startswith("Üst"):
+            eklenen = [h["Hareket"] for h in g["hareketler"] if not h["_id"][0].isdigit()]
+            assert not [a for a in eklenen if set(denetim.KAS_KATKI[a][1]) & bacak], (g["gun"], eklenen)
+    assert _gecen(s["once"]) <= _gecen(s["sonra"])
+
+
+def test_turkce_buyuk_noktali_i_tanınır():
+    """Türkçe klavye baştaki i'yi İ yapar ("İncline bench press"); büyük harfle "BARFİKS" de tanınır, iki motorda aynı."""
+    adlar = ["İncline bench press", "BARFİKS", "İNCLİNE DUMBBELL PRESS", "incline bench press"]
+    beklenen = ["Incline bench press", "Barfiks (chin-up)", "Incline dumbbell press", "Incline bench press"]
+    assert [kendi.hareket_tani(a) for a in adlar] == beklenen
+    o = _app_fonksiyonlari([], "console.log(JSON.stringify(JSON.parse(process.argv[4]).map(a=>m.kendiTani(a))))",
+                           json.dumps(adlar, ensure_ascii=False))
+    assert o == beklenen

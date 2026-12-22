@@ -64,7 +64,12 @@ UZUN_EK = {
 }
 EK_KAS_BOLGE = {"ön kol": "kol", "iç bacak": "bacak", "boyun": "boyun"}
 _KAS_BOLGE = {k: b for b, kaslar in denetim.BOLGE_KAS.items() for k in kaslar}
-_KUCUK = {ad.casefold(): ad for ad in denetim.KAS_KATKI}
+def _katla(metin):
+    # Türkçe İ küçülünce i + birleşen nokta (U+0307) olur ("İncline"): nokta atılır
+    return metin.casefold().replace("\u0307", "")
+
+
+_KUCUK = {_katla(ad): ad for ad in denetim.KAS_KATKI}
 _TEKRAR = re.compile(r"(\d{1,2})(?:-(\d{1,2}))?")
 
 
@@ -74,7 +79,7 @@ def _ad(metin):
 
 def hareket_tani(ad):
     """Yazılan adı KAS_KATKI'daki harekete çevirir (büyük-küçük harf ve boşluk önemsiz, sonra eş adlar); yoksa None."""
-    a = _ad(ad).casefold()
+    a = _katla(_ad(ad))
     return _KUCUK.get(a) or ES_AD.get(a)
 
 
@@ -184,7 +189,7 @@ def cozumle(ham, bilgi):
             if kanonik:
                 bolge = bolge_bul(kanonik)
                 satir["Bölge"] = bolge + (" ⭐" if bolge in oncelikli else "")
-                if _KUCUK.get(yazilan.casefold()) == kanonik:
+                if _KUCUK.get(_katla(yazilan)) == kanonik:
                     satir["Ad"] = kanonik
                 else:
                     satir["_kilit"] = True
@@ -386,15 +391,24 @@ class _Duzeltici:
         return r
 
     @staticmethod
-    def _yer(liste, kas):
-        """Eklenecek hareket için günün sırası (küçük önce): kası doğrudan çalıştıran gün (baldır ve karın her gün),
-        sonra komşu kasın günü, sonra diğerleri; aynı sırada az hareketli gün önce (eklemeler günlere dağılsın)."""
+    def _yer_sirasi(liste, kas):
         seans = denetim.seans_hacmi(liste)
         if kas in program.HER_GUNE or seans[kas] >= 1:
-            sira = 0
-        else:
-            sira = 1 if any(seans[k] >= 1 for k in KOMSU_KAS[kas]) else 2
-        return sira * 100 + len(liste)
+            return 0
+        return 1 if any(seans[k] >= 1 for k in KOMSU_KAS[kas]) else 2
+
+    @classmethod
+    def _yer(cls, listeler, gi, kas, siki=False):
+        """Eklenecek hareket için günün sırası (küçük önce): kası doğrudan çalıştıran gün (baldır ve karın her gün),
+        sonra komşu kasın günü, sonra diğerleri; aynı sırada az hareketli gün önce (eklemeler günlere dağılsın).
+        Programda kası ya da komşu kasını çalıştıran gün varken diğer günler en sona kalır; siki=True'da hiç
+        eklenmez (None): Üst gününe bacak hareketi, kasın kendi günlerinde yer varken girmesin."""
+        sira = [cls._yer_sirasi(liste, kas) for liste in listeler]
+        if sira[gi] == 2 and min(sira) < 2:
+            if siki:
+                return None
+            return 300 + len(listeler[gi])
+        return sira[gi] * 100 + len(listeler[gi])
 
     def _bolge(self, ad):
         b = bolge_bul(ad)
@@ -411,10 +425,12 @@ class _Duzeltici:
         katki = {m: c for m, c in denetim.KAS_KATKI[yeni["Hareket"]][1].items() if m in denetim.KASLAR}
         hacim = denetim._dongu_hacmi(gunler)[0]
         adlar = [[h["Hareket"] for h in g["hareketler"]] for g in gunler]
+        listeler = [g["hareketler"] for g in gunler]
         adaylar = []
         for gi, g in enumerate(gunler):
             liste = g["hareketler"]
-            if any(h["Hareket"] == yeni["Hareket"] for h in liste) \
+            yer = self._yer(listeler, gi, kas)
+            if yer is None or any(h["Hareket"] == yeni["Hareket"] for h in liste) \
                     or program._komsu_agir(adlar, gi, yeni["Hareket"], self.art_arda):
                 continue
             seans = denetim.seans_hacmi(liste)
@@ -422,7 +438,7 @@ class _Duzeltici:
                 if not sinirsiz and any(seans[m] + c * n > denetim.SEANS_UST or hacim[m] + c * n > self.aralik[m][1]
                        for m, c in katki.items()):
                     continue
-                adaylar.append((self._yer(liste, kas), denetim.seans_suresi(liste + [dict(yeni, Set=n)]), gi, n))
+                adaylar.append((yer, denetim.seans_suresi(liste + [dict(yeni, Set=n)]), gi, n))
                 break
         if not adaylar:
             return False
@@ -440,9 +456,53 @@ class _Duzeltici:
     def _denge(self, q, aralik):
         b = self.b
         listeler = _listeler(q)
-        program.hacim_dengele(listeler, b["seviye"], b["oncelik"], lambda a, s=None: self._satir(a, s), False,
-                              self.kisisel, b["seans"], False, aralik=aralik,
-                              yer_sirasi=lambda gi, kas: self._yer(listeler[gi][1], kas), art_arda=self.art_arda)
+
+        def dengele(siki):
+            program.hacim_dengele(listeler, b["seviye"], b["oncelik"], lambda a, s=None: self._satir(a, s), False,
+                                  self.kisisel, b["seans"], False, aralik=aralik,
+                                  yer_sirasi=lambda gi, kas: self._yer([l for _, l in listeler], gi, kas, siki),
+                                  art_arda=self.art_arda)
+        # önce kasın kendi günleri (yeni hareket, sonra kası yarım çalıştıran harekete set), açık kalırsa diğer günler
+        dengele(True)
+        self._yarim(listeler, aralik)
+        dengele(False)
+
+    def _yarim(self, listeler, aralik):
+        """Kasın kendi günlerinde hacim dengesi açığı kapatamadıysa (günler dolu ya da hareket zaten orada) kası yarım
+        çalıştıran harekete set eklenir (ör. hip thrust yapamayana kalça için Bulgarian split squat):
+        açığı en büyük kas önce, en az setli hareket önce; haftalık üst sınır, seansta kas başına 11 set, seans süresi
+        ve set tavanı aşılmaz."""
+        b = self.b
+        sinir = denetim.sure_ust(self.kisisel)
+        set_ust = denetim.seans_set_ust(self.kisisel, b["seviye"])
+        while True:
+            seanslar = [denetim.seans_hacmi(liste) for _, liste in listeler]
+            haftalik = {k: sum(x[k] for x in seanslar) for k in denetim.KASLAR}
+            eksikler = sorted((k for k in denetim.KASLAR if haftalik[k] < aralik[k][0] - 1e-9),
+                              key=lambda k: (-(aralik[k][0] - haftalik[k]), denetim.KASLAR.index(k)))
+            aday = None
+            for kas in eksikler:
+                for gi, (_, liste) in enumerate(listeler):
+                    sure = denetim.seans_suresi(liste)
+                    for hi, h in enumerate(liste):
+                        kayit = denetim.KAS_KATKI.get(h["Hareket"])
+                        if not kayit or not 0 < kayit[1].get(kas, 0) < 1 or h["Set"] >= program.EN_FAZLA_SET \
+                                or h.get("_bilinmeyen"):
+                            continue
+                        katki = {m: c for m, c in kayit[1].items() if m in haftalik}
+                        if any(haftalik[m] + c > aralik[m][1] + 1e-9 or seanslar[gi][m] + c > denetim.SEANS_UST + 1e-9
+                               for m, c in katki.items()):
+                            continue
+                        if sure + denetim.set_suresi(h) > sinir + 1e-9 or denetim.seans_seti(liste) + 1 > set_ust:
+                            continue
+                        anahtar = (h["Set"], sure, gi, hi)
+                        if aday is None or anahtar < aday:
+                            aday = anahtar
+                if aday:
+                    break
+            if not aday:
+                return
+            listeler[aday[2]][1][aday[3]]["Set"] += 1
 
     def _eksik_etiketi(self):
         """Hacim dengesi satırının gerekçeleri (izinli olanlardan): çalıştırdığı kas haftalık hedefin altındaysa
@@ -462,6 +522,12 @@ class _Duzeltici:
     def _dinlenme_etiketi(alan, e, h, gerekce):
         # dinlenme birimi: uzayan dinlenme seansı sınırın üstüne taşırınca kesilen set süre yüzünden
         return ["dinlenme"] if alan == "Dinlenme" else ["sure"] if alan in ("Set", "cikar") else gerekce
+
+    @staticmethod
+    def _ekleme_etiketi(alan, e, h, gerekce):
+        # uzun pozisyon / temel kalıp eklemesi: eklenen satır birimin ölçütü, ona yer açmak için kesilen set ya da
+        # çıkarılan satır seans sınırı yüzünden (eklenen hareketin kaynağı kesintiye yazılmasın)
+        return ["sure"] if alan in ("Set", "cikar") else gerekce
 
     def _degistir(self, h, ad):
         h["Hareket"] = h["Ad"] = ad
@@ -622,7 +688,7 @@ class _Duzeltici:
                 if not self._ekle(q, a, kas, sinirsiz=True):
                     return False
                 self._tasma(q)
-            if self._dene_telafili(ekle, ["uzun_pozisyon"], basari):
+            if self._dene_telafili(ekle, ["uzun_pozisyon"], basari, self._ekleme_etiketi):
                 return
 
     def _temel(self):
@@ -643,7 +709,7 @@ class _Duzeltici:
                 if not self._ekle(q, a, TEMEL_KAS[k], sinirsiz=True):
                     return False
                 self._tasma(q)
-            self._dene_telafili(ekle, ["temel"], var)
+            self._dene_telafili(ekle, ["temel"], var, self._ekleme_etiketi)
 
     @staticmethod
     def _dogrudan(h, bolge):

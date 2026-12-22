@@ -87,3 +87,73 @@ console.log(JSON.stringify(o));
     assert o["aralik"] == [[5, 5], [8, 12], None]
     assert o["mesaj"] == takip.ilerleme_oner("Squat", "5", [])["mesaj"]
 
+
+# --- Kendi programı: tanıma, bilgiler, çözümleme, denetim ---------------------------------------------------------
+from atafit import kendi  # noqa: E402
+
+
+def _h(ad, s=2, tekrar="8-12", dinlenme="2 dk", **ek):
+    return {"ad": ad, "set": s, "tekrar": tekrar, "dinlenme": dinlenme, **ek}
+
+
+def _ham(*gunler):
+    return {"gunler": [{"gun": g, "hareketler": l} for g, l in gunler]}
+
+
+def _bilgi(**k):
+    return kendi.bilgi_duzenle({"seviye": 2, "hedef": "kas_kazanimi", "seans": 4, **k})
+
+
+def _olcut(d, i):
+    return next(o for o in d["olcutler"] if o["id"] == i)
+
+
+BES = [_h("Squat", 5, "5", "3-5 dk"), _h("Bench press", 5, "5", "3-5 dk"), _h("Barbell row", 5, "5", "3-5 dk")]
+AB = _ham(("A", [_h("Squat", 3, "5", "3-5 dk"), _h("Bench press", 3, "5", "3-5 dk"), _h("Barbell row", 3)]),
+          ("B", [_h("Deadlift", 3, "5", "3-5 dk"), _h("Military press (ayakta barbell)", 3), _h("Lat pulldown", 3)]))
+
+
+def test_kendi_tanima_ve_bilgi():
+    assert kendi.hareket_tani("  lat   PULLDOWN ") == "Lat pulldown"
+    assert kendi.hareket_tani("Pull-up") == "Barfiks (chin-up)"
+    assert kendi.hareket_tani("Cable crossover") == "Fly (makine veya kablo)"
+    assert kendi.hareket_tani("Shrug") is None
+    assert all(v in denetim.KAS_KATKI for v in kendi.ES_AD.values())
+    assert [kendi.seviye_bul(x) for x in (0.5, 2, 3)] == [1, 2, 3]
+    assert kendi.bolge_bul("Deadlift") == "sırt" and kendi.bolge_bul("Fly (makine veya kablo)") == "göğüs"
+    with pytest.raises(ValueError, match="2-6"):
+        kendi.bilgi_duzenle({"deneyim": 2, "seans": 7})
+    b = kendi.bilgi_duzenle({"deneyim": 2, "seans": 2, "seans_dk": 80, "oncelik": ["kol", "omuz"]})
+    assert b["seviye"] == 2 and b["seans_dk"] is None and b["oncelik"] == ["kol"]
+
+
+def test_kendi_cozumle_ve_denetim():
+    ham = _ham(("Üst", [_h("Pull-up", 3), _h("Bench press", 3), _h("Shrug", 3)]),
+               ("Alt", [_h("Squat", 3), _h("Yatarak leg curl", 3)]))
+    p = kendi.cozumle(ham, _bilgi())
+    assert p["bilinmeyen"] == ["Shrug"] and p["art_arda"] is True
+    pu = p["gunler"][0]["hareketler"][0]
+    assert (pu["Hareket"], pu["Ad"], pu["_kilit"], pu["Bölge"]) == ("Barfiks (chin-up)", "Pull-up", True, "sırt")
+    sh = p["gunler"][0]["hareketler"][2]
+    assert sh["_bilinmeyen"] and sh["Bölge"] == "" and denetim.seans_seti(p["gunler"][0]["hareketler"]) == 9
+    assert kendi.disari(p)[0]["hareketler"][0]["ad"] == "Pull-up"
+    # 3 gün 5x5 tüm vücut: haftada 3 antrenmanda art arda seans yok, toparlanma geçer; 4 günde geçmez
+    uc = kendi.cozumle(_ham(*[(f"{i}. gün", BES) for i in (1, 2, 3)]), _bilgi(seans=3, hedef="kuvvet"))
+    assert _olcut(kendi.denetle(uc, _bilgi(seans=3)), "toparlanma")["gecti"]
+    dort = kendi.cozumle(_ham(*[(f"{i}. gün", BES) for i in (1, 2, 3, 4)]), _bilgi(seans=4))
+    assert not _olcut(kendi.denetle(dort, _bilgi(seans=4)), "toparlanma")["gecti"]
+    # A/B dönüşümü haftada 3: deadlift 1,5 kez, not çıkar
+    d = kendi.denetle(kendi.cozumle(AB, _bilgi(seans=3)), _bilgi(seans=3))
+    assert not _olcut(d, "toparlanma")["gecti"] and any("iki haftada bir" in n for n in d["notlar"])
+    assert any("5 haftalık" in n for n in d["notlar"])
+    # benzer seçilen tanınmayan hareket: adı kalır, o hareket gibi sayılır
+    b = kendi.cozumle(_ham(("A", [_h("Kendi makinem", 3, benzer="Lat pulldown")])), _bilgi(seans=2))
+    r = b["gunler"][0]["hareketler"][0]
+    assert (r["Ad"], r["Hareket"], r["benzer"], r["_kilit"]) == ("Kendi makinem", "Lat pulldown", "Lat pulldown", True)
+    assert b["bilinmeyen"] == [] and kendi.disari(b)[0]["hareketler"][0]["benzer"] == "Lat pulldown"
+    for bozuk, metin in ((_ham(("A", [_h("Squat", 0)])), "set 1-10"), (_ham(*[(str(i), BES) for i in range(8)]), "7 gün"),
+                         (_ham(("A", [_h("Squat", 3, "abc")])), "8-12"), (_ham(("A", [_h("Squat", 3, "8-12", "10 dk")])), "listeden"),
+                         (_ham(("A", [])), "en az bir hareket"), ({"gunler": []}, "En az bir gün"),
+                         (_ham(("A", [_h("", 3)])), "adı boş")):
+        with pytest.raises(ValueError, match=metin):
+            kendi.cozumle(bozuk, _bilgi())

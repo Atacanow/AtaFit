@@ -349,3 +349,31 @@ def test_kendi_tarayici_python_ile_ayni(tmp_path):
     assert sec["hareketler"] == sorted(denetim.KAS_KATKI) and sec["dinlenme"] == kendi.DINLENME_SECENEKLERI
     assert sec["seans"] == [2, 6] and sec["gun_ust"] == 7 and sec["hareket_ust"] == 20
     assert {h["anahtar"] for h in sec["hedefler"]} == set(program.HEDEF_AYAR)
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node yok")
+def test_yedek_kendi_programi(tmp_path):
+    """app.js'teki yedekTemizle'yi node'da çalıştırır (DOM kullanmıyor)."""
+    betik = ("const fs=require('fs');const {motor}=require(process.argv[1]);"
+             "const m=motor(JSON.parse(fs.readFileSync(process.argv[2])));"
+             "const src=fs.readFileSync(process.argv[3],'utf8');"
+             "eval(src.match(/function yedekTemizle\\(v\\) \\{[\\s\\S]*?\\r?\\n\\}\\r?\\n/)[0]);"
+             "const bilgi=m.kendiBilgi({deneyim:2,seans:2}),p=m.kendiCozumle(JSON.parse(process.argv[4]),bilgi);"
+             "const tp=m.kendiTakipProgrami(m.kendiDisari(p),bilgi,'2026-12-22');"
+             "const v={program:tp,seanslar:[{tarih:'2026-12-01',gun:2,hareketler:[{ad:'Squat',setler:[{kg:80,tekrar:5}]}]}]};"
+             "const sonuc={ok:yedekTemizle(JSON.parse(JSON.stringify(v))),esle:m.gunEsle(v.seanslar,{0:0}),hatalar:[]};"
+             "for(const boz of [x=>{x.program.gunler[0].hareketler[0].set=0},x=>{x.program.gunler=Array(50).fill(x.program.gunler[0])},"
+             "x=>{x.program.kaynak='baska'},x=>{x.program.bilgi.seans_dk='çok'}]){const k=JSON.parse(JSON.stringify(v));boz(k);"
+             "try{yedekTemizle(k);sonuc.hatalar.push(false)}catch(e){sonuc.hatalar.push(true)}}"
+             "console.log(JSON.stringify(sonuc))")
+    ham = json.dumps(_ham(("Üst", [_h("Pull-up", 3, benzer=None)]), ("Alt", [_h("Squat", 3, "5")])), ensure_ascii=False)
+    o = json.loads(subprocess.run(["node", "-e", betik, str(KOK / "docs" / "yerel.js"), str(KOK / "docs" / "veri" / "atafit.json"),
+                                   str(KOK / "docs" / "app.js"), ham], capture_output=True, text=True, check=True,
+                                  encoding="utf-8").stdout)
+    assert o["ok"]["program"]["kaynak"] == "kendi" and o["ok"]["program"]["profil"] is None
+    assert o["ok"]["program"]["bilgi"]["deneyim"] == 2 and o["ok"]["program"]["hedef"] == "Kas kazanımı"
+    assert [h["ad"] for g in o["ok"]["program"]["gunler"] for h in g["hareketler"]] == ["Pull-up", "Squat"]
+    assert o["ok"]["seanslar"][0]["gun"] == 2          # program 2 günlük, eski seans 3. güne ait: yedek yine yüklenir
+    assert o["esle"][0]["gun"] == 9 and o["hatalar"] == [True, True, True, True]
+    app = (KOK / "docs" / "app.js").read_text(encoding="utf-8")
+    assert 'p.kaynak === "kendi"' in app

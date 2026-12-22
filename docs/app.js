@@ -1369,7 +1369,8 @@ async function takipCiz(durum = "") {
   const p = v.program, hb = haftaBilgisi(p), sonSeans = v.seanslar[v.seanslar.length - 1];
   if (takipGun == null || takipGun >= p.gunler.length) takipGun = sonSeans ? (sonSeans.gun + 1) % p.gunler.length : 0;
   const g = p.gunler[takipGun];
-  const eskiProgram = !["İtiş|Çekiş|Bacak", "Tüm vücut"].includes(p.gunler.map(x => x.gun).join("|"));
+  // kendi programı bölünmüş olabilir: "Program güncellendi" uyarısı yalnızca sitenin eski bölünmüş programlarında
+  const eskiProgram = !(p.kaynak === "kendi" || ["İtiş|Çekiş|Bacak", "Tüm vücut"].includes(p.gunler.map(x => x.gun).join("|")));
   let yeniDongu = null;
   if (!eskiProgram) { try { yeniDongu = yeniDonguHazirla(m, p, hb, v.seanslar); } catch { yeniDongu = null; } }
   const buHafta = v.seanslar.filter(s => haftaNo(p, s.tarih) === hb.no).length;
@@ -1563,18 +1564,26 @@ function yedekTemizle(v) {
         rir: sayi(m.rir, 0, 5, true), deload: m.deload === true,
       })) : hata(),
       baslangic: tarih(p.baslangic), seans: secimli(p.seans, x => sayi(x, 1, 7, true)),
-      profil: secimli(p.profil, x => sade(nesne(x))), dongu: secimli(p.dongu, x => sayi(x, 1, 1000, true)),
+      profil: p.profil === null ? null : secimli(p.profil, x => sade(nesne(x))), dongu: secimli(p.dongu, x => sayi(x, 1, 1000, true)),
+      // kendi programı: kişinin girdiği bilgiler (Programımı düzenle'de geri gelir)
+      kaynak: secimli(p.kaynak, x => (x === "kendi" ? x : hata())),
+      bilgi: secimli(p.bilgi, x => (nesne(x), {
+        deneyim: secimli(x.deneyim, y => sayi(y, 0, 60)), hedef: secimli(x.hedef, y => metin(y, 40)),
+        seans_dk: secimli(x.seans_dk, y => sayi(y, 20, 180, true)), seans_set: secimli(x.seans_set, y => sayi(y, 6, 40, true)),
+        kacinilan: dizi(x.kacinilan ?? [], 60).map(y => metin(y, 40)),
+      })),
       oncelik: dizi(p.oncelik ?? [], 10).map(x => metin(x, 40)),
       gunler: (dizi(p.gunler, 7).length ? p.gunler : hata()).map(g => (nesne(g), {
         gun: metin(g.gun, 60),
         hareketler: dizi(g.hareketler, 20).map(h => (nesne(h), {
           ad: metin(h.ad), set: sayi(h.set, 1, 10, true), tekrar: metin(h.tekrar, 40),
           dinlenme: secimli(h.dinlenme, x => metin(x, 40)) ?? "", superset: secimli(h.superset, x => metin(x, 10)) ?? "",
+          benzer: secimli(h.benzer, x => metin(x)),
         })),
       })),
     };
   }
-  if (program && seanslar.some(s => s.gun >= program.gunler.length)) hata();
+  // program değişince eski seanslar başka güne ait kalabilir (gün 9: programda olmayan gün); yedek yine yüklenir
   return { program, seanslar };
 }
 

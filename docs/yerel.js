@@ -1907,6 +1907,20 @@
       return p;
     }
 
+    // Takip programı: kendi programı 5 haftalık döngüyle izlenir; profil yok, döngü sonunda site programı kurulmaz
+    function kendiTakipProgrami(gunler, bilgi, baslangic) {
+      return { kaynak: "kendi", hedef: K.hedef_ayar[bilgi.hedef].ad, seviye: bilgi.seviye, mezosiklus: mezosiklus(bilgi.seviye),
+               baslangic, seans: bilgi.seans, profil: null, dongu: 1, oncelik: [...bilgi.oncelik],
+               bilgi: { deneyim: bilgi.deneyim, hedef: bilgi.hedef, seans_dk: bilgi.seans_dk, seans_set: bilgi.seans_set,
+                        kacinilan: [...bilgi.kacinilan] },
+               gunler: kopya(gunler) };
+    }
+    // Program değişince eski seansların günü: eslesme[eskiGun] = yeniGun; eşi olmayan seans 9 (programda olmayan gün)
+    const gunEsle = (seanslar, eslesme) => seanslar.map(s => {
+      const g = al(eslesme || {}, String(s.gun));
+      return { ...s, gun: tamMi(g) && g >= 0 && g <= 9 ? g : 9 };
+    });
+
     const kendiSecenekler = () => ({
       hareketler: kodSirala(Object.keys(D.kas_katki)), dinlenme: [...KD.dinlenme_secenekleri], seans: [...KD.seans_araligi],
       sure: [...KD.sure_sinir], set: [...KD.set_sinir], gun_ust: KD.gun_ust, hareket_ust: KD.hareket_ust,
@@ -1935,6 +1949,7 @@
       kisiselSecenekler: () => ({ set_tavanlari: K.set_tavanlari, seans_sureleri: K.seans_sureleri, seans_set_secenekleri: K.seans_set_secenekleri }),
       hareketSatiri: satir, seansSuresi, toplamSet, supersetAta, gorunenKacinilan,
       kendiTani, seviyeBul, kendiBilgi, kendiCozumle, kendiDenetle, kendiDuzelt, kendiUygula, kendiDisari, kendiSecenekler,
+      kendiTakipProgrami, gunEsle,
       kaynaklar: () => Object.entries(B.kaynaklar).map(([id, v]) => ({ id, ...v })),
       olcutler: () => D.olcutler,
       testler: () => Object.entries(K.kan_referans).map(([anahtar, r]) => ({ anahtar, ad: r.ad, birim: r.birim })),

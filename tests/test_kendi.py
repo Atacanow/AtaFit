@@ -377,3 +377,13 @@ def test_yedek_kendi_programi(tmp_path):
     assert o["esle"][0]["gun"] == 9 and o["hatalar"] == [True, True, True, True]
     app = (KOK / "docs" / "app.js").read_text(encoding="utf-8")
     assert 'p.kaynak === "kendi"' in app
+
+
+def test_kendi_arayuz_metinleri():
+    app = (KOK / "docs" / "app.js").read_text(encoding="utf-8")
+    for metin in ("Kendi programımı gir", "Programımı düzenle", "Bunu yapamıyorum", "Bu programla takibe başla",
+                  "Şuna benzer", "seçtiklerinle", "atafit_kendi_taslak_v1"):
+        assert metin in app, metin
+    assert app.count('class="yardim"') >= 4             # editörün dört "?" düğmesi (sihirbazınkiler index.html'de)
+    # editörün seçim düğmeleri sihirbazın belge genelindeki seçicilerine karışmamalı (profilTopla .bolge ve [data-kacin] okur)
+    assert 'class="kendi-bolge"' in app and "data-kacinma=" in app

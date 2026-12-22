@@ -356,7 +356,7 @@ const atif = ids => ids.map(id => {
 }).join(" ");
 
 const HACIM_TAVAN = 26;
-function hacimBolumu(b) {
+function hacimBolumu(b, ipucu = true) {
   const yuzde = v => `${Math.min(v, HACIM_TAVAN) / HACIM_TAVAN * 100}%`;
   const satirlar = b.hacim.map((h, i) => `
     <div class="hacim-satir ${h.durum}">
@@ -371,7 +371,7 @@ function hacimBolumu(b) {
   return `<h2>Kas başına haftalık set</h2>
     <p class="kucuk">Doğrudan çalışan set 1, yardımcı olarak çalışan set 0,5 sayılır. Kesik çizgili bant; seviyen, gün sayın ve önceliklerine göre hedef aralık.</p>
     <div class="hacim">${satirlar}</div>
-    ${dusuk.length ? `<p class="ipucu">Hedefin altında kalanlar: ${dusuk.map(h => `${kacis(h.kas)} (${h.set}/${h.alt})`).join(", ")}. Haftaya bir gün eklersen program bu açığı kapatır.</p>` : ""}
+    ${ipucu && dusuk.length ? `<p class="ipucu">Hedefin altında kalanlar: ${dusuk.map(h => `${kacis(h.kas)} (${h.set}/${h.alt})`).join(", ")}. Haftaya bir gün eklersen program bu açığı kapatır.</p>` : ""}
     <p class="kaynaklar-satir">Kaynak: ${atif(b.hacim_kaynak)}</p>${bulguAc("hacim")}`;
 }
 
@@ -1278,6 +1278,438 @@ function takibeAl(r) {
   const v = takipOku();
   v.program = takipProgrami(r, sonProfil, yerelTarih(), 1);
   takipYaz(v);
+  // açık kalmış kendi programı taslağı yeni programın önüne geçmesin (taslak silinmez, "Kendi programımı gir" sürdürür)
+  const t = kendiOku();
+  if (t && t.acik) { t.acik = false; kendiYaz(t); }
+}
+
+/* ------------------------------------------------ kendi programı */
+// Kişi kendi programını girer; site program ölçütleriyle denetler, hareketlerini koruyarak düzeltme önerir, kişi istediğini seçer.
+// Taslak ayrı anahtarda durur: sayfa yenilenince editör kaldığı yerden açılır. Alanlar yazıldığı gibi (metin) saklanır.
+const KENDI_TASLAK = "atafit_kendi_taslak_v1";
+const KENDI_TEKRAR = ["5", "6-8", "8-12", "10-15", "tükenişe kadar"];
+const SEVIYE_AD = { 1: "Başlangıç", 2: "Orta", 3: "İleri" };
+let kendiBellek = null, kendiSonuc = null;
+// ölçüt sayısı paketten (ölçüt eklenince metin eski sayıyı yazmasın)
+const olcutSayisi = () => (paketHam ? paketHam.kurallar.denetim.olcutler.length : "");
+
+// Saklanan taslak bu sitenin kendi yazdığı veridir; yine de eski ya da bozuk bir kopya editörü çökertmesin
+function kendiDuzgun(t) {
+  if (!t || typeof t !== "object" || !Array.isArray(t.gunler) || !t.bilgi || typeof t.bilgi !== "object") return null;
+  const b = t.bilgi, m = (x, n = 60) => (typeof x === "string" ? x : x == null ? "" : String(x)).slice(0, n);
+  const liste = x => (Array.isArray(x) ? x.filter(y => typeof y === "string").map(y => y.slice(0, 200)).slice(0, 100) : []);
+  return {
+    acik: !!t.acik, ekran: t.ekran === "sonuc" ? "sonuc" : "editor", kaynak: t.kaynak === "takip" ? "takip" : null,
+    kapali: liste(t.kapali), kacin_acik: !!t.kacin_acik,
+    bilgi: { deneyim: m(b.deneyim, 10), hedef: m(b.hedef, 40) || "kas_kazanimi", seans: Number.isInteger(b.seans) ? b.seans : 3,
+             seans_elle: !!b.seans_elle, oncelik: liste(b.oncelik), seans_dk: m(b.seans_dk, 10), seans_set: m(b.seans_set, 10),
+             kacinilan: liste(b.kacinilan), seviye: [1, 2, 3].includes(b.seviye) ? b.seviye : null, seviye_yil: m(b.seviye_yil, 10),
+             ilerleme: Number.isFinite(b.ilerleme) ? b.ilerleme : 0 },
+    gunler: t.gunler.filter(g => g && typeof g === "object").slice(0, 7).map(g => ({
+      gun: m(g.gun), kaynak: Number.isInteger(g.kaynak) ? g.kaynak : null,
+      hareketler: (Array.isArray(g.hareketler) ? g.hareketler : []).filter(h => h && typeof h === "object").slice(0, 20)
+        .map(h => ({ ad: m(h.ad), set: m(h.set, 10), tekrar: m(h.tekrar, 20), dinlenme: m(h.dinlenme, 20), benzer: m(h.benzer) })) })),
+  };
+}
+function kendiOku() {
+  if (kendiBellek) return kendiBellek;
+  try { const v = localStorage.getItem(KENDI_TASLAK); if (v) kendiBellek = kendiDuzgun(JSON.parse(v)); } catch {}
+  return kendiBellek;
+}
+function kendiYaz(t) {
+  kendiBellek = t;
+  try { if (t) localStorage.setItem(KENDI_TASLAK, JSON.stringify(t)); else localStorage.removeItem(KENDI_TASLAK); } catch {}
+}
+
+const kendiSatirBos = () => ({ ad: "", set: "3", tekrar: "8-12", dinlenme: "2 dk", benzer: "" });
+const kendiGunBos = n => ({ gun: `${n}. gün`, kaynak: null, hareketler: [kendiSatirBos()] });
+// Haftalık antrenman, elle seçilmediyse gün sayısı (site 2-6 arasını denetleyebiliyor)
+const kendiSeans = t => (t.bilgi.seans_elle ? t.bilgi.seans : Math.min(6, Math.max(2, t.gunler.length)));
+// Sihirbazdan ya da takipten gelen seviye, deneyim değişmediği sürece geçerli; değişince seviye deneyimden bulunur
+const kendiVerilenSeviye = t => (t.bilgi.seviye && t.bilgi.seviye_yil === t.bilgi.deneyim ? t.bilgi.seviye : null);
+const kendiSeviye = t => kendiVerilenSeviye(t) || yerel.seviyeBul(Number(t.bilgi.deneyim) || 0);
+
+// Boş taslak; sihirbaz yapıldıysa deneyim, hedef, seviye, öncelik ve kişisel sınırlar oradan gelir
+function kendiBos() {
+  const p = sonProfil, k = (p && p.kisisel) || {}, yil = p && p.spor_yili != null ? String(p.spor_yili) : "";
+  return kendiDuzgun({ acik: true, ekran: "editor", kaynak: null, kapali: [],
+    bilgi: { deneyim: yil, hedef: p ? p.hedef : "kas_kazanimi", seans: 3, oncelik: p ? p.zayif_bolgeler : [],
+             seans_dk: k.seans_dk ? String(k.seans_dk) : "", seans_set: k.seans_set ? String(k.seans_set) : "",
+             kacinilan: k.kacinilan || [], seviye: sonRapor ? sonRapor.seviye.seviye : null, seviye_yil: yil },
+    gunler: [kendiGunBos(1)] });
+}
+
+// Takipteki kendi programından taslak. Takibe başladığından beri yapılan düzenli antrenman deneyime eklenir
+// (döngü yenilemesindeki duzenliHafta kuralı): 0,5 yıl giren kişi düzenli çalıştıkça yeni başlayan kurallarından çıkar.
+function kendiTakiptenTaslak() {
+  const v = takipOku(), p = v.program, b = p.bilgi || {}, m = yerel, sc = m.kendiSecenekler();
+  const gecen = Math.max(0, (Date.parse(yerelTarih()) - Date.parse(p.baslangic)) / 864e5 / 7);
+  const yapilan = v.seanslar.filter(s => s.tarih >= p.baslangic).length;
+  const hafta = m.duzenliHafta(yapilan, p.seans || p.gunler.length, gecen);
+  const yil = typeof b.deneyim === "number" ? Math.round((b.deneyim + hafta / 52) * 10) / 10 : null;
+  const seviye = Math.max(p.seviye || 1, yil === null ? 1 : m.seviyeBul(yil));
+  const hedef = b.hedef || (sc.hedefler.find(h => h.ad === p.hedef) || {}).anahtar || "kas_kazanimi";
+  return kendiDuzgun({ acik: true, ekran: "editor", kaynak: "takip", kapali: [],
+    bilgi: { deneyim: yil === null ? "" : String(yil), hedef, seans: p.seans || p.gunler.length, seans_elle: true, oncelik: p.oncelik || [],
+             seans_dk: b.seans_dk ? String(b.seans_dk) : "", seans_set: b.seans_set ? String(b.seans_set) : "",
+             kacinilan: b.kacinilan || [], seviye, seviye_yil: yil === null ? "" : String(yil),
+             ilerleme: yil === null ? 0 : Math.round((yil - b.deneyim) * 10) / 10 },
+    gunler: p.gunler.map((g, i) => ({ gun: g.gun, kaynak: i, hareketler: g.hareketler.map(h => ({
+      ad: h.ad, set: String(h.set), tekrar: h.tekrar, dinlenme: sc.dinlenme.includes(h.dinlenme) ? h.dinlenme : "2 dk",
+      benzer: h.benzer || "" })) })) });
+}
+
+// kaynak: null boş (ya da yarım kalan taslak), "takip" takipteki programla
+function kendiEditorAc(kaynak) {
+  let t = kaynak === "takip" ? kendiTakiptenTaslak() : kendiOku();
+  if (kaynak !== "takip" && (!t || t.kaynak !== null)) t = kendiBos();
+  t.acik = true; t.ekran = "editor";
+  kendiYaz(t); kendiSonuc = null;
+  kendiEditorCiz("baslik");
+  $("#takip").scrollIntoView({ behavior: hareketAz ? "auto" : "smooth" });
+}
+
+function kendiSatirHtml(h, gi, hi, n, sc) {
+  const yol = `g.${gi}.h.${hi}`, yer = `${gi + 1}. gün, ${hi + 1}. hareket`, ad = h.ad.trim();
+  const tanindi = !ad || yerel.kendiTani(ad);
+  return `<div class="kendi-satir">
+      <label class="k-ad"><span class="kendi-etiket">Hareket</span>
+        <input list="kendi-hareketler" maxlength="60" autocomplete="off" data-k="${yol}.ad" value="${kacis(h.ad)}" placeholder="Hareket adı" aria-label="${yer}: adı"></label>
+      <label class="k-set"><span class="kendi-etiket">Set</span>
+        <input type="number" inputmode="numeric" min="1" max="10" step="1" data-k="${yol}.set" value="${kacis(h.set)}" aria-label="${yer}: set"></label>
+      <label class="k-tekrar"><span class="kendi-etiket">Tekrar</span>
+        <input list="kendi-tekrarlar" maxlength="20" autocomplete="off" data-k="${yol}.tekrar" value="${kacis(h.tekrar)}" placeholder="8-12" aria-label="${yer}: tekrar"></label>
+      <label class="k-dinlenme"><span class="kendi-etiket">Dinlenme</span>
+        <select data-k="${yol}.dinlenme" aria-label="${yer}: dinlenme">${sc.dinlenme.includes(h.dinlenme) ? "" : `<option value="" selected>Seç</option>`}${sc.dinlenme.map(d =>
+          `<option ${d === h.dinlenme ? "selected" : ""}>${kacis(d)}</option>`).join("")}</select></label>
+      <span class="kendi-araclar k-arac">
+        <button type="button" class="kendi-ikon" data-is="h-yukari" data-g="${gi}" data-h="${hi}" data-k="h-yukari.${gi}.${hi}" aria-label="${yer}: yukarı taşı" ${hi === 0 ? "disabled" : ""}>↑</button>
+        <button type="button" class="kendi-ikon" data-is="h-asagi" data-g="${gi}" data-h="${hi}" data-k="h-asagi.${gi}.${hi}" aria-label="${yer}: aşağı taşı" ${hi === n - 1 ? "disabled" : ""}>↓</button>
+        <button type="button" class="kendi-ikon kendi-sil" data-is="h-sil" data-g="${gi}" data-h="${hi}" data-k="h-sil.${gi}.${hi}" aria-label="${yer}: sil" ${n === 1 ? "disabled" : ""}>✕</button>
+      </span>
+      ${tanindi ? "" : `<div class="kendi-benzer"><span class="kendi-tanima"><b>Tanınmadı</b><button type="button" class="yardim" aria-label="Yardım" data-yardim="Site bu hareketin hangi kasları çalıştırdığını bilmiyor. Benzerini seçersen o hareket gibi sayılır, adı seninki kalır. Seçmezsen sayılmaz ve dokunulmaz.">?</button></span>
+        <label><span>Şuna benzer:</span> <select data-k="${yol}.benzer" aria-label="${yer}: şuna benzer"><option value="">Sayma</option>${sc.hareketler.map(a =>
+          `<option ${a === h.benzer ? "selected" : ""}>${kacis(a)}</option>`).join("")}</select></label></div>`}
+    </div>`;
+}
+
+function kendiGunHtml(g, gi, n, sc) {
+  const ad = kacis(g.gun.trim() || `${gi + 1}. gün`);
+  return `<div class="kendi-gun">
+      <div class="kendi-gun-bas">
+        <label class="kendi-gun-etiket"><span class="gizli-etiket">${gi + 1}. günün adı</span>
+          <input class="kendi-gun-ad" maxlength="60" data-k="g.${gi}.gun" value="${kacis(g.gun)}" placeholder="${gi + 1}. gün"></label>
+        <span class="kendi-araclar">
+          <button type="button" class="kendi-ikon" data-is="gun-yukari" data-g="${gi}" data-k="gun-yukari.${gi}" aria-label="${ad} gününü yukarı taşı" ${gi === 0 ? "disabled" : ""}>↑</button>
+          <button type="button" class="kendi-ikon" data-is="gun-asagi" data-g="${gi}" data-k="gun-asagi.${gi}" aria-label="${ad} gününü aşağı taşı" ${gi === n - 1 ? "disabled" : ""}>↓</button>
+          <button type="button" class="ikincil-buton kucuk-buton tehlike" data-gun-sil="${gi}" data-k="gun-sil.${gi}" ${n === 1 ? "disabled" : ""}>Günü sil</button>
+        </span>
+      </div>
+      <div class="kendi-satir-bas" aria-hidden="true"><span>Hareket</span><span>Set</span><span>Tekrar</span><span>Dinlenme</span><span></span></div>
+      ${g.hareketler.map((h, hi) => kendiSatirHtml(h, gi, hi, g.hareketler.length, sc)).join("")}
+      <button type="button" class="ikincil-buton kucuk-buton kendi-ekle" data-is="h-ekle" data-g="${gi}" data-k="h-ekle.${gi}" ${g.hareketler.length >= sc.hareket_ust ? "disabled" : ""}>+ Hareket</button>
+    </div>`;
+}
+
+function kendiEditorHtml(t) {
+  const m = yerel, sc = m.kendiSecenekler(), b = t.bilgi, D = paketHam.kurallar.denetim;
+  const seans = kendiSeans(t), seviye = kendiSeviye(t), sinir = sc.oncelik_siniri[String(seans)] || 0;
+  const oncelik = b.oncelik.filter(x => sc.bolgeler.includes(x)).slice(0, sinir);
+  const nereden = kendiVerilenSeviye(t) ? (t.kaynak === "takip" ? "takipteki programından" : "sihirbazdan") : "deneyiminden";
+  const ilerleme = t.kaynak === "takip" && b.ilerleme > 0 && b.deneyim === b.seviye_yil
+    ? ` Takibe başladığından beri yaptığın düzenli antrenman deneyimine eklendi (+${tr(b.ilerleme)} yıl).` : "";
+  const gruplar = {};
+  m.hareketKatalog().forEach(h => { (gruplar[h.bolge] ||= []).push(h); });
+  return `<section class="kart genis-kart kendi-editor">
+    <h2 tabindex="-1" data-k="baslik">${t.kaynak === "takip" ? "Programını düzenle" : "Kendi programını gir"}</h2>
+    <p class="kucuk">Günlerini yaptığın sırayla yaz. Site programını ${olcutSayisi()} ölçütle denetler ve hareketlerini koruyarak düzeltme önerir; hangisini alacağını sen seçersin.</p>
+    <fieldset class="kendi-bilgi"><legend>Bilgilerin</legend>
+      <div class="kendi-alanlar">
+        <div class="kendi-alan"><label for="kendi-yil">Deneyim (yıl)</label>
+          <input id="kendi-yil" type="number" inputmode="decimal" min="0" max="60" step="0.1" data-k="b.deneyim" value="${kacis(b.deneyim)}" placeholder="ör. 1,5"></div>
+        <div class="kendi-alan"><label for="kendi-hedef">Hedef</label>
+          <select id="kendi-hedef" data-k="b.hedef">${sc.hedefler.map(h => `<option value="${kacis(h.anahtar)}" ${h.anahtar === b.hedef ? "selected" : ""}>${kacis(h.ad)}</option>`).join("")}</select></div>
+        <div class="kendi-alan"><span class="kendi-alan-ad"><label for="kendi-seans">Haftada kaç antrenman</label><button type="button" class="yardim" aria-label="Yardım" data-yardim="Gün sayından farklıysa program döngü olarak yapılır: 4 günlük programı haftada 3 kez yaparsan günler haftadan haftaya kayar. Site haftada 2-6 antrenmanlık programları denetleyebiliyor.">?</button></span>
+          <select id="kendi-seans" data-k="b.seans">${[2, 3, 4, 5, 6].map(n => `<option value="${n}" ${n === seans ? "selected" : ""}>${n}</option>`).join("")}</select></div>
+        <div class="kendi-alan"><span class="kendi-alan-ad"><label for="kendi-dk">Antrenmanda en fazla dk</label><button type="button" class="yardim" aria-label="Yardım" data-yardim="Hakemli bir kaynağı yok; pratik sınır. Daha uzun çalışıyorsan yükselt.">?</button></span>
+          <input id="kendi-dk" type="number" inputmode="numeric" min="20" max="180" step="5" data-k="b.seans_dk" value="${kacis(b.seans_dk || D.sure_ust)}"></div>
+        <div class="kendi-alan"><label for="kendi-set">Antrenmanda en fazla set</label>
+          <input id="kendi-set" type="number" inputmode="numeric" min="6" max="40" step="1" data-k="b.seans_set" value="${kacis(b.seans_set || (seviye === 1 ? D.baslangic_seans_set_ust : D.seans_set_ust))}"></div>
+      </div>
+      <p class="kendi-seviye">Seviye: <b>${SEVIYE_AD[seviye]}</b> (${nereden}).${ilerleme}</p>
+      <div class="kendi-oncelik"><span class="kendi-alan-ad">Öncelikli bölgeler<small>&nbsp;(isteğe bağlı, en çok ${sinir})</small><button type="button" class="yardim" aria-label="Yardım" data-yardim="Geride kalan bölgen. Düzeltme bu bölgeye set ekler ve hareketini seansın başına alır; diğer kaslarının setlerini kesmez.">?</button></span>
+        <div class="kendi-secimler">${BOLGELER.map(x => { const on = oncelik.includes(x); return `<button type="button" class="kendi-bolge" aria-pressed="${on}" data-oncelik="${x}" data-k="o.${x}" ${!on && oncelik.length >= sinir ? "disabled" : ""}>${kacis(buyukHarf(x))}</button>`; }).join("")}</div></div>
+      <details class="kendi-kacin" ${t.kacin_acik ? "open" : ""}><summary>Yapamadığın hareketler${b.kacinilan.length ? ` (${b.kacinilan.length})` : ""}</summary>
+        <p class="ipucu">Düzeltme bunları eklemez, yerine yedeğini önerir.</p>
+        ${Object.entries(gruplar).map(([bolge, liste]) => `<div class="kacinilan-grup"><span>${kacis(buyukHarf(bolge))}</span>
+          <div>${liste.map(h => `<button type="button" class="hap" aria-pressed="${b.kacinilan.includes(h.anahtar)}" data-kacinma="${kacis(h.anahtar)}" data-k="k.${kacis(h.anahtar)}">${kacis(h.ad)}</button>`).join("")}</div></div>`).join("")}
+      </details>
+    </fieldset>
+    <div class="kendi-gunler">${t.gunler.map((g, gi) => kendiGunHtml(g, gi, t.gunler.length, sc)).join("")}</div>
+    <div class="takip-butonlar"><button type="button" class="ikincil-buton kucuk-buton" data-is="gun-ekle" data-k="gun-ekle" ${t.gunler.length >= sc.gun_ust ? "disabled" : ""}>+ Gün ekle</button></div>
+    <div class="takip-butonlar">
+      <button type="button" class="ana-buton" data-is="denetle" data-k="denetle">Denetle</button>
+      <button type="button" class="ikincil-buton" data-is="vazgec" data-k="vazgec">Vazgeç</button>
+      <button type="button" class="ikincil-buton kucuk-buton tehlike" id="kendi-bastan" data-k="bastan">${t.kaynak === "takip" ? "Takipteki hâline dön" : "Baştan başla"}</button>
+    </div>
+    <p class="hata" id="kendi-durum" role="status"></p>
+    <datalist id="kendi-hareketler">${sc.hareketler.map(a => `<option value="${kacis(a)}"></option>`).join("")}</datalist>
+    <datalist id="kendi-tekrarlar">${KENDI_TEKRAR.map(a => `<option value="${kacis(a)}"></option>`).join("")}</datalist>
+  </section>`;
+}
+
+// Odak, yeniden çizimden sonra aynı data-k'li öğeye döner (ilk uygun anahtar)
+function kendiOdakla(kutu, anahtarlar) {
+  for (const k of [].concat(anahtarlar || [])) {
+    const el = kutu.querySelector(`[data-k="${CSS.escape(k)}"]`);
+    if (el && !el.disabled) { el.focus({ preventScroll: true }); return; }
+  }
+}
+const kendiAktif = kutu => (document.activeElement && kutu.contains(document.activeElement) ? document.activeElement.dataset.k : null);
+
+function kendiEditorCiz(odak = null, durum = "") {
+  const kutu = $("#takip-icerik"), t = kendiOku();
+  const once = odak || kendiAktif(kutu);
+  kutu.innerHTML = kendiEditorHtml(t);
+  const sec = $(".kendi-editor", kutu);
+  const yaz = (k, d) => { kendiDegerYaz(t, k, d); kendiYaz(t); };
+  sec.addEventListener("input", e => { if (e.target.dataset.k) yaz(e.target.dataset.k, e.target.value); });
+  sec.addEventListener("change", e => {
+    const k = e.target.dataset.k;
+    if (!k) return;
+    yaz(k, e.target.value);
+    // tanınma, seviye ve öncelik sınırı değişebilir: odak yerine oturunca yeniden çiz
+    if (/\.ad$|^b\.(deneyim|seans)$/.test(k)) setTimeout(() => kendiEditorCiz(), 0);
+  });
+  sec.addEventListener("click", e => {
+    const b = e.target.closest("[data-is],[data-oncelik],[data-kacinma]");
+    if (!b || b.disabled) return;
+    const g = Number(b.dataset.g), h = Number(b.dataset.h), gun = t.gunler[g];
+    const takas = (l, i, j) => { [l[i], l[j]] = [l[j], l[i]]; };
+    let odak = null;
+    if (b.dataset.oncelik) {
+      const x = b.dataset.oncelik, l = t.bilgi.oncelik;
+      t.bilgi.oncelik = l.includes(x) ? l.filter(y => y !== x) : [...l, x];
+      odak = `o.${x}`;
+    } else if (b.dataset.kacinma) {
+      const x = b.dataset.kacinma, l = t.bilgi.kacinilan;
+      t.bilgi.kacinilan = l.includes(x) ? l.filter(y => y !== x) : [...l, x];
+      odak = `k.${x}`;
+    } else switch (b.dataset.is) {
+      case "gun-ekle": t.gunler.push(kendiGunBos(t.gunler.length + 1)); odak = `g.${t.gunler.length - 1}.gun`; break;
+      case "gun-yukari": takas(t.gunler, g, g - 1); odak = [`gun-yukari.${g - 1}`, `gun-asagi.${g - 1}`]; break;
+      case "gun-asagi": takas(t.gunler, g, g + 1); odak = [`gun-asagi.${g + 1}`, `gun-yukari.${g + 1}`]; break;
+      case "h-ekle": gun.hareketler.push(kendiSatirBos()); odak = `g.${g}.h.${gun.hareketler.length - 1}.ad`; break;
+      case "h-yukari": takas(gun.hareketler, h, h - 1); odak = [`h-yukari.${g}.${h - 1}`, `h-asagi.${g}.${h - 1}`]; break;
+      case "h-asagi": takas(gun.hareketler, h, h + 1); odak = [`h-asagi.${g}.${h + 1}`, `h-yukari.${g}.${h + 1}`]; break;
+      case "h-sil": gun.hareketler.splice(h, 1); odak = [`g.${g}.h.${Math.min(h, gun.hareketler.length - 1)}.ad`, `h-ekle.${g}`]; break;
+      case "denetle": kendiDenetleBas(); return;
+      case "vazgec": t.acik = false; kendiYaz(t); takipCiz(); return;
+      default: return;
+    }
+    kendiYaz(t); kendiEditorCiz(odak);
+  });
+  $(".kendi-kacin", sec).addEventListener("toggle", e => { t.kacin_acik = e.target.open; kendiYaz(t); });
+  $$("[data-gun-sil]", sec).forEach(b => ikiAdimli(b, "Emin misin? Sil", () => {
+    const g = Number(b.dataset.gunSil);
+    t.gunler.splice(g, 1); kendiYaz(t); kendiEditorCiz([`g.${Math.min(g, t.gunler.length - 1)}.gun`, "gun-ekle"]);
+  }));
+  ikiAdimli($("#kendi-bastan", sec), "Emin misin? Taslak silinir", () => {
+    kendiYaz(t.kaynak === "takip" ? kendiTakiptenTaslak() : kendiBos()); kendiEditorCiz("baslik");
+  });
+  if (durum) $("#kendi-durum", sec).textContent = durum;
+  kendiOdakla(kutu, once);
+}
+
+// Editör alanı → taslak (anahtar: b.<alan>, g.<gün>.gun, g.<gün>.h.<satır>.<alan>)
+function kendiDegerYaz(t, k, deger) {
+  const p = k.split("."), d = String(deger);
+  if (p[0] === "b") {
+    if (p[1] === "seans") { t.bilgi.seans = Number(d); t.bilgi.seans_elle = true; }
+    else if (["deneyim", "hedef", "seans_dk", "seans_set"].includes(p[1])) t.bilgi[p[1]] = d.slice(0, 40);
+  } else if (p[0] === "g") {
+    const g = t.gunler[Number(p[1])];
+    if (!g) return;
+    if (p[2] === "gun") g.gun = d.slice(0, 60);
+    else if (p[2] === "h") {
+      const h = g.hareketler[Number(p[3])];
+      if (h && ["ad", "set", "tekrar", "dinlenme", "benzer"].includes(p[4])) h[p[4]] = d.slice(0, 60);
+    }
+  }
+}
+
+// Taslak → motor: bilgiler, sitenin program biçimi ve düzeltme önerisi. Hatalı alan mesajla durur.
+function kendiHesapla(t) {
+  const m = yerel, b = t.bilgi;
+  const yil = b.deneyim.trim() === "" ? NaN : Number(b.deneyim);
+  if (!Number.isFinite(yil) || yil < 0 || yil > 60) throw new Error("Deneyimini yıl olarak yaz (0-60 arası, ör. 1,5).");
+  const tam = (x, a, z, mesaj) => {
+    if (x.trim() === "") return null;
+    const n = Number(x);
+    if (!Number.isInteger(n) || n < a || n > z) throw new Error(mesaj);
+    return n;
+  };
+  const sc = m.kendiSecenekler();
+  const seans_dk = tam(b.seans_dk, sc.sure[0], sc.sure[1], `Antrenman süresi ${sc.sure[0]}-${sc.sure[1]} dk arası bir tam sayı olmalı.`);
+  const seans_set = tam(b.seans_set, sc.set[0], sc.set[1], `Bir antrenmandaki set ${sc.set[0]}-${sc.set[1]} arası bir tam sayı olmalı.`);
+  const bilgi = m.kendiBilgi({ deneyim: yil, seviye: kendiVerilenSeviye(t), hedef: b.hedef, seans: kendiSeans(t), oncelik: b.oncelik,
+                               seans_dk, seans_set, kacinilan: b.kacinilan });
+  const ham = { gunler: t.gunler.map(g => ({ gun: g.gun, hareketler: g.hareketler.map(h => ({
+    ad: h.ad, set: h.set.trim() === "" ? null : Number(h.set), tekrar: h.tekrar, dinlenme: h.dinlenme, benzer: h.benzer || null })) })) };
+  const prog = m.kendiCozumle(ham, bilgi);
+  return { bilgi, prog, duz: m.kendiDuzelt(prog, bilgi) };
+}
+
+function kendiDenetleBas() {
+  const t = kendiOku();
+  try { kendiSonuc = kendiHesapla(t); }
+  catch (e) {
+    $("#kendi-durum").textContent = e instanceof TypeError ? "Program denetlenemedi. Sayfayı yenileyip yeniden dene." : e.message;
+    return;
+  }
+  t.ekran = "sonuc"; kendiYaz(t);
+  kendiDenetleCiz();
+  $("#takip").scrollIntoView({ behavior: hareketAz ? "auto" : "smooth" });
+}
+
+// Seçimler değişiklik anahtarıyla saklanır: öneriler yeniden hesaplanınca (Bunu yapamıyorum, Şuna benzer) korunur
+const kendiAnahtar = d => [d.tur, d.gun ?? "", d.hareket ?? "", JSON.stringify(d.eski),
+  d.tur === "ekle" ? `${d.yeni.Hareket}:${d.yeni.Set}` : JSON.stringify(d.yeni)].join("|");
+const kendiSecimleriKoru = (kapali, degisiklikler) =>
+  new Set(degisiklikler.filter(d => !kapali.includes(kendiAnahtar(d))).map(d => d.id));
+
+function kendiDegisiklikYazi(d) {
+  const yer = d.gun_ad ? `${d.gun_ad} · ` : "";
+  switch (d.tur) {
+    case "set": return `${yer}${d.hareket}: ${d.eski} → ${d.yeni} set`;
+    case "tekrar": case "dinlenme": return `${yer}${d.hareket}: ${d.eski} → ${d.yeni}`;
+    case "ekle": return `${yer}${d.hareket} eklendi (${d.yeni.Set} set, ${d.yeni.Tekrar})`;
+    case "cikar": return `${yer}${d.hareket} çıkarıldı`;
+    case "degistir": return `${yer}${d.eski} → ${d.yeni}`;
+    case "sira": return `${yer}hareket sırası: ${d.yeni.join(" · ")}`;
+    case "gun_sirasi": return `Günlerin sırası: ${d.yeni.join(" · ")}`;
+    default: return "";
+  }
+}
+// Kas başına ölçütlerin ayrıntısı ("arka bacak 6/10, kalça 4/7") satırın hareketinin çalıştırdığı kaslara daraltılır
+const KAS_AYRINTILI = ["hacim_alt", "hacim_ust", "frekans", "seans_hacmi"];
+function kendiSatirKaslari(d, prog) {
+  let ad = d.tur === "ekle" ? d.yeni.Hareket : d.tur === "degistir" ? d.yeni : null;
+  if (!ad && d.satir) for (const g of prog.gunler) for (const h of g.hareketler) if (h._id === d.satir && !h._bilinmeyen) ad = h.Hareket;
+  const k = ad ? paketHam.kurallar.denetim.kas_katki[ad] : null;
+  return k ? Object.keys(k[1]) : [];
+}
+function kendiGerekce(d, prog) {
+  const kaslar = kendiSatirKaslari(d, prog);
+  return d.gerekce.map(g => {
+    let detay = g.detay || "";
+    if (KAS_AYRINTILI.includes(g.olcut) && kaslar.length) {
+      const parca = detay.split(", ").filter(x => kaslar.some(k => x.startsWith(`${k} `)));
+      if (parca.length) detay = parca.join(", ");
+      // hareketin kendi kası eksik değilse set azaltma ya da çıkarma, seans sınırında eksik kaslara yer açmak içindir
+      else if (d.tur === "cikar" || (d.tur === "set" && d.yeni < d.eski)) detay = `seans sınırında eksik kaslara yer açar (${detay})`;
+    } else if (g.olcut === "siralama" && d.gun_ad) {
+      // "Üst 1: Barbell row; Alt 2: Leg press" → yalnız bu günün hareketleri
+      const parca = detay.split("; ").filter(x => x.startsWith(`${d.gun_ad}: `)).map(x => x.slice(d.gun_ad.length + 2));
+      if (parca.length) detay = parca.join(", ");
+    }
+    return `${kacis(g.ad)}${detay ? `: ${kacis(detay)}` : ""}${g.kaynak.length ? ` ${atif(g.kaynak)}` : ""}`;
+  }).join("; ");
+}
+
+function kendiDenetleCiz(durum = "", odak = null) {
+  const kutu = $("#takip-icerik"), t = kendiOku(), m = yerel;
+  if (!kendiSonuc) {
+    try { kendiSonuc = kendiHesapla(t); }
+    catch (e) { t.ekran = "editor"; kendiYaz(t); kendiEditorCiz(null, e.message); return; }
+  }
+  const once = odak || kendiAktif(kutu);
+  const { bilgi, prog, duz } = kendiSonuc, ds = duz.degisiklikler, sc = m.kendiSecenekler();
+  const secili = kendiSecimleriKoru(t.kapali, ds);
+  const uyg = m.kendiUygula(prog, ds, [...secili]);
+  const canli = m.kendiDenetle(uyg, bilgi), ilk = duz.once, kalan = canli.olcutler.filter(o => !o.gecti);
+  const hacim = m._hacim(uyg.gunler, bilgi.seviye, bilgi.oncelik, uyg.kisisel, bilgi.seans, false);
+  const bil = prog.bilinmeyen, takipte = !!takipOku().program;
+  const liste = ds.map(d => {
+    const s = secili.has(d.id);
+    return `<li class="kendi-degisiklik ${s ? "" : "kapali"}">
+        <div class="kendi-degisiklik-ust"><label><input type="checkbox" data-d="${d.id}" data-k="d.${d.id}" ${s ? "checked" : ""}>
+          <span class="kendi-metin">${kacis(kendiDegisiklikYazi(d))}</span></label>
+          ${d.tur === "ekle" && d.anahtar ? `<button type="button" class="ikincil-buton kucuk-buton" data-yapamam="${kacis(d.anahtar)}" data-ad="${kacis(d.hareket)}" data-k="y.${d.id}" aria-label="Bunu yapamıyorum: ${kacis(d.hareket)}">Bunu yapamıyorum</button>` : ""}</div>
+        <small class="kendi-gerekce">${kendiGerekce(d, prog)}</small></li>`;
+  }).join("");
+  kutu.innerHTML = `<section class="kart genis-kart kendi-sonuc">
+      <div class="denetim-bas"><div><h2 tabindex="-1" data-k="baslik">Önerilen değişiklikler</h2>
+        <p class="kucuk">${ds.length ? "Hepsi seçili geldi; istemediğinin işaretini kaldır. Hareketlerin korunur, yalnız gereken yer değişir." : "Girdiğin program olduğu gibi denetlendi."}</p></div>
+        <p class="kendi-skor" aria-live="polite">Şu an <b>${ilk.gecen}/${ilk.toplam}</b><span> · seçtiklerinle </span><b class="${canli.tamam ? "tam" : ""}">${canli.gecen}/${canli.toplam}</b></p></div>
+      ${bil.length ? `<div class="kendi-bilinmeyen"><p><b>Tanınmayan ${bil.length} hareket sayılmadı; benzerini seçersen öneriler değişebilir.</b><button type="button" class="yardim" aria-label="Yardım" data-yardim="Site bu hareketlerin hangi kasları çalıştırdığını bilmiyor. Benzerini seçersen o hareket gibi sayılır, adı seninki kalır.">?</button></p>
+        <div class="kendi-secimler">${bil.map(a => `<label class="secici">${kacis(a)} · Şuna benzer <select data-benzer-ad="${kacis(a)}" data-k="bz.${kacis(a)}"><option value="">Sayma</option>${sc.hareketler.map(x =>
+          `<option>${kacis(x)}</option>`).join("")}</select></label>`).join("")}</div></div>` : ""}
+      ${ds.length ? `<ul class="kendi-degisiklikler">${liste}</ul>`
+        : ilk.tamam ? `<p class="basari">Programın bütün ölçütleri geçiyor; önerilecek değişiklik yok.</p>` : ""}
+      ${kalan.length ? `<div class="kendi-kalan"><h3>${secili.size === ds.length ? "Düzeltilemedi" : "Seçtiklerinle geçmeyen ölçütler"}</h3>
+        <ul class="notlar">${kalan.map(o => `<li><b>${kacis(o.ad)}</b>${o.detay ? `: ${kacis(o.detay)}` : ""} ${atif(o.kaynak)}</li>`).join("")}</ul></div>` : ""}
+      ${canli.notlar.length ? `<ul class="notlar kendi-notlar">${canli.notlar.map(n => `<li>${kacis(n)}</li>`).join("")}</ul>` : ""}
+      <div class="takip-butonlar">
+        <button type="button" class="ana-buton" id="kendi-basla" data-k="basla">Bu programla takibe başla</button>
+        <button type="button" class="ikincil-buton" id="kendi-don" data-k="don">Programa dön</button></div>
+      ${takipte ? `<p class="ipucu">Takipteki programın yerine geçer; kayıtların silinmez, aynı adlı hareketlerin geçmişi korunur.</p>` : ""}
+      <p class="basari" id="kendi-sonuc-durum" role="status">${kacis(durum)}</p>
+    </section>
+    <section class="kart genis-kart">${denetimBolumu(ilk)}<p class="ipucu">Girdiğin programın denetimi; seçtiklerinle skor yukarıda.</p></section>
+    <section class="kart genis-kart">${hacimBolumu({ hacim, hacim_kaynak: paketHam.kurallar.bilim.hacim_kaynak }, false)}</section>`;
+  const sec = $(".kendi-sonuc", kutu);
+  // öneriler yeniden hesaplanır; seçimler anahtarla korunur
+  const yeniden = mesaj => {
+    kendiYaz(t);
+    try { kendiSonuc = kendiHesapla(t); } catch (e) { t.ekran = "editor"; kendiYaz(t); kendiSonuc = null; kendiEditorCiz(null, e.message); return; }
+    kendiDenetleCiz(mesaj, "baslik");
+  };
+  sec.addEventListener("change", e => {
+    const x = e.target;
+    if (x.dataset.d) {
+      const d = ds.find(y => y.id === x.dataset.d), a = kendiAnahtar(d);
+      t.kapali = x.checked ? t.kapali.filter(y => y !== a) : [...t.kapali, a];
+      kendiYaz(t); kendiDenetleCiz();
+    } else if (x.dataset.benzerAd !== undefined) {
+      // aynı adlı bütün tanınmayan satırlar (prog satır kimliği "gün.satır" editördeki yeri)
+      for (const g of prog.gunler) for (const h of g.hareketler) {
+        if (!h._bilinmeyen || h.Ad !== x.dataset.benzerAd) continue;
+        const [gi, hi] = h._id.split(".").map(Number), satir = (t.gunler[gi] || { hareketler: [] }).hareketler[hi];
+        if (satir) satir.benzer = x.value;
+      }
+      yeniden(x.value ? `${x.dataset.benzerAd}, ${x.value} gibi sayıldı; öneriler yeniden hesaplandı.` : "");
+    }
+  });
+  sec.addEventListener("click", e => {
+    const b = e.target.closest("[data-yapamam]");
+    if (!b) return;
+    if (!t.bilgi.kacinilan.includes(b.dataset.yapamam)) t.bilgi.kacinilan = [...t.bilgi.kacinilan, b.dataset.yapamam];
+    yeniden(`${b.dataset.ad} yapamadıklarına eklendi; öneriler yeniden hesaplandı.`);
+  });
+  $("#kendi-basla", sec).addEventListener("click", kendiTakibeAl);
+  $("#kendi-don", sec).addEventListener("click", () => {
+    t.ekran = "editor"; kendiYaz(t); kendiSonuc = null;
+    kendiEditorCiz("baslik");
+    $("#takip").scrollIntoView({ behavior: hareketAz ? "auto" : "smooth" });
+  });
+  kendiOdakla(kutu, once);
+}
+
+// Seçilenler uygulanmış program takip programı olur. "Programımı düzenle"den gelindiyse eski seanslar korunan
+// günlerine eşlenir; silinen güne ait seans ve yeni girilen programdan önceki seanslar programda olmayan gün (9) olur.
+function kendiTakibeAl() {
+  const t = kendiOku(), m = yerel, { bilgi, prog, duz } = kendiSonuc;
+  const uyg = m.kendiUygula(prog, duz.degisiklikler, [...kendiSecimleriKoru(t.kapali, duz.degisiklikler)]);
+  const v = takipOku(), eslesme = {};
+  if (t.kaynak === "takip") uyg.gunler.forEach((g, j) => { const k = (t.gunler[g._gun] || {}).kaynak; if (Number.isInteger(k)) eslesme[k] = j; });
+  v.seanslar = m.gunEsle(v.seanslar, eslesme);
+  v.program = m.kendiTakipProgrami(m.kendiDisari(uyg), bilgi, yerelTarih());
+  const kaydedildi = takipYaz(v);
+  kendiYaz(null); kendiSonuc = null; takipGun = null;
+  takipCiz(kaydedildi ? "Programın takipte. Her seansta setlerini buraya yaz."
+    : "Bu tarayıcı kayıt tutmaya izin vermiyor; sayfa kapanınca kayıt kaybolur. Yedeği indir.");
+  $("#takip").scrollIntoView({ behavior: hareketAz ? "auto" : "smooth" });
 }
 
 // Döngü bitti: deneyim geçen süre kadar artar, öncelikler sırayla değişir, program aynı kurallarla yeniden kurulur.
@@ -1324,7 +1756,9 @@ function takipBos() {
   return `<div class="takip-bos kart">
       <h2>Önce programını oluştur</h2>
       <p>Programını hazırla ve raporun altındaki <b>Bu programla takibe başla</b> düğmesine bas. Program buraya gelir; her seansta setlerini yazarsın, bir sonraki ağırlığını biz söyleriz.</p>
+      <p>Kendi programın varsa onu gir: site ${olcutSayisi()} ölçütle denetler, hareketlerini koruyarak düzeltme önerir.</p>
       <div class="takip-butonlar"><button type="button" class="ana-buton" id="takip-git">Programımı oluştur</button>
+      <button type="button" class="ikincil-buton" id="kendi-gir">Kendi programımı gir</button>
       <label class="ikincil-buton dosya-buton">Yedekten yükle<input type="file" accept="application/json,.json" id="takip-ice"></label></div>
       <p class="hata" id="takip-ice-sonuc" role="status"></p>
     </div>`;
@@ -1336,7 +1770,7 @@ function setSatiri(h, i, k, o) {
       <input type="number" inputmode="decimal" min="0" max="1000" step="0.5" data-h="${i}" data-s="${k}" data-alan="kg" value="${o.kg ?? ""}" placeholder="kg"></label>
     <span class="carpi" aria-hidden="true">kg ×</span>
     <label><span class="gizli-etiket">${kacis(h.ad)}, ${k + 1}. set tekrar</span>
-      <input type="number" inputmode="numeric" min="0" max="100" step="1" data-h="${i}" data-s="${k}" data-alan="tekrar" placeholder="${kacis(/\d-\d/.test(h.tekrar) ? h.tekrar : "tekrar")}"></label>
+      <input type="number" inputmode="numeric" min="0" max="100" step="1" data-h="${i}" data-s="${k}" data-alan="tekrar" placeholder="${kacis(/^\d+(-\d+)?$/.test(h.tekrar) ? h.tekrar : "tekrar")}"></label>
     <span class="carpi" aria-hidden="true">tekrar</span></div>`;
 }
 
@@ -1360,20 +1794,27 @@ function ilerlemeGrafik(noktalar, ad) {
 async function takipCiz(durum = "") {
   const kutu = $("#takip-icerik"), v = takipOku(), m = await yerelHazir;
   if (!m) { kutu.innerHTML = `<p class="hata">Takip motoru yüklenemedi. Sayfayı yenile.</p>`; return; }
+  const taslak = kendiOku();
+  if (taslak && taslak.acik && (taslak.kaynak !== "takip" || (v.program && v.program.kaynak === "kendi"))) {
+    if (taslak.ekran === "sonuc") kendiDenetleCiz(); else kendiEditorCiz();
+    return;
+  }
   if (!v.program) {
     kutu.innerHTML = takipBos();
     $("#takip-git").addEventListener("click", () => sayfaAc("asistan"));
+    $("#kendi-gir").addEventListener("click", () => kendiEditorAc(null));
     $("#takip-ice").addEventListener("change", iceAktar);
     return;
   }
   const p = v.program, hb = haftaBilgisi(p), sonSeans = v.seanslar[v.seanslar.length - 1];
-  if (takipGun == null || takipGun >= p.gunler.length) takipGun = sonSeans ? (sonSeans.gun + 1) % p.gunler.length : 0;
+  if (takipGun == null || takipGun >= p.gunler.length)
+    takipGun = sonSeans && sonSeans.gun < p.gunler.length ? (sonSeans.gun + 1) % p.gunler.length : 0;
   const g = p.gunler[takipGun];
   // kendi programı bölünmüş olabilir: "Program güncellendi" uyarısı yalnızca sitenin eski bölünmüş programlarında
   const eskiProgram = !(p.kaynak === "kendi" || ["İtiş|Çekiş|Bacak", "Tüm vücut"].includes(p.gunler.map(x => x.gun).join("|")));
   let yeniDongu = null;
   if (!eskiProgram) { try { yeniDongu = yeniDonguHazirla(m, p, hb, v.seanslar); } catch { yeniDongu = null; } }
-  const buHafta = v.seanslar.filter(s => haftaNo(p, s.tarih) === hb.no).length;
+  const buHafta = v.seanslar.filter(s => s.tarih >= p.baslangic && haftaNo(p, s.tarih) === hb.no).length;
   const kartlar = g.hareketler.map((h, i) => {
     const gecmis = hareketGecmisi(v, h.ad);
     let o = m.ilerlemeOner(h.ad, h.tekrar, gecmis, hb.deload, hb.rir, h.set);
@@ -1435,6 +1876,12 @@ async function takipCiz(durum = "") {
     <section class="kart"><h2>Son seanslar</h2>
       ${gecmisListe ? `<ol class="seans-listesi">${gecmisListe}</ol>
         <button type="button" class="ikincil-buton kucuk-buton" id="son-sil">Son seansı sil</button>` : `<p class="ipucu">Henüz kayıt yok.</p>`}
+      <h3>Program</h3>
+      <p class="ipucu">${p.kaynak === "kendi" ? "Kendi girdiğin program. Değiştirirsen site yeniden denetler; kayıtların silinmez."
+        : `Kendi programın varsa gir: site ${olcutSayisi()} ölçütle denetler, hareketlerini koruyarak düzeltme önerir.`}</p>
+      <div class="takip-butonlar">${p.kaynak === "kendi"
+        ? `<button type="button" class="ikincil-buton kucuk-buton" id="kendi-duzenle">Programımı düzenle</button>`
+        : `<button type="button" class="ikincil-buton kucuk-buton" id="kendi-gir">Kendi programımı gir</button>`}</div>
       <h3>Yedekleme</h3>
       <p class="ipucu">Kayıtlar yalnızca bu tarayıcıda tutulur. Tarayıcı verisini silersen ya da başka cihaza geçersen kaybolur; ara sıra yedek al.</p>
       <div class="takip-butonlar">
@@ -1470,6 +1917,8 @@ async function takipCiz(durum = "") {
   });
   const secim = $("#takip-hareket");
   if (secim) secim.addEventListener("change", e => { takipHareket = e.target.value; takipCiz(); });
+  if (p.kaynak === "kendi") $("#kendi-duzenle").addEventListener("click", () => kendiEditorAc("takip"));
+  else $("#kendi-gir").addEventListener("click", () => kendiEditorAc(null));
   $("#takip-disa").addEventListener("click", disaAktar);
   $("#takip-ice").addEventListener("change", iceAktar);
   ikiAdimli($("#takip-sil"), "Emin misin? Hepsini sil", () => { takipYaz({ program: null, seanslar: [] }); takipGun = null; takipCiz(); });

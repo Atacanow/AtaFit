@@ -842,3 +842,77 @@ summary .yardim { margin-left: 6px; }
   border-radius: 0 99px 99px 0; background: var(--yuzey-2); font-size: 12.5px; }
 .hap-kutu .hap:only-child { border-radius: 99px; }
 @media (prefers-reduced-motion: reduce) { .yardim-balon, .yardim, .hap-bak { transition: none; } }
+
+/* ---------- kendi programı: Takip sayfasında gün gün editör ve denetim sonucu ---------- */
+.kendi-editor h2, .kendi-sonuc h2 { margin-top: 0; }
+.kendi-editor h2:focus, .kendi-sonuc h2:focus { outline: none; }
+.kendi-bilgi { border: 0; padding: 0; margin: 18px 0 0; min-width: 0; }
+.kendi-bilgi legend { font-size: 22px; font-weight: 800; padding: 0; }
+.kendi-alanlar { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px 16px; margin-top: 10px; }
+.kendi-alan { display: flex; flex-direction: column; justify-content: flex-end; gap: 5px; font-weight: 600; font-size: 14px; color: var(--celik); }
+.kendi-alan-ad { display: inline-flex; align-items: center; flex-wrap: wrap; font-weight: 600; font-size: 14px; color: var(--celik); }
+.kendi-alan-ad small { font-weight: 500; }
+.kendi-alan input, .kendi-alan select, .kendi-satir input, .kendi-satir select, .kendi-gun-ad, .kendi-benzer select {
+  width: 100%; min-width: 0; font: 600 15px var(--govde); color: var(--demir); background: var(--kagit);
+  padding: 8px 10px; border: 1.5px solid var(--cizgi); border-radius: 8px; }
+.kendi-alan input:focus, .kendi-alan select:focus, .kendi-satir input:focus, .kendi-satir select:focus, .kendi-gun-ad:focus, .kendi-benzer select:focus {
+  border-color: var(--mavi); outline: none; box-shadow: 0 0 0 3px rgba(31, 95, 191, .15); }
+.kendi-seviye { margin: 12px 0 0; font-size: 14px; color: var(--celik); }
+.kendi-seviye b { color: var(--demir); }
+.kendi-oncelik { margin-top: 14px; }
+.kendi-secimler { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.kendi-bolge { font: 700 16px var(--baslik); padding: 6px 14px; border-radius: 999px; cursor: pointer; border: 2px solid var(--cizgi); background: var(--kagit); color: var(--demir); }
+.kendi-bolge[aria-pressed=true] { background: var(--sari); border-color: var(--sari); }
+.kendi-bolge:disabled { opacity: .4; cursor: default; }
+.kendi-kacin { margin-top: 14px; }
+.kendi-kacin summary { cursor: pointer; font-weight: 600; color: var(--mavi); }
+.kendi-kacin .kacinilan-grup { margin-top: 8px; }
+.kendi-gunler { display: grid; gap: 16px; margin-top: 22px; }
+.kendi-gun { border: 1.5px solid var(--cizgi); border-radius: 14px; padding: 14px 16px; }
+.kendi-gun-bas { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.kendi-gun-etiket { flex: 1 1 220px; }
+.kendi-gun-ad { font: 700 20px var(--baslik); }
+.kendi-satir-bas, .kendi-satir { display: grid; grid-template-columns: minmax(0, 3fr) 72px minmax(0, 1.4fr) minmax(0, 1.3fr) 110px; gap: 8px; align-items: center; }
+.kendi-satir-bas { margin: 12px 0 4px; font-size: 13px; font-weight: 600; color: var(--celik); }
+.kendi-satir { padding: 6px 0; }
+.kendi-satir + .kendi-satir { border-top: 1px solid var(--cizgi); }
+.kendi-etiket { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.kendi-araclar { display: inline-flex; gap: 4px; align-items: center; }
+.kendi-ikon { width: 34px; height: 34px; padding: 0; border-radius: 8px; border: 1.5px solid var(--cizgi); background: var(--kagit); color: var(--demir); font-weight: 700; cursor: pointer; }
+.kendi-ikon:hover:not(:disabled) { border-color: var(--demir); }
+.kendi-ikon:disabled { opacity: .35; cursor: default; }
+.kendi-sil:hover:not(:disabled) { border-color: var(--kirmizi); color: var(--kirmizi); }
+.kendi-benzer { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; font-size: 14px; color: var(--celik); }
+.kendi-benzer label { display: inline-flex; align-items: center; gap: 8px; flex: 1 1 260px; }
+.kendi-benzer label span, .kendi-benzer-ad { white-space: nowrap; }
+.kendi-benzer label select { flex: 1 1 auto; width: auto; max-width: 360px; }
+.kendi-tanima { display: inline-flex; align-items: center; }
+.kendi-tanima b { color: var(--kirmizi); }
+.kendi-ekle { margin-top: 8px; }
+.kendi-skor { margin: 0; font: 700 20px var(--baslik); white-space: nowrap; }
+.kendi-skor b { font-size: 30px; }
+.kendi-skor b.tam { color: var(--yesil); }
+.kendi-bilinmeyen { margin-top: 14px; padding: 12px 14px; border-radius: 10px; background: var(--tebesir); }
+.kendi-bilinmeyen p { margin: 0; display: flex; align-items: center; }
+.kendi-bilinmeyen .secici { display: flex; flex-wrap: wrap; width: 100%; }
+.kendi-bilinmeyen .secici select { flex: 1 1 200px; min-width: 0; }
+.kendi-degisiklikler { list-style: none; padding: 0; margin: 16px 0 0; display: grid; gap: 8px; }
+.kendi-degisiklik { padding: 10px 14px; border: 1.5px solid var(--cizgi); border-radius: 10px; border-left: 5px solid var(--mavi); }
+.kendi-degisiklik.kapali { border-left-color: var(--cizgi); }
+.kendi-degisiklik-ust { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.kendi-degisiklik label { display: flex; align-items: flex-start; gap: 10px; flex: 1 1 260px; cursor: pointer; font-weight: 600; }
+.kendi-degisiklik.kapali .kendi-metin { color: var(--celik); text-decoration: line-through; }
+.kendi-gerekce { display: block; margin: 4px 0 0 28px; font-size: 13px; color: var(--celik); }
+.kendi-kalan h3 { margin: 18px 0 4px; }
+@media (max-width: 760px) {
+  .kendi-satir-bas { display: none; }
+  .kendi-gun { padding: 12px; }
+  .kendi-satir { grid-template-columns: minmax(0, .8fr) minmax(0, 1fr) minmax(0, 1.25fr); grid-template-areas: "ad ad ad" "set tekrar dinlenme" "arac arac arac"; padding: 10px 0; }
+  .kendi-satir select { padding: 8px 4px 8px 8px; }
+  .k-ad { grid-area: ad; } .k-set { grid-area: set; } .k-tekrar { grid-area: tekrar; } .k-dinlenme { grid-area: dinlenme; }
+  .k-arac { grid-area: arac; justify-content: flex-end; }
+  .kendi-etiket { position: static; width: auto; height: auto; overflow: visible; clip: auto; display: block; margin-bottom: 3px; font-size: 12px; font-weight: 600; color: var(--celik); }
+  .kendi-sonuc .denetim-bas { flex-direction: column; gap: 6px; }
+  .kendi-skor { white-space: normal; }
+  .kendi-gerekce { margin-left: 0; }
+}

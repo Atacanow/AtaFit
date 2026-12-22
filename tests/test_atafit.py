@@ -279,6 +279,36 @@ def test_site_metinleri_yeni_kurallarla_ayni():
     assert "en çok 3 gün" in metin and "leg press 4" in metin
 
 
+def test_her_oncelikli_bolge_bir_seansin_basinda():
+    """Kol, baldır ve göğüs öncelikli: baldır İtiş gününde olduğundan kol ve baldır İtiş'in ilk iki yerini alınca
+    yalnız İtiş'te çalışan göğüs açıkta kalıyordu. Paylaştırma, bütün bölgeleri yerleştiren sırayı bulur."""
+    from atafit import denetim
+    from atafit.program import mezosiklus, program_olustur
+    for zayif in (["kol", "baldır", "göğüs"], ["baldır", "kol", "göğüs"], ["kol", "göğüs", "baldır"]):
+        program, ayar = program_olustur(3, "kas_kazanimi", 6, zayif, {"seans_set": 16}, yas=30)
+        gunler = [{"gun": g, "hareketler": t.to_dict("records")} for g, t in program]
+        d = denetim.denetle({"gunler": gunler, "gun_sayisi": ayar["seans"], "mezosiklus": mezosiklus(3),
+                             "kisisel": ayar["kisisel"], "koruma": ayar["koruma"]}, 3, ayar["oncelik"])
+        o = next(x for x in d["olcutler"] if x["id"] == "oncelik")
+        assert "başında" not in o["detay"], (zayif, o["detay"])
+
+
+def test_cekis_gununde_bacak_hareketi_yok():
+    """Çekiş günü sırt, arka omuz ve pazu (kullanıcının kararı, 2026-12-17): kalça ve arka bacak açığı Çekiş'e
+    hareket eklenerek kapatılmaz (hip thrust, leg curl yok). Baldır ve karın her güne girebilir."""
+    import itertools
+    from atafit import denetim
+    from atafit.program import program_olustur
+    for sv, hedef, gun, zayif, kis in itertools.product((2, 3), ("kas_kazanimi", "kuvvet", "yag_yakma"), (3, 4, 5, 6),
+                                                       ([], ["kalça"], ["bacak"]), (None, {"seans_set": 14})):
+        program, _ = program_olustur(sv, hedef, gun, zayif, kis)
+        for g, t in program:
+            if g == "Çekiş":
+                for h in t.to_dict("records"):
+                    katki = denetim.KAS_KATKI.get(h["Hareket"], (None, {}))[1]
+                    assert not {"kalça", "arka bacak", "ön bacak"} & set(katki), (sv, hedef, gun, zayif, kis, h["Hareket"])
+
+
 def test_toparlanma_olcutu():
     """Aynı ağır kalıp (squat, kalça menteşesi, yatay itiş) art arda iki günde yüklenmez (Morán-Navarro 2017, Belcher
     2019); ağır deadlift haftada en fazla bir kez gelir."""
@@ -939,8 +969,8 @@ const m=motor(JSON.parse(fs.readFileSync(process.argv[3])));const Y=globalThis.A
 const p={yas:28,cinsiyet:'Erkek',kilo:84,boy_cm:180,yag_orani:16,dinlenik_nabiz:60,haftalik_gun:3,dinlenme_sn:120,su:3,
  spor_yili:4,hedef:'kas_kazanimi',zayif_bolgeler:[]};
 const r=m.yardimEt(p);
-const s=Y._uygula(m,r,[{tur:'degistir',gun:'Çekiş',hareket:'hip_thrust',yeni:'deadlift',kaynak:['pelland2026']},
-                       {tur:'degistir',gun:'Çekiş',hareket:'leg_curl_yat',yeni:'rdl',kaynak:['pelland2026']}]);
+const s=Y._uygula(m,r,[{tur:'degistir',gun:'Çekiş',hareket:'hammer',yeni:'deadlift',kaynak:['pelland2026']},
+                       {tur:'degistir',gun:'Çekiş',hareket:'preacher',yeni:'rdl',kaynak:['pelland2026']}]);
 console.log(JSON.stringify({u:s.uygulanan.length,red:s.reddedilen.map(d=>d.red),
  den:s.rapor.bilim.denetim.olcutler.filter(o=>!o.gecti).map(o=>o.id),gunler:r.program.gunler.map(g=>g.gun)}));
 """
@@ -1226,13 +1256,13 @@ def test_oncelik_koruma_programi():
     assert all(set_(t) <= 12 for _, t in program)
     program, _ = program_olustur(2, "kas_kazanimi", 4, ["bacak"], {"seans_dk": 30}, yas=25)
     sure = lambda t: D.seans_suresi(t.to_dict("records"))
-    assert all(sure(t) <= 30 for _, t in program)
+    assert all(sure(t) <= 30 + 1e-9 for _, t in program)       # kurucu gibi kayan nokta payı
     # süre sınırı koruma açıkken de kapalıyken de tutar: yük sıralaması süperset eşini bozunca seans uzamaz, her şey
     # 1 sete inmiş kısa kuvvet seansında son çare olarak çok eklemli hareket çıkar (kalıbın haftadaki son hareketi değil)
     for profil in SURE_SINIRI_PROFILLERI:
         for yas in (25, 65):
             program, ayar = program_olustur(*profil, yas=yas)
-            assert all(sure(t) <= profil[4]["seans_dk"] for _, t in program), (profil, yas)
+            assert all(sure(t) <= profil[4]["seans_dk"] + 1e-9 for _, t in program), (profil, yas)
             for _, t in program:
                 sirali = [_yuk(h) for h in t.to_dict("records") if "⭐" not in h["Bölge"] and not h["Süperset"]]
                 assert sirali == sorted(sirali, reverse=True), (profil, yas)
@@ -1310,7 +1340,7 @@ def test_koruma_raporu(ortam):
     assert sinirli in dar["program"]["notlar"]
     assert not any("yetmedi" in n for n in r["program"]["notlar"])
     # sınır seçmeyen kullanıcıda notu 17 setlik varsayılan seans sınırı tetikler: "seçtiğin sınırlar" denmez
-    sinirsiz = a.yardim_et(dict(p, haftalik_gun=4, spor_yili=2, zayif_bolgeler=["sırt", "bacak"], kisisel=None))
+    sinirsiz = a.yardim_et(dict(p, haftalik_gun=4, spor_yili=2, zayif_bolgeler=["bacak", "kalça"], kisisel=None))
     assert sinirsiz["seviye"]["seviye"] == 2 and sinirsiz["program"]["koruma"] is True
     assert ("Bir antrenman en fazla 17 çalışma setiyle sınırlı; bu sınır öncelikli bölgelerin her hareketine 3 set "
             "vermeye yetmedi. Daha az bölge seçmeyi dene.") in sinirsiz["program"]["notlar"]

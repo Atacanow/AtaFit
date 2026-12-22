@@ -17,6 +17,7 @@
   2 set, haftada en az 3 set (Bickel 2011); seans sınırı aşılırsa öncelikli setler en son kesilir.
 - Programın kalitesi atafit/denetim.py ile 900 simüle kullanıcıda ölçülür (scripts/simulasyon_testi.py).
 """
+import itertools
 import math
 
 import pandas as pd
@@ -111,10 +112,12 @@ TUKENISE_KADAR = {"lateral"}           # orta ve ileri seviyede son set tükeni�
 # bench + pec deck, omuzda Smith press, arka kolda skull crusher + pushdown, sırtta iki pulldown + row; dips ve
 # barfiks yok. Deadlift Çekiş gününde değil: ertesi günkü RDL ile kalça menteşesi art arda iki gün yüklenirdi
 # (aynı ağır kalıp için en az 48 saat, Morán-Navarro 2017; Belcher 2019).
+# Baldır İtiş, karın Çekiş gününde: Bacak günü seans sınırına dolduğunda kalça ve arka bacağın doğrudan
+# hareketlerine (hip thrust, leg curl) yer kalsın; kalça ve arka bacak Çekiş'e eklenmez (GUN_KASLARI).
 GUNLER = {
-    "İtiş": ["bench", "incline", "omuz_press", "pec_deck", "lateral", "skull", "pushdown"],
-    "Çekiş": ["lat", "lat_dar", "row", "ters_pec_deck", "preacher", "hammer"],
-    "Bacak": ["squat", "rdl", "leg_press", "leg_curl", "leg_ext", "calf", "karin"],
+    "İtiş": ["bench", "incline", "omuz_press", "pec_deck", "lateral", "skull", "pushdown", "calf"],
+    "Çekiş": ["lat", "lat_dar", "row", "ters_pec_deck", "preacher", "hammer", "karin"],
+    "Bacak": ["squat", "rdl", "leg_press", "leg_curl", "leg_ext"],
 }
 DONGU = ["İtiş", "Çekiş", "Bacak"]
 # Yeni başlayan: her seans aynı tüm vücut antrenmanı. ACSM 2009: yeni başlayana haftada 2-3 gün tüm vücut; orta
@@ -148,9 +151,10 @@ def dongu(seviye):
 def bacak_deadlift(seans):
     """Bacak günü haftada en çok bir kez geliyorsa (İtiş-Çekiş-Bacak, haftada en çok 3 seans) True."""
     return seans is not None and seans <= DEADLIFT_SEANS_UST
-# Hacim açığını kapatmak için eklenen hareket, kasın ait olduğu güne gider (deadlift çekiş gününde olduğu için
-# kalça menteşesi orada da olabilir). Baldır ve karın, kendi günü dolarsa herhangi bir güne eklenebilir.
-GUN_KASLARI = {"İtiş": ["göğüs", "omuz", "arka kol"], "Çekiş": ["sırt", "pazu", "omuz", "kalça", "arka bacak"],
+# Hacim açığını kapatmak için eklenen hareket, kasın ait olduğu güne gider. Çekiş günü sırt, arka omuz ve pazu:
+# kalça ve arka bacak yalnız Bacak gününde (kullanıcının kararı; Bacak günü doluysa hacim açığı raporda görünür).
+# Baldır ve karın, kendi günü dolarsa herhangi bir güne eklenebilir.
+GUN_KASLARI = {"İtiş": ["göğüs", "omuz", "arka kol"], "Çekiş": ["sırt", "pazu", "omuz"],
                "Bacak": ["ön bacak", "arka bacak", "kalça", "baldır", "karın"], "Tüm vücut": list(denetim.KASLAR)}
 HER_GUNE = ["baldır", "karın"]
 # Haftalık seans sınırı: başlangıçta en fazla 3 (ACSM 2009: yeni başlayanlara haftada 2-3 gün)
@@ -354,22 +358,34 @@ def _dogrudan(anahtar, bolge):
 def _oncelik_sirasi(gunler, zayif):
     """Weider öncelik ilkesi: her öncelikli bölgenin ilk hareketi en az bir seansta ilk iki sıraya alınır.
 
-    Seanslar sırayla paylaştırılır (bir seansta en fazla iki öncelikli hareket). Çok eklemli öncelikli hareket
-    seansı açar; tek eklemli olan, seansın ilk ağır hareketinden hemen sonra gelir.
+    Seanslar sırayla paylaştırılır (bir seansta en fazla iki öncelikli hareket). Seçilme sırası bir bölgeyi açıkta
+    bırakıyorsa (ör. kol ve baldır İtiş'i doldurunca yalnız İtiş'te çalışan göğüs), bütün bölgeleri yerleştiren ilk
+    sıra kullanılır; seans içinde hareketler yine seçilme sırasıyla dizilir. Çok eklemli öncelikli hareket seansı
+    açar; tek eklemli olan, seansın ilk ağır hareketinden hemen sonra gelir.
     """
-    tasinan = [[] for _ in gunler]
-    for b in zayif:
-        adaylar = [i for i, (_, liste) in enumerate(gunler)
-                   if any(HAREKETLER[_oge(o)[0]][1] == b for o in liste) and len(tasinan[i]) < 2]
-        if not adaylar:
-            continue
-        i = min(adaylar, key=lambda j: (len(tasinan[j]), j))
-        liste = gunler[i][1]
-        bolgede = [o for o in liste if HAREKETLER[_oge(o)[0]][1] == b]
-        # bölgenin kasını doğrudan çalıştıran ilk hareket (ör. sırt için deadlift değil barfiks)
-        o = next((o for o in bolgede if _dogrudan(_oge(o)[0], b)), bolgede[0])
-        if o not in tasinan[i]:
-            tasinan[i].append(o)
+    def paylastir(sira):
+        tasinan, yerlesen = [[] for _ in gunler], 0
+        for b in sira:
+            adaylar = [i for i, (_, liste) in enumerate(gunler)
+                       if any(HAREKETLER[_oge(o)[0]][1] == b for o in liste) and len(tasinan[i]) < 2]
+            if not adaylar:
+                continue
+            i = min(adaylar, key=lambda j: (len(tasinan[j]), j))
+            liste = gunler[i][1]
+            bolgede = [o for o in liste if HAREKETLER[_oge(o)[0]][1] == b]
+            # bölgenin kasını doğrudan çalıştıran ilk hareket (ör. sırt için deadlift değil barfiks)
+            o = next((o for o in bolgede if _dogrudan(_oge(o)[0], b)), bolgede[0])
+            yerlesen += 1
+            if o not in tasinan[i]:
+                tasinan[i].append(o)
+        return yerlesen, tasinan
+
+    en_iyi = None
+    for sira in itertools.permutations(zayif):
+        yerlesen, tasinan = paylastir(sira)
+        if en_iyi is None or yerlesen > en_iyi[0]:
+            en_iyi = (yerlesen, tasinan)
+    tasinan = [sorted(t, key=lambda o: zayif.index(HAREKETLER[_oge(o)[0]][1])) for t in en_iyi[1]]
     yeni = []
     for (ad, liste), onde in zip(gunler, tasinan):
         if not onde:
@@ -777,8 +793,8 @@ def hacim_dengele(gunler, seviye, zayif, satir=None, supersetler=False, kisisel=
 
 def _set_aktar(gunler, kas, haftalik, aralik, seanslar, sinir, koruma=False, ana_koru=False):
     """Seans süresi dolduğu için eksik kasa set eklenemiyorsa aynı seansta hedefinin üstünde kalan bir kastan set
-    alınır: veren hareketin çalıştırdığı her kas set alındıktan sonra da hedefinde kalmalı, öncelikli (⭐) hareketler
-    ve son setler verilmez; ana_koru açıkken (yeni başlayan, kişisel sınır yok) ana hareketin 3. seti de verilmez. Koruma açıkken alan öncelikli
+    alınır: veren hareketin çalıştırdığı her kas set alındıktan sonra da hedefinde kalmalı, öncelikli (⭐) hareket
+    yalnız öncelikli harekete verir, son setler verilmez; ana_koru açıkken (yeni başlayan, kişisel sınır yok) ana hareketin 3. seti de verilmez. Koruma açıkken alan öncelikli
     olmayan hareket 2 seti geçmez. Eksik kasların açığı her adımda küçüldüğü için döngü biter."""
     eps = 1e-9
     en = None
@@ -800,7 +816,12 @@ def _set_aktar(gunler, kas, haftalik, aralik, seanslar, sinir, koruma=False, ana
                     continue
                 for di, d in enumerate(liste):
                     dk = denetim.KAS_KATKI.get(d["Hareket"])
-                    if di == hi or not dk or "⭐" in d["Bölge"] or dk[1].get(kas, 0) > 0:
+                    # öncelikli (⭐) hareket yalnız öncelikli harekete verir ve öncelikli olmayanların altına inmez
+                    yildiz = "⭐" in d["Bölge"]
+                    if yildiz and ("⭐" not in h["Bölge"] or d["Set"] - 1 < max(
+                            [x["Set"] for x in liste if "⭐" not in x["Bölge"] and x["Bölge"] != "kardiyo"] or [1])):
+                        continue
+                    if di == hi or not dk or dk[1].get(kas, 0) > 0:
                         continue
                     # tek setli tek eklemli hareket tamamen verilebilir (kasın tek hareketi değilse)
                     if d["Set"] < 2 and (dk[0] != "tek" or _vazgecilmez(gunler, d)):

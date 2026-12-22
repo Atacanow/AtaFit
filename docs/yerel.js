@@ -359,17 +359,37 @@
       return (D.bolge_kas[bolge] || []).some(k => (kayit[1][k] || 0) >= 1);
     }
 
+    // itertools.permutations ile aynı sıra
+    function siralar(dizi) {
+      if (dizi.length <= 1) return [dizi.slice()];
+      const out = [];
+      dizi.forEach((x, i) => siralar([...dizi.slice(0, i), ...dizi.slice(i + 1)]).forEach(p => out.push([x, ...p])));
+      return out;
+    }
     function oncelikSirasi(gunler, zayif) {
-      const tasinan = gunler.map(() => []);
-      for (const b of zayif) {
-        const adaylar = gunler.map((g, i) => i).filter(i =>
-          gunler[i][1].some(o => K.hareketler[oge(o)[0]][1] === b) && tasinan[i].length < 2);
-        if (!adaylar.length) continue;
-        const i = adaylar.reduce((en, j) => (tasinan[j].length < tasinan[en].length ? j : en));
-        const bolgede = gunler[i][1].filter(o => K.hareketler[oge(o)[0]][1] === b);
-        const o = bolgede.find(x => dogrudan(oge(x)[0], b)) ?? bolgede[0];
-        if (!tasinan[i].includes(o)) tasinan[i].push(o);
+      // seçilme sırası bir bölgeyi açıkta bırakıyorsa bütün bölgeleri yerleştiren ilk sıra kullanılır
+      const paylastir = sira => {
+        const tasinan = gunler.map(() => []);
+        let yerlesen = 0;
+        for (const b of sira) {
+          const adaylar = gunler.map((g, i) => i).filter(i =>
+            gunler[i][1].some(o => K.hareketler[oge(o)[0]][1] === b) && tasinan[i].length < 2);
+          if (!adaylar.length) continue;
+          const i = adaylar.reduce((en, j) => (tasinan[j].length < tasinan[en].length ? j : en));
+          const bolgede = gunler[i][1].filter(o => K.hareketler[oge(o)[0]][1] === b);
+          const o = bolgede.find(x => dogrudan(oge(x)[0], b)) ?? bolgede[0];
+          yerlesen += 1;
+          if (!tasinan[i].includes(o)) tasinan[i].push(o);
+        }
+        return [yerlesen, tasinan];
+      };
+      let enIyi = null;
+      for (const sira of siralar(zayif)) {
+        const sonuc = paylastir(sira);
+        if (enIyi === null || sonuc[0] > enIyi[0]) enIyi = sonuc;
       }
+      const yer = o => zayif.indexOf(K.hareketler[oge(o)[0]][1]);
+      const tasinan = enIyi[1].map(t => t.slice().sort((x, y) => yer(x) - yer(y)));
       return gunler.map(([ad, liste], i) => {
         const onde = tasinan[i];
         if (!onde.length) return [ad, liste];
@@ -735,7 +755,12 @@
           if (katki.some(([m, c]) => haftalik[m] + c > aralik[m][1] || seanslar[gi][m] + c > D.seans_ust)) return;
           liste.forEach((d, di) => {
             const dk = D.kas_katki[d.Hareket];
-            if (di === hi || !dk || d["Bölge"].includes("⭐") || (dk[1][kas] || 0) > 0) return;
+            // öncelikli (⭐) hareket yalnız öncelikli harekete verir ve öncelikli olmayanların altına inmez
+            if (d["Bölge"].includes("⭐")) {
+              const diger = liste.filter(x => !x["Bölge"].includes("⭐") && x["Bölge"] !== "kardiyo").map(x => x.Set);
+              if (!h["Bölge"].includes("⭐") || d.Set - 1 < Math.max(...(diger.length ? diger : [1]))) return;
+            }
+            if (di === hi || !dk || (dk[1][kas] || 0) > 0) return;
             if (d.Set < 2 && (dk[0] !== "tek" || vazgecilmez(gunler, d))) return;
             if (anaKoru && baslangicAna(d) && d.Set <= 3) return;   // yeni başlayanda ana hareketin 3. seti verilmez
             const verir = Object.entries(dk[1]).filter(([m]) => m in haftalik);

@@ -157,3 +157,143 @@ def test_kendi_cozumle_ve_denetim():
                          (_ham(("A", [_h("", 3)])), "adı boş")):
         with pytest.raises(ValueError, match=metin):
             kendi.cozumle(bozuk, _bilgi())
+
+
+# --- Kendi programı: düzeltme ve seçilenleri uygulama ---------------------------------------------------------------
+BRO = _ham(("Göğüs", [_h(a, 4) for a in ("Bench press", "Incline bench press", "Incline dumbbell press",
+                                          "Pec deck (makinede fly)", "Dumbbell fly")]),
+           ("Sırt", [_h(a, 4) for a in ("Lat pulldown", "Barbell row", "Close grip lat pulldown", "Oturarak kablo row")]),
+           ("Omuz", [_h(a, 4) for a in ("Smith machine shoulder press", "Lateral raise", "Ters pec deck (arka omuz)")]),
+           ("Kol", [_h(a, 4, dinlenme="90 sn") for a in ("Preacher curl", "Hammer curl", "Skull crusher", "Triceps pushdown")]),
+           ("Bacak", [_h("Squat", 4), _h("Leg press", 4), _h("Romanian deadlift", 3), _h("Oturarak leg curl", 3),
+                      _h("Leg extension", 3, dinlenme="90 sn"), _h("Ayakta calf raise", 4, dinlenme="60 sn")]))
+
+
+def _duzelt(ham, **b):
+    bilgi = _bilgi(**b)
+    return kendi.duzelt(kendi.cozumle(ham, bilgi), bilgi), bilgi
+
+
+def _gecen(d):
+    return {o["id"] for o in d["olcutler"] if o["gecti"]}
+
+
+def _kaynakli(d):
+    return all(g["kaynak"] for g in d["gerekce"] if g["olcut"] != "sure")
+
+
+def test_kendi_duzeltme_ornekleri():
+    # bro split: göğüs günü 20 set; seansta 11 kalır, fazlası başka güne geçer, haftalık hacim korunur
+    s, _ = _duzelt(BRO, seviye=3, seans=5, seans_set=26)
+    assert not _olcut(s["once"], "seans_hacmi")["gecti"] and _olcut(s["sonra"], "seans_hacmi")["gecti"]
+    assert s["sonra"]["hacim"]["göğüs"] >= 15 and s["sonra"]["tamam"]
+    assert any(d["tur"] == "ekle" and d["gun"] != 0
+               and denetim.KAS_KATKI[kendi.hareket_tani(d["hareket"])][1].get("göğüs", 0) >= 1
+               for d in s["degisiklikler"])
+    assert all(d["gerekce"] for d in s["degisiklikler"]) and all(_kaynakli(d) for d in s["degisiklikler"])
+    # 3 gün 5x5 tüm vücut: hareketler değişmez
+    s, _ = _duzelt(_ham(*[(f"{i}. gün", BES) for i in (1, 2, 3)]), seans=3, hedef="kuvvet")
+    assert not any(d["tur"] == "degistir" for d in s["degisiklikler"])
+    # Üst/Alt 4 gün: uzun pozisyon hareketi yok, yatarak leg curl oturarağa döner
+    ust_alt = _ham(("Üst 1", [_h("Bench press", 3), _h("Barbell row", 3)]),
+                   ("Alt 1", [_h("Squat", 3), _h("Yatarak leg curl", 3)]),
+                   ("Üst 2", [_h("Military press (ayakta barbell)", 3), _h("Lat pulldown", 3)]),
+                   ("Alt 2", [_h("Hip thrust", 3), _h("Leg press", 3)]))
+    s, _ = _duzelt(ust_alt, seans=4)
+    d = next(d for d in s["degisiklikler"] if d["tur"] == "degistir")
+    assert (d["eski"], d["yeni"]) == ("Yatarak leg curl", "Oturarak leg curl")
+    assert [g["olcut"] for g in d["gerekce"]] == ["uzun_pozisyon"] and _kaynakli(d)
+    # A/B haftada 3: tek günlük deadlift değişmez, toparlanma düzeltilemez (not)
+    s, _ = _duzelt(AB, seans=3)
+    assert not any(d["hareket"] == "Deadlift" for d in s["degisiklikler"]) and "toparlanma" in s["duzeltilemedi"]
+    # 6 günlük PPL'de dips kalır
+    s, _ = _duzelt(_ham(("İtiş", [_h("Bench press", 3), _h("Paralel bar dips", 3)]), ("Çekiş", [_h("Lat pulldown", 3)]),
+                        ("Bacak", [_h("Leg press", 3)])), seans=6)
+    assert not any(d["hareket"] == "Paralel bar dips" and d["tur"] in ("cikar", "degistir") for d in s["degisiklikler"])
+    # yeni başlayan 5 gün: düzeltilemez, not
+    s, _ = _duzelt(_ham(*[(f"{i}. gün", [_h("Leg press", 3), _h("Makinede göğüs press", 3)]) for i in range(1, 6)]),
+                   seviye=1, seans=5)
+    assert "baslangic" in s["duzeltilemedi"] and any("en çok 3" in n for n in s["sonra"]["notlar"])
+    # dinlenme: çok eklemlide 60 sn → 2 dk
+    s, _ = _duzelt(_ham(("A", [_h("Bench press", 3, dinlenme="60 sn")])), seans=2)
+    d = next(d for d in s["degisiklikler"] if d["tur"] == "dinlenme")
+    assert (d["eski"], d["yeni"]) == ("60 sn", "2 dk") and d["gerekce"][0]["olcut"] == "dinlenme"
+    # komşu günlerde ağır squat: gün sırası değişir
+    s, _ = _duzelt(_ham(("A", [_h("Squat", 3)]), ("B", [_h("Squat", 3)]), ("C", [_h("Bench press", 3)]),
+                        ("D", [_h("Lat pulldown", 3)])), seans=4)
+    g = next(d for d in s["degisiklikler"] if d["tur"] == "gun_sirasi")
+    assert g["sira"][0] == 0 and g["gerekce"][0]["olcut"] == "toparlanma"
+    assert not any(t == "toparlanma" for t in s["duzeltilemedi"])
+
+
+def test_ayni_ad_iki_satir():
+    bilgi = _bilgi(seans=2)
+    p = kendi.cozumle(_ham(("A", [_h("Lat pulldown", 2), _h("Lat pulldown", 3)]), ("B", [_h("Leg press", 2)])), bilgi)
+    kopya = copy.deepcopy(p)
+    s = kendi.duzelt(p, bilgi)
+    assert p == kopya                                   # girdi değişmez
+    assert [h["_id"] for h in p["gunler"][0]["hareketler"]] == ["0.0", "0.1"]
+    satirlar = [d["satir"] for d in s["degisiklikler"] if d["tur"] == "set"]
+    assert len(satirlar) == len(set(satirlar))
+    hepsi = kendi.uygula(p, s["degisiklikler"], [d["id"] for d in s["degisiklikler"]])
+    assert kendi.disari(hepsi) == kendi.disari(s["program"])
+
+
+def test_taninmayan_program():
+    s, _ = _duzelt(_ham(("A", [_h("Shrug", 3), _h("Kendi makinem", 3)])), seans=2)
+    assert s["degisiklikler"] == [] and s["once"]["bilinmeyen"] == ["Kendi makinem", "Shrug"]
+
+
+def test_kismi_kabul_yerlesimi():
+    p = kendi.cozumle(_ham(("A", [_h("Lat pulldown"), _h("Preacher curl"), _h("Barbell row")])), _bilgi(seans=2))
+    yeni = dict(program._satir("hammer", 2, "kas_kazanimi", []), Ad="Hammer curl", _id="y1")
+    ds = [{"id": "d1", "tur": "cikar", "gun": 0, "satir": "0.1"},
+          {"id": "d2", "tur": "ekle", "gun": 0, "satir": "y1", "onceki": "0.2", "yeni": yeni, "anahtar": "hammer"},
+          {"id": "d3", "tur": "sira", "gun": 0, "sira": ["0.2", "y1", "0.0"]}]
+
+    def ad(q):
+        return [h["_id"] for h in q["gunler"][0]["hareketler"]]
+
+    assert ad(kendi.uygula(p, ds, ["d2", "d3"])) == ["0.2", "y1", "0.0", "0.1"]
+    assert ad(kendi.uygula(p, ds, ["d2"])) == ["0.0", "0.1", "0.2", "y1"]
+    assert ad(kendi.uygula(p, ds, ["d1", "d2", "d3"])) == ["0.2", "y1", "0.0"]
+    assert ad(kendi.uygula(p, ds, [])) == ["0.0", "0.1", "0.2"]
+
+
+def _rastgele(n=300, tohum=2026):
+    r = random.Random(tohum)
+    adlar = sorted(denetim.KAS_KATKI) + ["Pull-up", "Cable crossover", "Shrug", "Face pull"]
+    for _ in range(n):
+        gun = r.randint(1, 7)
+        bilgi = {"seviye": r.randint(1, 3), "hedef": r.choice(["kas_kazanimi", "kuvvet", "yag_yakma", "genel_saglik"]),
+                 "seans": r.randint(max(2, min(gun, 6) - 2), 6), "oncelik": r.sample(program.BOLGELER, r.randint(0, 2)),
+                 "seans_dk": r.choice([None, 45, 60, 90, 120]), "seans_set": r.choice([None, 12, 20, 26]),
+                 "kacinilan": r.sample(sorted(k for k in program.HAREKETLER if k != "kardiyo"), r.randint(0, 3))}
+        ham = _ham(*[(f"{i + 1}. gün", [_h(r.choice(adlar), r.randint(1, 6),
+                                           r.choice(["5", "8-12", "6-8", "12", "tükenişe kadar"]),
+                                           r.choice(kendi.DINLENME_SECENEKLERI)) for _ in range(r.randint(1, 9))])
+                     for i in range(gun)])
+        yield ham, bilgi
+
+
+def test_kendi_duzeltme_degismezleri():
+    for ham, b in _rastgele():
+        bilgi = kendi.bilgi_duzenle(b)
+        p = kendi.cozumle(ham, bilgi)
+        s = kendi.duzelt(p, bilgi)
+        assert _gecen(s["once"]) <= _gecen(s["sonra"]), (ham, bilgi)
+        hepsi = kendi.uygula(p, s["degisiklikler"], [d["id"] for d in s["degisiklikler"]])
+        assert kendi.disari(hepsi) == kendi.disari(s["program"]), (ham, bilgi)
+
+        def bilinmeyen(q):
+            return sorted((h for g in q["gunler"] for h in g["hareketler"] if h.get("_bilinmeyen")),
+                          key=lambda h: h["_id"])
+
+        assert bilinmeyen(p) == bilinmeyen(s["program"])
+        assert all(h["Süperset"] == "" for g in s["program"]["gunler"] for h in g["hareketler"])
+        assert all(d["anahtar"] not in bilgi["kacinilan"] for d in s["degisiklikler"] if d["tur"] == "ekle")
+        assert all(d["gerekce"] for d in s["degisiklikler"])
+        kimlik = [h["_id"] for g in s["program"]["gunler"] for h in g["hareketler"]]
+        assert len(kimlik) == len(set(kimlik))
+        # hiçbir değişiklik seçilmezse program aynı kalır
+        assert kendi.disari(kendi.uygula(p, s["degisiklikler"], [])) == kendi.disari(p)

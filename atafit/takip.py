@@ -29,8 +29,13 @@ def yaz(x):
 
 
 def aralik_coz(tekrar):
-    m = re.fullmatch(r"\s*(\d+)\s*-\s*(\d+)\s*", str(tekrar))
-    return (int(m.group(1)), int(m.group(2))) if m else None
+    """'8-12' -> (8, 12); tek sayı '5' -> (5, 5) (kendi programında 5x5 gibi); başka metin -> None"""
+    m = re.fullmatch(r"\s*(\d+)\s*(?:-\s*(\d+)\s*)?", str(tekrar))
+    return (int(m.group(1)), int(m.group(2) or m.group(1))) if m else None
+
+
+def _aralik_metni(alt, ust):
+    return f"{alt}" if alt == ust else f"{alt}-{ust}"
 
 
 def e1rm(kg, tekrar):
@@ -68,7 +73,7 @@ def ilerleme_oner(hareket, tekrar, gecmis, deload=False, rir=2, set_sayisi=None)
         if setler:
             seanslar.append((x.get("rir", rir), setler))
     if not seanslar:
-        hedef = f"{aralik[0]}-{aralik[1]} tekrar" if aralik else "tükenişe kadar"
+        hedef = f"{_aralik_metni(*aralik)} tekrar" if aralik else "tükenişe kadar"
         return {"durum": "ilk", "kg": None, "set": None,
                 "mesaj": f"İlk kayıt: {hedef} yapıp tükenişe {rir} tekrar kalacağın bir ağırlık seç."}
     rir_son, son = seanslar[0]
@@ -109,7 +114,7 @@ def ilerleme_oner(hareket, tekrar, gecmis, deload=False, rir=2, set_sayisi=None)
         if hedef < kg_son and (tahmin <= alt - 2 or tekrarlayan):
             return {"durum": "azalt", "kg": hedef, "set": None,
                     "mesaj": f"Bu hafta hedefin tükenişe {rir} tekrar kala; {yaz(kg_son)} kg ile {alt} tekrara "
-                             f"ulaşman zor görünüyor. {yaz(hedef)} kg ile {alt}-{ust} tekrar yap."}
+                             f"ulaşman zor görünüyor. {yaz(hedef)} kg ile {_aralik_metni(alt, ust)} tekrar yap."}
         return {"durum": "koru", "kg": ondalik(kg_son), "set": None,
                 "mesaj": f"{yaz(kg_son)} kg'da kal; bu sefer bütün setlerde en az {alt} tekrar hedefle."}
     return {"durum": "tekrar", "kg": ondalik(kg_son), "set": None,

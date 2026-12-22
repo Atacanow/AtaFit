@@ -62,7 +62,7 @@ UZUN_EK = {
     "arka bacak": {"kaynak": ["Leg curl", "Yatarak leg curl"], "hedef": "leg_curl", "ek": ["leg_curl", "rdl"]},
     "baldır": {"kaynak": ["Calf raise", "Oturarak calf raise"], "hedef": "calf", "ek": ["calf"]},
 }
-_EK_KAS_BOLGE = {"ön kol": "kol", "iç bacak": "bacak", "boyun": "boyun"}
+EK_KAS_BOLGE = {"ön kol": "kol", "iç bacak": "bacak", "boyun": "boyun"}
 _KAS_BOLGE = {k: b for b, kaslar in denetim.BOLGE_KAS.items() for k in kaslar}
 _KUCUK = {ad.casefold(): ad for ad in denetim.KAS_KATKI}
 _TEKRAR = re.compile(r"(\d{1,2})(?:-(\d{1,2}))?")
@@ -92,7 +92,7 @@ def bolge_bul(hareket):
     katki = denetim.KAS_KATKI[hareket][1]
     ana = [k for k in katki if k in _KAS_BOLGE]
     if not ana:
-        return next((_EK_KAS_BOLGE[k] for k in katki if k in _EK_KAS_BOLGE), "")
+        return next((EK_KAS_BOLGE[k] for k in katki if k in EK_KAS_BOLGE), "")
     kas = next((k for k in ana if katki[k] >= 1), None) or max(ana, key=lambda k: katki[k])
     return _KAS_BOLGE[kas]
 

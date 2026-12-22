@@ -297,3 +297,55 @@ def test_kendi_duzeltme_degismezleri():
         assert len(kimlik) == len(set(kimlik))
         # hiçbir değişiklik seçilmezse program aynı kalır
         assert kendi.disari(kendi.uygula(p, s["degisiklikler"], [])) == kendi.disari(p)
+
+
+def _node(betik, *yollar):
+    return json.loads(subprocess.run(["node", "-e", betik, str(KOK / "docs" / "yerel.js"),
+                                      str(KOK / "docs" / "veri" / "atafit.json"), *map(str, yollar)],
+                                     capture_output=True, text=True, check=True, encoding="utf-8").stdout)
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node yok")
+def test_kendi_tarayici_python_ile_ayni(tmp_path):
+    vakalar = list(_rastgele(300)) + [(BRO, {"seviye": 3, "seans": 5}), (AB, {"seviye": 2, "seans": 3})]
+    beklenen = []
+    for ham, b in vakalar:
+        bilgi = kendi.bilgi_duzenle(b)
+        p = kendi.cozumle(ham, bilgi)
+        s = kendi.duzelt(p, bilgi)
+        beklenen.append({"bilgi": bilgi, "p": p, "d": kendi.denetle(p, bilgi), "s": s,
+                         "u": kendi.uygula(p, s["degisiklikler"], [d["id"] for d in s["degisiklikler"]][::2])})
+    girdi = tmp_path / "girdi.json"
+    girdi.write_text(json.dumps([[h, b] for h, b in vakalar], ensure_ascii=False), encoding="utf-8")
+    betik = ("const {motor}=require(process.argv[1]);const fs=require('fs');"
+             "const m=motor(JSON.parse(fs.readFileSync(process.argv[2])));"
+             "const v=JSON.parse(fs.readFileSync(process.argv[3],'utf8'));"
+             "console.log(JSON.stringify(v.map(([h,b])=>{const bilgi=m.kendiBilgi(b),p=m.kendiCozumle(h,bilgi),"
+             "s=m.kendiDuzelt(p,bilgi);return {bilgi,p,d:m.kendiDenetle(p,bilgi),s,"
+             "u:m.kendiUygula(p,s.degisiklikler,s.degisiklikler.map(d=>d.id).filter((_,i)=>i%2===0))}})))")
+    js = _node(betik, girdi)
+    for (ham, b), py, j in zip(vakalar, beklenen, js):
+        assert json.loads(json.dumps(py, ensure_ascii=False)) == j, (ham, b)
+    # hata metinleri aynı
+    bozuklar = [[{"gunler": []}, {"seans": 2}], [_ham(("A", [_h("Squat", 0)])), {"seans": 2}],
+                [_ham(*[(str(i), BES) for i in range(8)]), {"seans": 2}], [_ham(("A", [_h("Squat", 3, "abc")])), {"seans": 2}],
+                [_ham(("A", [_h("Squat", 3, "8-12", "10 dk")])), {"seans": 2}], [_ham(("A", [])), {"seans": 2}],
+                [_ham(("A", [_h("", 3)])), {"seans": 2}], [_ham(("A", BES)), {"seans": 7}],
+                [_ham(("A", [_h("Squat", 3)] * 21)), {"seans": 2}]]
+    py_hata = []
+    for ham, b in bozuklar:
+        with pytest.raises(ValueError) as e:
+            kendi.cozumle(ham, kendi.bilgi_duzenle(b))
+        py_hata.append(str(e.value))
+    girdi.write_text(json.dumps(bozuklar, ensure_ascii=False), encoding="utf-8")
+    betik_hata = ("const {motor}=require(process.argv[1]);const fs=require('fs');"
+                  "const m=motor(JSON.parse(fs.readFileSync(process.argv[2])));"
+                  "console.log(JSON.stringify(JSON.parse(fs.readFileSync(process.argv[3],'utf8')).map(([h,b])=>"
+                  "{try{m.kendiCozumle(h,m.kendiBilgi(b));return null}catch(e){return e.message}})))")
+    assert _node(betik_hata, girdi) == py_hata
+    # seçenekler: arayüzün listeleri paketten
+    sec = _node("const {motor}=require(process.argv[1]);const fs=require('fs');"
+                "console.log(JSON.stringify(motor(JSON.parse(fs.readFileSync(process.argv[2]))).kendiSecenekler()))")
+    assert sec["hareketler"] == sorted(denetim.KAS_KATKI) and sec["dinlenme"] == kendi.DINLENME_SECENEKLERI
+    assert sec["seans"] == [2, 6] and sec["gun_ust"] == 7 and sec["hareket_ust"] == 20
+    assert {h["anahtar"] for h in sec["hedefler"]} == set(program.HEDEF_AYAR)

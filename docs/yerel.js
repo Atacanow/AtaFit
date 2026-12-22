@@ -1318,6 +1318,602 @@
       return { durum: "tekrar", kg: ond(kgSon), set: null, mesaj: `${agirlikYaz(kgSon)} kg ile bir tekrar daha ekle. Bütün setler ${ust} tekrara gelince ağırlığı artırırsın.` };
     }
 
+    /* ---------- kendi programı (atafit/kendi.py): girilen programı denetler, hareketlerini koruyarak düzeltir ---------- */
+    const KD = K.kendi;
+    const al = (o, k) => Object.prototype.hasOwnProperty.call(o, k) ? o[k] : undefined;
+    const kopya = x => JSON.parse(JSON.stringify(x));
+    // Python sorted() gibi: kod noktasına göre
+    const kodSirala = dizi => dizi.sort((a, b) => {
+      const x = Array.from(a, c => c.codePointAt(0)), y = Array.from(b, c => c.codePointAt(0));
+      for (let i = 0; i < Math.min(x.length, y.length); i++) if (x[i] !== y[i]) return x[i] - y[i];
+      return x.length - y.length;
+    });
+    const katlaAd = m => m.toLowerCase().replace(/ß/g, "ss").replace(/ς/g, "σ");     // str.casefold
+    const adTemiz = m => String(m || "").split(/\s+/).filter(Boolean).join(" ");
+    const kisalt = m => Array.from(m).slice(0, KD.ad_ust).join("");
+    const tamMi = x => typeof x === "number" && Number.isInteger(x);
+    const sayiMi = x => typeof x === "number" && !Number.isNaN(x);
+    const dizi = x => Array.isArray(x) ? x : typeof x === "string" ? Array.from(x) : [];
+    const KAS_BOLGE = {};
+    for (const [b, kaslar] of Object.entries(D.bolge_kas)) for (const k of kaslar) KAS_BOLGE[k] = b;
+    const KUCUK = {};
+    for (const ad of Object.keys(D.kas_katki)) KUCUK[katlaAd(ad)] = ad;
+
+    function kendiTani(ad) {
+      const a = katlaAd(adTemiz(ad));
+      return al(KUCUK, a) || al(KD.es_ad, a) || null;
+    }
+    const seviyeBul = yil => yil < 1 ? 1 : yil < 3 ? 2 : 3;
+    function bolgeBul(hareket) {
+      for (const i of [0, 3]) for (const v of Object.values(K.hareketler)) if (v[i] === hareket && v[1] !== "kardiyo") return v[1];
+      const katki = D.kas_katki[hareket][1];
+      const ana = Object.keys(katki).filter(k => k in KAS_BOLGE);
+      if (!ana.length) {
+        const k = Object.keys(katki).find(k => al(KD.ek_kas_bolge, k) !== undefined);
+        return k === undefined ? "" : KD.ek_kas_bolge[k];
+      }
+      let kas = ana.find(k => katki[k] >= 1);
+      if (kas === undefined) kas = ana.reduce((a, b) => katki[b] > katki[a] ? b : a);
+      return KAS_BOLGE[kas];
+    }
+
+    function kendiBilgi(bilgi) {
+      const b = bilgi || {};
+      const seans = b.seans;
+      if (!tamMi(seans) || !(KD.seans_araligi[0] <= seans && seans <= KD.seans_araligi[1]))
+        throw new Error("Site haftada 2-6 antrenmanlık programları denetleyebiliyor.");
+      let deneyim = b.deneyim;
+      deneyim = sayiMi(deneyim) && KD.deneyim_sinir[0] <= deneyim && deneyim <= KD.deneyim_sinir[1] ? deneyim : null;
+      let seviye = b.seviye;
+      seviye = tamMi(seviye) && 1 <= seviye && seviye <= 3 ? seviye : seviyeBul(deneyim || 0);
+      const hedef = typeof b.hedef === "string" && al(K.hedef_ayar, b.hedef) ? b.hedef : "kas_kazanimi";
+      const oncelik = [];
+      for (const x of dizi(b.oncelik)) if (K.bolgeler.includes(x) && !oncelik.includes(x)) oncelik.push(x);
+      let dk = b.seans_dk, ss = b.seans_set;
+      dk = tamMi(dk) && KD.sure_sinir[0] <= dk && dk <= KD.sure_sinir[1] && dk !== D.sure_ust ? dk : null;
+      ss = tamMi(ss) && KD.set_sinir[0] <= ss && ss <= KD.set_sinir[1] && ss !== seansSetUst(null, seviye) ? ss : null;
+      const kacinilan = kodSirala([...new Set(dizi(b.kacinilan).filter(a => typeof a === "string" && al(K.hareketler, a) && a !== "kardiyo"))]);
+      return { seviye, deneyim, hedef, seans, oncelik: oncelik.slice(0, K.oncelik_siniri[String(seans)]),
+               seans_dk: dk, seans_set: ss, kacinilan };
+    }
+
+    function tekrarTemiz(metin) {
+      const t = String(metin || "").trim().replace(/\s*-\s*/g, "-");
+      if (t === "tükenişe kadar") return t;
+      const m = /^(\d{1,2})(?:-(\d{1,2}))?$/.exec(t);
+      if (!m || Number(m[1]) === 0 || (m[2] !== undefined && Number(m[2]) < Number(m[1]))) return null;
+      return t;
+    }
+
+    // Girilen programı sitenin program biçimine çevirir; tanınmayan satır sayılmaz, dokunulmaz (kendi.py cozumle)
+    function kendiCozumle(ham, bilgi) {
+      const gunlerHam = (ham || {}).gunler || [];
+      if (!gunlerHam.length) throw new Error("En az bir gün gir.");
+      if (gunlerHam.length > KD.gun_ust) throw new Error("En çok 7 gün girebilirsin.");
+      const oncelikli = new Set(bilgi.oncelik), gunler = [], bilinmeyen = new Set();
+      gunlerHam.forEach((g, gi) => {
+        const gun = kisalt(adTemiz(g.gun)) || `${gi + 1}. gün`;
+        const hareketler = g.hareketler || [];
+        if (!hareketler.length) throw new Error(`${gun} gününe en az bir hareket ekle.`);
+        if (hareketler.length > KD.hareket_ust) throw new Error(`${gun}: bir günde en çok 20 hareket.`);
+        const satirlar = [];
+        hareketler.forEach((h, hi) => {
+          const yazilan = kisalt(adTemiz(h.ad));
+          if (!yazilan) throw new Error(`${gun}: hareket adı boş.`);
+          const s = h.set;
+          if (!tamMi(s) || !(KD.set_araligi[0] <= s && s <= KD.set_araligi[1])) throw new Error(`${gun} · ${yazilan}: set 1-10 arası olmalı.`);
+          const tekrar = tekrarTemiz(h.tekrar);
+          if (tekrar === null) throw new Error(`${gun} · ${yazilan}: tekrarı 8-12 gibi yaz.`);
+          const dinlenme = h.dinlenme;
+          if (!KD.dinlenme_secenekleri.includes(dinlenme)) throw new Error(`${gun} · ${yazilan}: dinlenmeyi listeden seç.`);
+          const tani = kendiTani(yazilan);
+          const benzer = !tani && typeof h.benzer === "string" && al(D.kas_katki, h.benzer) ? h.benzer : null;
+          const kanonik = tani || benzer;
+          const satir = { "Bölge": "", Hareket: kanonik || yazilan, Set: s, Tekrar: tekrar, Dinlenme: dinlenme, "Süperset": "",
+                          Ad: yazilan, _id: `${gi}.${hi}` };
+          if (kanonik) {
+            const bolge = bolgeBul(kanonik);
+            satir["Bölge"] = bolge + (oncelikli.has(bolge) ? " ⭐" : "");
+            if (al(KUCUK, katlaAd(yazilan)) === kanonik) satir.Ad = kanonik;
+            else satir._kilit = true;
+            if (benzer) satir.benzer = benzer;
+          } else {
+            satir._bilinmeyen = true;
+            bilinmeyen.add(yazilan);
+          }
+          satirlar.push(satir);
+        });
+        gunler.push({ gun, hareketler: satirlar, _gun: gi });
+      });
+      return { gunler, gun_sayisi: bilgi.seans,
+               kisisel: { seans_dk: bilgi.seans_dk, seans_set: bilgi.seans_set, kacinilan: [...bilgi.kacinilan] },
+               koruma: false, mezosiklus: mezosiklus(bilgi.seviye), art_arda: bilgi.seans >= 4, bilinmeyen: kodSirala([...bilinmeyen]) };
+    }
+
+    function kendiDenetle(prog, bilgi) {
+      const d = denetle(prog, bilgi.seviye, bilgi.oncelik);
+      d.bilinmeyen = kodSirala([...new Set(d.bilinmeyen)]);
+      const notlar = ["Hafif hafta Takip'in 5 haftalık döngüsünden gelir: 5. hafta setler yarıya iner."];
+      const gunler = prog.gunler;
+      const dl = gunler.filter(g => g.hareketler.some(h => h.Hareket === "Deadlift")).length;
+      const haftada = dl * bilgi.seans / Math.max(gunler.length, 1);
+      if (dl === 1 && haftada > 1 + 1e-9)
+        notlar.push(`Deadlift tek günde ama döngü yüzünden haftada ${String(yuvarla(haftada, 0.5)).replace(".", ",")} kez geliyor; iki haftada bir yap.`);
+      if (bilgi.seviye === 1 && bilgi.seans > 3) notlar.push("Yeni başlayana haftada en çok 3 antrenman öneriliyor.");
+      d.notlar = notlar;
+      return d;
+    }
+
+    function kendiDisari(prog) {
+      return prog.gunler.map(g => ({ gun: g.gun, hareketler: g.hareketler.map(h => {
+        const s = { ad: h.Ad, set: h.Set, tekrar: h.Tekrar, dinlenme: h.Dinlenme, superset: "" };
+        if (h.benzer) s.benzer = h.benzer;
+        return s;
+      }) }));
+    }
+
+    const ALANLAR = [["Set", "set"], ["Tekrar", "tekrar"], ["Dinlenme", "dinlenme"]];
+    const OLCUT = Object.fromEntries(D.olcutler.map(o => [o.id, o]));
+    const OLCUT_SIRA = [...D.olcutler.map(o => o.id), "hacim_koru"];
+    const gecenler = d => new Set(d.olcutler.filter(o => o.gecti).map(o => o.id));
+    const imza = p => JSON.stringify(p.gunler.map(g => [g._gun, g.hareketler.map(h => [h._id, h.Hareket, h.Set, h.Tekrar, h.Dinlenme])]));
+    const kayit = h => h._bilinmeyen ? null : (al(D.kas_katki, h.Hareket) || null);
+    const agirMi = (h, kalip) => { const k = kayit(h); return Boolean(k) && k[0] === "cok" && k[2] === kalip && !D.agir_disi.includes(h.Hareket); };
+    const listeler = q => q.gunler.map(g => [g.gun, g.hareketler]);
+    function* permutasyonlar(d) {
+      if (d.length <= 1) { yield d.slice(); return; }
+      for (let i = 0; i < d.length; i++) for (const p of permutasyonlar([...d.slice(0, i), ...d.slice(i + 1)])) yield [d[i], ...p];
+    }
+
+    // Programın kopyası üzerinde birimleri sırayla dener; önce geçen bir ölçütü düşüren birim atılır (kendi.py _Duzeltici)
+    class Duzeltici {
+      constructor(prog, bilgi) {
+        this.b = bilgi;
+        this.p = kopya(prog);
+        this.kisisel = prog.kisisel;
+        this.artArda = prog.art_arda !== false;
+        const site = donguAraligi(bilgi.seviye, bilgi.seans, prog.gunler.length, bilgi.oncelik, this.kisisel, false);
+        this.site = site;
+        const [hacim, , seansEn] = donguHacmi(prog.gunler);
+        this.aralik = {};
+        for (const [k, [a, u]] of Object.entries(site)) this.aralik[k] = [seansEn[k] > D.seans_ust ? Math.max(a, Math.min(hacim[k], u)) : a, u];
+        this.koru = D.kaslar.some(k => this.aralik[k][0] > site[k][0] + 1e-9);
+        this.d = this.denetle(this.p);
+        this.dokunan = new Map();
+        this.no = 0;
+        const k = bilgi.kacinilan;
+        this.kacAd = new Set([...k.map(a => K.hareketler[a][0]), ...[...gorunenKacinilan(k, bilgi.seviye)].map(a => gorunenAd(a, bilgi.seviye))]);
+      }
+      denetle(q) { return denetle(q, this.b.seviye, this.b.oncelik); }
+      gecti(olcut) { return gecenler(this.d).has(olcut); }
+
+      dene(islem, etiketler, basari = null, satirEtiketi = null) {
+        const q = kopya(this.p);
+        if (islem(q) === false) return false;
+        let no = this.no;
+        for (const g of q.gunler) for (const h of g.hareketler) if (!("_id" in h)) { no += 1; h._id = `y${no}`; }
+        if (imza(q) === imza(this.p)) return false;
+        const d = this.denetle(q), onceki = gecenler(this.d), sonra = gecenler(d);
+        if (![...onceki].every(x => sonra.has(x)) || (basari && !basari(q))) return false;
+        let gerekce = etiketler.filter(e => e !== "hacim_koru" && !onceki.has(e));
+        if (etiketler.includes("hacim_koru") && this.koru) gerekce.push("hacim_koru");
+        if (!gerekce.length) gerekce = etiketler.filter(e => e !== "hacim_koru").slice(0, 1);
+        this.isaretle(this.p, q, gerekce, satirEtiketi && ((alan, e, h) => satirEtiketi(alan, e, h, gerekce)));
+        this.p = q; this.d = d; this.no = no;
+        return true;
+      }
+
+      // Olmazsa aynı birimde sitenin alt hedeflerine hacim dengesiyle bir daha dener (kendi.py _dene_telafili)
+      deneTelafili(islem, etiketler, basari = null, anaEtiketi = null) {
+        if (this.dene(islem, etiketler, basari, anaEtiketi)) return true;
+        const ana = {};
+        const telafi = q => {
+          if (islem(q) === false) return false;
+          ana.id = new Map(); ana.yeni = new Set();
+          for (const g of q.gunler) for (const h of g.hareketler) { if ("_id" in h) ana.id.set(h._id, { ...h }); else ana.yeni.add(h); }
+          this.denge(q, this.site);
+        };
+        const eksik = this.eksikEtiketi();
+        const acik = ["hacim_alt", "frekans"].filter(x => !this.gecti(x));
+        const etiket = (alan, e, h, gerekce) => {
+          let bu;
+          if (alan === "ekle") bu = ana.yeni.has(h);
+          else if (alan === "cikar") bu = !ana.id.has(e._id);
+          else bu = (ana.id.get(h._id) || e)[alan] !== e[alan];
+          if (bu) return anaEtiketi ? anaEtiketi(alan, e, h, gerekce) : gerekce;
+          const r = eksik(h || e, acik);
+          return r.length ? r : ["hacim_koru"];
+        };
+        return this.dene(telafi, etiketler, basari, etiket);
+      }
+
+      isaretle(eski, yeni, etiket, satirEtiketi = null) {
+        const ekle = (anahtar, alan, e = null, h = null) => {
+          const r = satirEtiketi && (e || h) ? satirEtiketi(alan, e, h) : etiket;
+          if (!this.dokunan.has(anahtar)) this.dokunan.set(anahtar, []);
+          this.dokunan.get(anahtar).push(...r);
+        };
+        if (JSON.stringify(eski.gunler.map(g => g._gun)) !== JSON.stringify(yeni.gunler.map(g => g._gun))) ekle("gun_sirasi", null);
+        const eg = new Map(eski.gunler.map(g => [g._gun, g]));
+        for (const g of yeni.gunler) {
+          const er = new Map(eg.get(g._gun).hareketler.map(h => [h._id, h]));
+          const yr = new Map(g.hareketler.map(h => [h._id, h]));
+          for (const h of g.hareketler) {
+            const e = er.get(h._id);
+            if (e === undefined) { ekle(`${h._id}|ekle`, "ekle", null, h); continue; }
+            for (const alan of ["Hareket", "Set", "Tekrar", "Dinlenme"]) if (e[alan] !== h[alan]) ekle(`${h._id}|${alan}`, alan, e, h);
+          }
+          for (const [i, e] of er) if (!yr.has(i)) ekle(`${i}|cikar`, "cikar", e, null);
+          const a = [...er.keys()].filter(i => yr.has(i)), b = g.hareketler.map(h => h._id).filter(i => er.has(i));
+          if (JSON.stringify(a) !== JSON.stringify(b)) ekle(`${g._gun}|sira`, null);
+        }
+      }
+
+      yeniSatir(anahtar, setSayisi = null) {
+        const r = satir(anahtar, this.b.seviye, this.b.hedef, this.b.oncelik, setSayisi);
+        r.Ad = r.Hareket;
+        r._anahtar = anahtar;
+        return r;
+      }
+      // Eklenecek hareket için günün sırası: kasın günü, sonra komşu kasın günü; aynı sırada az hareketli gün önce
+      static yer(liste, kas) {
+        const seans = seansHacmi(liste);
+        const sira = K.her_gune.includes(kas) || seans[kas] >= 1 ? 0 : KD.komsu_kas[kas].some(k => seans[k] >= 1) ? 1 : 2;
+        return sira * 100 + liste.length;
+      }
+      bolge(ad) { const b = bolgeBul(ad); return b + (this.b.oncelik.includes(b) ? " ⭐" : ""); }
+
+      ekle(q, anahtar, kas, sinirsiz = false) {
+        const yeni = this.yeniSatir(anahtar);
+        if (this.kacAd.has(yeni.Hareket)) return false;
+        const gunler = q.gunler;
+        const katki = Object.entries(D.kas_katki[yeni.Hareket][1]).filter(([m]) => D.kaslar.includes(m));
+        const hacim = donguHacmi(gunler)[0];
+        const adlar = gunler.map(g => g.hareketler.map(h => h.Hareket));
+        let en = null;
+        gunler.forEach((g, gi) => {
+          const liste = g.hareketler;
+          if (liste.some(h => h.Hareket === yeni.Hareket) || komsuAgir(adlar, gi, yeni.Hareket, this.artArda)) return;
+          const seans = seansHacmi(liste);
+          for (let n = yeni.Set; n > 0; n--) {
+            if (!sinirsiz && katki.some(([m, c]) => seans[m] + c * n > D.seans_ust || hacim[m] + c * n > this.aralik[m][1])) continue;
+            const a = [Duzeltici.yer(liste, kas), seansSuresi([...liste, { ...yeni, Set: n }]), gi, n];
+            if (!en || kucukMu(a, en)) en = a;
+            break;
+          }
+        });
+        if (!en) return false;
+        yeni.Set = en[3];
+        const liste = gunler[en[2]].hareketler;
+        liste.splice(eklemeYeri(liste, anahtar), 0, yeni);
+        return true;
+      }
+      tasma(q) {
+        const b = this.b;
+        tasmaDuzelt(listeler(q), b.seviye, b.oncelik, this.kisisel, b.seans, false, b.hedef, this.aralik, false);
+      }
+      denge(q, aralik) {
+        const b = this.b, l = listeler(q);
+        hacimDengele(l, b.seviye, b.oncelik, a => this.yeniSatir(a), this.kisisel, b.seans, false, aralik,
+          (gi, kas) => Duzeltici.yer(l[gi][1], kas), this.artArda, false);
+      }
+      eksikEtiketi() {
+        const b = this.b, gunler = this.p.gunler;
+        const haftalik = hacimHesapla(gunler, b.seans)[0];
+        const hedef = hedefAraligi(b.seviye, b.seans, b.oncelik, this.kisisel, gunler.length, false);
+        const eksik = new Set(D.kaslar.filter(k => haftalik[k] < hedef[k][0] - 1e-9));
+        const dongude = donguHacmi(gunler)[1];
+        const seyrek = new Set(D.kaslar.filter(k => dongude[k] < 1));
+        return (h, izinli) => {
+          const kaslar = Object.entries((kayit(h) || ["", {}, null])[1]).filter(([, c]) => c > 0).map(([m]) => m);
+          return [["hacim_alt", eksik], ["frekans", seyrek]].filter(([x, kume]) => izinli.includes(x) && kaslar.some(m => kume.has(m))).map(([x]) => x);
+        };
+      }
+      static dinlenmeEtiketi(alan, e, h, gerekce) {
+        return alan === "Dinlenme" ? ["dinlenme"] : alan === "Set" || alan === "cikar" ? ["sure"] : gerekce;
+      }
+      degistir(h, ad) { h.Hareket = h.Ad = ad; h["Bölge"] = this.bolge(ad); }
+
+      calistir() {
+        const b = this.b, hedef = b.hedef;
+        if (!this.gecti("dinlenme")) {
+          for (let gi = 0; gi < this.p.gunler.length; gi++) {
+            const dinlenme = q => {
+              let degisti = false;
+              for (const h of q.gunler[gi].hareketler) {
+                const k = kayit(h), x = sn(h.Dinlenme);
+                if (!k || x === null) continue;
+                if (k[0] === "cok" && x < 120) { h.Dinlenme = K.dinlenme[hedef].yardimci; degisti = true; }
+                else if (x < 60) { h.Dinlenme = K.dinlenme[hedef].izole; degisti = true; }
+              }
+              if (!degisti) return false;
+              this.tasma(q);
+            };
+            this.deneTelafili(dinlenme, ["dinlenme"], null, Duzeltici.dinlenmeEtiketi);
+          }
+        }
+        if (b.seviye === 1 && !this.gecti("baslangic"))
+          this.dene(q => {
+            for (const g of q.gunler) for (const h of g.hareketler) {
+              const k = kayit(h);
+              if (k && h.Tekrar === "tükenişe kadar") h.Tekrar = K.tekrar_baslangic[k[0] === "cok" ? "yardimci" : "izole"];
+            }
+          }, ["baslangic"]);
+        if (!this.gecti("toparlanma")) this.toparlanmaDuzelt();
+        if (!["hacim_ust", "seans_hacmi", "sure"].every(o => this.gecti(o))) this.deneTelafili(q => { this.tasma(q); }, ["hacim_ust", "seans_hacmi", "sure"]);
+        for (const kas of D.uzun_zorunlu)
+          if (!this.p.gunler.some(g => g.hareketler.some(h => D.uzun_pozisyon[kas].includes(h.Hareket)))) this.uzun(kas);
+        if (!this.gecti("temel")) this.temel();
+        if (!["hacim_alt", "frekans"].every(o => this.gecti(o))) {
+          const eksik = this.eksikEtiketi();
+          this.dene(q => { this.denge(q, this.site); }, ["hacim_alt", "frekans"], null, (alan, e, h, g) => {
+            const r = eksik(h || e, g);
+            if (r.length) return r;
+            const x = g.filter(y => y === "hacim_alt");
+            return x.length ? x : g.slice(0, 1);
+          });
+        }
+        const hacim = donguHacmi(this.p.gunler)[0];
+        if (this.koru && D.kaslar.some(k => hacim[k] < this.aralik[k][0] - 1e-9)) this.dene(q => { this.denge(q, this.aralik); }, ["hacim_koru"]);
+        if (!this.gecti("oncelik")) for (const bolge of b.oncelik) this.oncelik(bolge);
+        if (!this.gecti("siralama"))
+          for (let gi = 0; gi < this.p.gunler.length; gi++) this.dene(q => Duzeltici.sirala(q.gunler[gi].hareketler), ["siralama"]);
+      }
+
+      cakismalar(q) {
+        const n = q.gunler.length;
+        if (n < 2 || !this.artArda) return [];
+        const agir = q.gunler.map(g => agirKaliplar(g.hareketler)), sonuc = [];
+        for (let i = 0; i < (n > 2 ? n : 1); i++)
+          for (const k of [...agir[i]].filter(x => agir[(i + 1) % n].has(x)).sort()) sonuc.push([i, (i + 1) % n, k]);
+        return sonuc;
+      }
+      toparlanmaDuzelt() {
+        const n = this.p.gunler.length;
+        if (this.artArda && n > 2 && this.cakismalar(this.p).length) {
+          const agir = this.p.gunler.map(g => agirKaliplar(g.hareketler));
+          let en = null;
+          for (const perm of permutasyonlar([...Array(n - 1).keys()].map(i => i + 1))) {
+            const s = [0, ...perm];
+            if (s.some((x, i) => [...agir[x]].some(k => agir[s[(i + 1) % n]].has(k)))) continue;
+            let ters = 0;
+            for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) if (s[i] > s[j]) ters++;
+            if (!en || ters < en[0]) en = [ters, s];
+          }
+          if (en) this.dene(q => { q.gunler = en[1].map(i => q.gunler[i]); }, ["toparlanma"]);
+        }
+        const denenen = new Set();
+        for (;;) {
+          const kalan = this.cakismalar(this.p).filter(c => !denenen.has(`${this.p.gunler[c[0]]._gun}|${this.p.gunler[c[1]]._gun}|${c[2]}`));
+          if (!kalan.length) break;
+          const [i, j, k] = kalan[0];
+          const ai = this.p.gunler[i]._gun, aj = this.p.gunler[j]._gun;
+          denenen.add(`${ai}|${aj}|${k}`);
+          const setler = [i, j].map(x => this.p.gunler[x].hareketler.filter(h => agirMi(h, k)).reduce((t, h) => t + h.Set, 0));
+          const gi = setler[0] < setler[1] ? i : j;
+          const basari = q => {
+            const yer = new Map(q.gunler.map(g => [g._gun, g]));
+            return !(agirKaliplar(yer.get(ai).hareketler).has(k) && agirKaliplar(yer.get(aj).hareketler).has(k));
+          };
+          for (const c of [0, 1]) if (this.dene(q => this.hafif(q.gunler[gi].hareketler, k, c), ["toparlanma"], basari)) break;
+        }
+        // deadlift birden çok günde: ilki kalır, diğerleri RDL (komşuda ağır menteşe varsa back extension)
+        const dlGunleri = this.p.gunler.map((g, gi) => g.hareketler.some(h => h.Hareket === "Deadlift") ? gi : -1).filter(x => x >= 0);
+        if (dlGunleri.length > 1 && dlGunleri.length * this.b.seans / n > 1 + 1e-9)
+          for (const gi of dlGunleri.slice(1)) this.dene(q => this.deadlift(q, gi), ["toparlanma"]);
+      }
+      hafif(liste, kalip, c) {
+        let degisti = false;
+        for (const h of liste) {
+          if (!agirMi(h, kalip) || h._kilit) continue;
+          const adlar = new Set(liste.map(x => x.Hareket));
+          const secenek = (al(KD.agir_hafif, h.Hareket) || []).filter(a => !this.kacAd.has(a) && !adlar.has(a));
+          if (secenek.length) { this.degistir(h, secenek[Math.min(c, secenek.length - 1)]); degisti = true; }
+        }
+        return degisti ? undefined : false;
+      }
+      deadlift(q, gi) {
+        const liste = q.gunler[gi].hareketler, adlar = q.gunler.map(g => g.hareketler.map(h => h.Hareket));
+        let degisti = false;
+        for (const h of liste) {
+          if (h.Hareket !== "Deadlift" || h._kilit) continue;
+          const mevcut = new Set(liste.map(x => x.Hareket));
+          for (const ad of ["Romanian deadlift", "Back extension"]) {
+            if (this.kacAd.has(ad) || mevcut.has(ad) || (ad === "Romanian deadlift" && komsuAgir(adlar, gi, ad, this.artArda))) continue;
+            this.degistir(h, ad);
+            degisti = true;
+            break;
+          }
+        }
+        return degisti ? undefined : false;
+      }
+      uzun(kas) {
+        const kural = KD.uzun_ek[kas], seviye = this.b.seviye;
+        const basari = q => q.gunler.some(g => g.hareketler.some(h => D.uzun_pozisyon[kas].includes(h.Hareket)));
+        const hedef = gorunenAd(kural.hedef, seviye);
+        if (!this.kacAd.has(hedef)) {
+          for (let gi = 0; gi < this.p.gunler.length; gi++) {
+            const g = this.p.gunler[gi];
+            if (g.hareketler.some(h => h.Hareket === hedef)) continue;
+            const hi = g.hareketler.findIndex(h => kural.kaynak.includes(h.Hareket) && !h._kilit && !h._bilinmeyen);
+            if (hi >= 0) {
+              if (this.dene(q => { this.degistir(q.gunler[gi].hareketler[hi], hedef); }, ["uzun_pozisyon"], basari)) return;
+              break;
+            }
+          }
+        }
+        for (const a of kural.ek) {
+          if (this.b.kacinilan.includes(a) || (a === "rdl" && seviye === 1)) continue;
+          const ekle = q => { if (!this.ekle(q, a, kas, true)) return false; this.tasma(q); };
+          if (this.deneTelafili(ekle, ["uzun_pozisyon"], basari)) return;
+        }
+      }
+      temel() {
+        const seviye = this.b.seviye;
+        for (const k of Object.keys(D.kaliplar)) {
+          if (k === "kalca_mentese" && seviye === 1) continue;
+          const var_ = q => q.gunler.some(g => g.hareketler.some(h => (kayit(h) || ["", {}, null])[2] === k));
+          if (var_(this.p)) continue;
+          const a = yerine(KD.temel_ek[k], new Set(this.b.kacinilan), []);
+          if (!a || (al(D.kas_katki, gorunenAd(a, seviye)) || ["", {}, null])[2] !== k) continue;
+          const ekle = q => { if (!this.ekle(q, a, KD.temel_kas[k], true)) return false; this.tasma(q); };
+          this.deneTelafili(ekle, ["temel"], var_);
+        }
+      }
+      static dogrudan(h, bolge) {
+        const k = kayit(h);
+        return Boolean(k) && (D.bolge_kas[bolge] || []).some(m => (k[1][m] || 0) >= 1);
+      }
+      basta(q, bolge) { return q.gunler.some(g => g.hareketler.slice(0, 2).some(h => Duzeltici.dogrudan(h, bolge))); }
+      oncelik(bolge) {
+        if (this.basta(this.p, bolge)) return;
+        let en = null;
+        this.p.gunler.forEach((g, gi) => {
+          if (!g.hareketler.some(h => Duzeltici.dogrudan(h, bolge))) return;
+          const a = [g.hareketler.slice(0, 2).filter(h => h["Bölge"].includes("⭐")).length, gi];
+          if (!en || kucukMu(a, en)) en = a;
+        });
+        if (!en) return;
+        const gi = en[1];
+        this.dene(q => {
+          const liste = q.gunler[gi].hareketler;
+          const [h] = liste.splice(liste.findIndex(x => Duzeltici.dogrudan(x, bolge)), 1);
+          const ilk = liste.length ? kayit(liste[0]) : null;
+          liste.splice(kayit(h)[0] === "cok" || !ilk || ilk[0] !== "cok" ? 0 : 1, 0, h);
+        }, ["oncelik"], q => this.basta(q, bolge));
+      }
+      static sirala(liste) {
+        const rol = h => (kayit(h) || [""])[0];
+        const j = liste.findIndex(h => rol(h) === "tek" && !h["Bölge"].includes("⭐"));
+        if (j < 0) return false;
+        const kuyruk = liste.slice(j);
+        liste.splice(j, liste.length - j, ...kuyruk.filter(h => rol(h) === "cok"), ...kuyruk.filter(h => rol(h) !== "cok"));
+      }
+
+      gerekce(anahtarlar, once) {
+        const etiket = [];
+        for (const a of anahtarlar) for (const e of this.dokunan.get(a) || []) if (!etiket.includes(e)) etiket.push(e);
+        const detay = Object.fromEntries(once.olcutler.map(o => [o.id, o.detay]));
+        return etiket.sort((x, y) => OLCUT_SIRA.indexOf(x) - OLCUT_SIRA.indexOf(y)).map(e => {
+          if (e === "hacim_koru") return { olcut: e, ad: KD.hacim_koru[0], detay: "", kaynak: [...KD.hacim_koru[1]] };
+          if (e === "sure") return { olcut: e, ad: OLCUT[e].ad, kaynak: [],
+            detay: `senin seans sınırın: ${sureUst(this.kisisel)} dk, ${seansSetUst(this.kisisel, this.b.seviye)} set` };
+          return { olcut: e, ad: OLCUT[e].ad, detay: detay[e], kaynak: [...OLCUT[e].kaynak] };
+        });
+      }
+      degisiklikler(prog, once) {
+        const ds = [];
+        const yeni = k => ds.push({ id: null, tur: null, gun: null, gun_ad: null, satir: null, hareket: null, eski: null, yeni: null,
+                                    bolge: null, anahtar: null, onceki: null, sira: null, gerekce: null, ...k });
+        const og = new Map(prog.gunler.map(g => [g._gun, g]));
+        const sira = this.p.gunler.map(g => g._gun);
+        if (JSON.stringify(sira) !== JSON.stringify(prog.gunler.map(g => g._gun)))
+          yeni({ tur: "gun_sirasi", eski: prog.gunler.map(g => g.gun), yeni: sira.map(i => og.get(i).gun), sira,
+                 gerekce: this.gerekce(["gun_sirasi"], once) });
+        const son = new Map(this.p.gunler.map(g => [g._gun, g]));
+        for (const g of prog.gunler) {
+          const d = g._gun, ad = g.gun;
+          const orj = new Map(g.hareketler.map(h => [h._id, h]));
+          const f = son.get(d).hareketler, fid = f.map(h => h._id);
+          f.forEach((h, i) => {
+            const e = orj.get(h._id);
+            if (e === undefined) {
+              yeni({ tur: "ekle", gun: d, gun_ad: ad, satir: h._id, hareket: h.Ad, yeni: kopya(h), anahtar: h._anahtar ?? null,
+                     onceki: i ? fid[i - 1] : null,
+                     gerekce: this.gerekce(["ekle", "Hareket", "Set", "Tekrar", "Dinlenme"].map(a => `${h._id}|${a}`), once) });
+              return;
+            }
+            if (e.Hareket !== h.Hareket)
+              yeni({ tur: "degistir", gun: d, gun_ad: ad, satir: h._id, hareket: e.Ad, eski: e.Ad, yeni: h.Ad, bolge: h["Bölge"],
+                     gerekce: this.gerekce([`${h._id}|Hareket`], once) });
+            for (const [alan, tur] of ALANLAR)
+              if (e[alan] !== h[alan])
+                yeni({ tur, gun: d, gun_ad: ad, satir: h._id, hareket: e.Ad, eski: e[alan], yeni: h[alan],
+                       gerekce: this.gerekce([`${h._id}|${alan}`], once) });
+          });
+          for (const h of g.hareketler)
+            if (!fid.includes(h._id))
+              yeni({ tur: "cikar", gun: d, gun_ad: ad, satir: h._id, hareket: h.Ad, eski: h.Set, gerekce: this.gerekce([`${h._id}|cikar`], once) });
+          const dogal = g.hareketler.map(h => h._id).filter(i => fid.includes(i));
+          f.forEach((h, i) => { if (!orj.has(h._id)) dogal.splice(i ? dogal.indexOf(fid[i - 1]) + 1 : 0, 0, h._id); });
+          if (JSON.stringify(dogal) !== JSON.stringify(fid)) {
+            const adi = new Map(f.map(h => [h._id, h.Ad]));
+            yeni({ tur: "sira", gun: d, gun_ad: ad, eski: dogal.map(i => adi.get(i)), yeni: f.map(h => h.Ad), sira: fid,
+                   gerekce: this.gerekce([`${d}|sira`], once) });
+          }
+        }
+        ds.forEach((d, n) => { d.id = `d${n + 1}`; });
+        return ds;
+      }
+    }
+
+    function kendiDuzelt(prog, bilgi) {
+      const once = kendiDenetle(prog, bilgi);
+      const z = new Duzeltici(prog, bilgi);
+      if (prog.gunler.some(g => g.hareketler.some(h => !h._bilinmeyen))) z.calistir();
+      const sonra = kendiDenetle(z.p, bilgi);
+      return { once, sonra, degisiklikler: z.degisiklikler(prog, once), program: z.p,
+               duzeltilemedi: sonra.olcutler.filter(o => !o.gecti).map(o => o.id) };
+    }
+
+    // Seçilen değişiklikleri özgün programa uygular (kendi.py uygula)
+    const ALAN = { set: "Set", tekrar: "Tekrar", dinlenme: "Dinlenme" };
+    function kendiUygula(prog, degisiklikler, secilen) {
+      const sec = new Set(secilen), p = kopya(prog);
+      const gunler = new Map(p.gunler.map(g => [g._gun, g]));
+      const ozgun = new Map(prog.gunler.map(g => [g._gun, g.hareketler.map(h => h._id)]));
+      const satirlar = new Map(p.gunler.flatMap(g => g.hareketler.map(h => [h._id, h])));
+      const ekleOnceki = new Map(degisiklikler.filter(d => d.tur === "ekle").map(d => [d.satir ?? null, d.onceki ?? null]));
+      let gunSirasi = null;
+      for (const d of degisiklikler) {
+        if (!sec.has(d.id)) continue;
+        const tur = d.tur;
+        if (tur === "gun_sirasi") { gunSirasi = d.sira; continue; }
+        const g = gunler.get(d.gun);
+        if (g === undefined) continue;
+        const liste = g.hareketler;
+        if (typeof tur === "string" && al(ALAN, tur)) {
+          if (satirlar.has(d.satir)) satirlar.get(d.satir)[ALAN[tur]] = d.yeni;
+        } else if (tur === "degistir") {
+          const h = satirlar.get(d.satir);
+          if (h !== undefined) { h.Hareket = h.Ad = d.yeni; if (d.bolge != null) h["Bölge"] = d.bolge; }
+        } else if (tur === "ekle") {
+          const yeni = kopya(d.yeni), ids = liste.map(x => x._id);
+          let onceki = d.onceki ?? null;
+          while (onceki !== null && !ids.includes(onceki)) onceki = ekleOnceki.has(onceki) ? ekleOnceki.get(onceki) : null;
+          liste.splice(onceki !== null ? ids.indexOf(onceki) + 1 : 0, 0, yeni);
+          satirlar.set(yeni._id, yeni);
+        } else if (tur === "cikar") {
+          g.hareketler = liste.filter(x => x._id !== d.satir);
+        } else if (tur === "sira") {
+          const istenen = d.sira || [], mevcut = new Map(liste.map(x => [x._id, x]));
+          const yeniListe = istenen.filter(i => mevcut.has(i)).map(i => mevcut.get(i));
+          const oz = ozgun.get(d.gun) || [];
+          for (const x of liste) {
+            if (istenen.includes(x._id)) continue;
+            let yer = 0;
+            const k = oz.includes(x._id) ? oz.indexOf(x._id) : 0;
+            for (let j = k - 1; j >= 0; j--) {
+              const ids = yeniListe.map(y => y._id);
+              if (ids.includes(oz[j])) { yer = ids.indexOf(oz[j]) + 1; break; }
+            }
+            yeniListe.splice(yer, 0, x);
+          }
+          g.hareketler = yeniListe;
+        }
+      }
+      if (gunSirasi && gunSirasi.length)
+        p.gunler = [...gunSirasi.filter(i => gunler.has(i)).map(i => gunler.get(i)), ...[...gunler].filter(([i]) => !gunSirasi.includes(i)).map(([, g]) => g)];
+      return p;
+    }
+
+    const kendiSecenekler = () => ({
+      hareketler: kodSirala(Object.keys(D.kas_katki)), dinlenme: [...KD.dinlenme_secenekleri], seans: [...KD.seans_araligi],
+      sure: [...KD.sure_sinir], set: [...KD.set_sinir], gun_ust: KD.gun_ust, hareket_ust: KD.hareket_ust,
+      set_araligi: [...KD.set_araligi], oncelik_siniri: K.oncelik_siniri, bolgeler: [...K.bolgeler],
+      hedefler: Object.entries(K.hedef_ayar).map(([anahtar, v]) => ({ anahtar, ad: v.ad })),
+    });
+
     return {
       yardimEt, kanMetnindenOku, seviyeTahmin, soruCevapla, ilerlemeOner, e1rm, aralikCoz, donguProfili, duzenliHafta,
       bulgular: () => B.bulgular, sss: () => SSS,
@@ -1338,6 +1934,7 @@
         .map(([a, v]) => ({ anahtar: a, ad: v[0], bolge: v[1], rol: v[2], kolay: v[3], alternatif: K.alternatif[a] || [] })),
       kisiselSecenekler: () => ({ set_tavanlari: K.set_tavanlari, seans_sureleri: K.seans_sureleri, seans_set_secenekleri: K.seans_set_secenekleri }),
       hareketSatiri: satir, seansSuresi, toplamSet, supersetAta, gorunenKacinilan,
+      kendiTani, seviyeBul, kendiBilgi, kendiCozumle, kendiDenetle, kendiDuzelt, kendiUygula, kendiDisari, kendiSecenekler,
       kaynaklar: () => Object.entries(B.kaynaklar).map(([id, v]) => ({ id, ...v })),
       olcutler: () => D.olcutler,
       testler: () => Object.entries(K.kan_referans).map(([anahtar, r]) => ({ anahtar, ad: r.ad, birim: r.birim })),

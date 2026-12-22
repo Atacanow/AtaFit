@@ -8,7 +8,7 @@ Eğitim hattı yeni bir modeli yayına aldığında bu dosya otomatik yenilenir.
 """
 import json
 
-from . import asistan, ayarlar, bilim, denetim, form, kan, program, sss
+from . import asistan, ayarlar, bilim, denetim, form, kan, kendi, program, sss
 from . import model as M
 
 
@@ -77,6 +77,13 @@ def kurallar():
                   "hedef": {h: {**v, "fazla": {str(k): x for k, x in v.get("fazla", {}).items()}} if "fazla" in v else v
                             for h, v in bilim.BESLENME_HEDEF.items()},
                   "yag_kalori_oran": bilim.YAG_KALORI_ORAN, "bulgular": bilim.BULGULAR},
+        "kendi": {"es_ad": kendi.ES_AD, "dinlenme_secenekleri": kendi.DINLENME_SECENEKLERI,
+                  "seans_araligi": list(kendi.SEANS_ARALIGI), "sure_sinir": list(kendi.SURE_SINIR),
+                  "set_sinir": list(kendi.SET_SINIR), "deneyim_sinir": list(kendi.DENEYIM_SINIR),
+                  "gun_ust": kendi.GUN_UST, "hareket_ust": kendi.HAREKET_UST, "set_araligi": list(kendi.SET_ARALIGI),
+                  "ad_ust": kendi.AD_UST, "komsu_kas": kendi.KOMSU_KAS, "agir_hafif": kendi.AGIR_HAFIF,
+                  "temel_ek": kendi.TEMEL_EK, "temel_kas": kendi.TEMEL_KAS, "uzun_ek": kendi.UZUN_EK,
+                  "ek_kas_bolge": kendi.EK_KAS_BOLGE, "hacim_koru": list(kendi.HACIM_KORU)},
         "form": form.paket(),
         "sss": [{k: g[k] for k in ("id", "konu", "soru", "anahtar", "cevap", "kaynak")}
                 | {"guvenlik": bool(g.get("guvenlik")), "kisisel": g.get("kisisel")} for g in sss.SSS],

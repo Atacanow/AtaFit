@@ -279,6 +279,34 @@ def test_site_metinleri_yeni_kurallarla_ayni():
     assert "en çok 3 gün" in metin and "leg press 4" in metin
 
 
+def test_back_extension_kalca_mentesesinin_yedegi():
+    """RDL yapamayan ve deadlift'i de gelemeyen (haftada 4+ gün ya da deadlift yapamıyor) orta/ileri kişide kalça
+    menteşesi kalmıyordu (yıllık simülasyonda 21 kişi). Back extension yedek olarak gelir; yeni başlayan iki leg curl'ü
+    de yapamıyorsa dumbbell RDL değil back extension alır (kalça menteşesi orta seviyede)."""
+    from atafit import denetim, form
+    from atafit.poz3d import POZ3D
+    from atafit.program import mezosiklus, program_olustur
+
+    def kur(sv, gun, kacinilan):
+        program, ayar = program_olustur(sv, "kas_kazanimi", gun, [], {"kacinilan": kacinilan}, yas=30)
+        gunler = [{"gun": g, "hareketler": t.to_dict("records")} for g, t in program]
+        d = denetim.denetle({"gunler": gunler, "gun_sayisi": ayar["seans"], "mezosiklus": mezosiklus(sv),
+                             "kisisel": ayar["kisisel"], "koruma": ayar["koruma"]}, sv, ayar["oncelik"])
+        adlar = [h["Hareket"] for g in gunler for h in g["hareketler"]]
+        return adlar, {o["id"]: o for o in d["olcutler"]}
+
+    for sv, gun, kac in ((2, 4, ["rdl"]), (3, 6, ["rdl"]), (2, 3, ["rdl", "deadlift"])):
+        adlar, o = kur(sv, gun, kac)
+        assert "Back extension" in adlar and "Romanian deadlift" not in adlar and "Deadlift" not in adlar, (sv, gun, adlar)
+        assert o["temel"]["gecti"] and o["toparlanma"]["gecti"], (sv, gun, o["temel"]["detay"])
+    adlar, _ = kur(2, 3, ["rdl"])                                   # haftada 3 gün: deadlift önce gelir
+    assert "Deadlift" in adlar and "Back extension" not in adlar
+    adlar, _ = kur(1, 3, ["leg_curl", "leg_curl_yat"])
+    assert "Back extension" in adlar and not {"Dumbbell romanian deadlift", "Romanian deadlift"} & set(adlar), adlar
+    # nasıl yapılır ve 3B gösterim
+    assert "back_ext" in form.FORM and "back_ext" in POZ3D and form.ad_anahtar()["Back extension"] == "back_ext"
+
+
 def test_her_oncelikli_bolge_bir_seansin_basinda():
     """Kol, baldır ve göğüs öncelikli: baldır İtiş gününde olduğundan kol ve baldır İtiş'in ilk iki yerini alınca
     yalnız İtiş'te çalışan göğüs açıkta kalıyordu. Paylaştırma, bütün bölgeleri yerleştiren sırayı bulur."""
@@ -859,7 +887,7 @@ ROM_DIRSEK = {"bench": 110, "incline": 110, "incline_db": 90, "dips": 90, "milit
               "incline_curl": 110, "preacher": 90, "skull": 90, "overhead": 80, "pushdown": 90}
 ROM_DIZ = {"deadlift": 60, "squat": 110, "hack": 100, "leg_press": 80, "bulgarian": 55, "leg_ext": 80, "leg_curl": 85,
            "leg_curl_yat": 95}
-ROM_KALCA = {"deadlift": 120, "rdl": 80, "squat": 90, "hip_thrust": 38, "bacak_kaldir": 85}
+ROM_KALCA = {"deadlift": 120, "rdl": 80, "squat": 90, "hip_thrust": 38, "bacak_kaldir": 85, "back_ext": 95}
 EL_YOLU = {"fly": 0.6, "lateral": 0.6, "delt_fly": 0.6, "wrist": 0.09, "pec_deck": 0.6, "ters_pec_deck": 0.6}       # elin baştan sona yer değiştirmesi
 TOPUK = {"calf": 0.12, "calf_otur": 0.15}                                      # topuğun kalkışı
 OMUZ = {"karin": 0.12, "dips": 0.22, "barfiks": 0.45}                         # omzun inişi ya da kalkışı
@@ -903,7 +931,7 @@ def test_3b_cisimler_birbirine_girmiyor(tmp_path):
             yer = f"{k} u={o['u']}"
             assert all(v <= 0.015 for v in o["ekipman"].values()), (yer, o["ekipman"])
             assert all(v <= 0.015 for v in o["kendi"].values()), (yer, o["kendi"])
-            if k != "karin":                                    # mekik: eller başın yanında, tutulan bir şey yok
+            if k not in ("karin", "back_ext"):                  # mekik, back extension: eller başın yanında, tutulan yok
                 assert max(o["tutus"]) <= 0.03, (yer, o["tutus"])
 
 

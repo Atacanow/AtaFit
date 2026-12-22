@@ -372,6 +372,27 @@ POZ3D["leg_curl"] = _p(
     dict(bacak=dict(s=-12)),
     ekipman=[dict(tur="ped", taraf=-1), dict(tur="ped", yer="diz")] + MAKINE_KOLTUK, kok=_pelvis(0, 0.59, -0.04), gorunus="yan")
 
+# 45° back extension: bacaklar sehpada 45° eğik ve düz, ayaklar platformda, bilek rulosu baldırın arkasında, uyluğun
+# önü kalça pedinde. Kalça ekleminin yeri sabit (kök sol kalça eklemi); gövde kalçadan menteşelenip iner ve bacaklarla
+# bir çizgiye kadar çıkar. Eller başın yanında. Yerler: kalçadan bacak boyunca b, uyluğun önüne doğru o metre.
+def _be(b, o, x=0.0):
+    r = math.sqrt(0.5)
+    return [x, round(0.95 - b * r - o * r, 3), round(-b * r + o * r, 3)]
+
+
+BACK_EXT = ([dict(tur="ped", taraf=-1),
+             _kutu(_be(0.28, 0.133), [0.36, 0.28, 0.1], ax=45),                        # kalça pedi
+             _kutu(_be(0.953, 0.085), [0.42, 0.03, 0.43], ax=45, m="iskelet"),          # ayak platformu
+             _boru(_be(0.28, 0.183), _be(0.28, 0.30), r=0.03),
+             _boru(_be(0.36, 0.30), _be(0.953, 0.30), r=0.035),
+             _boru([0, 0.02, _be(0.36, 0.30)[2]], [0, 0.02, _be(0.953, 0.30)[2]], r=0.03)]
+            + [_boru([0, 0, _be(b, 0.30)[2]], _be(b, 0.30), r=0.035) for b in (0.36, 0.953)]
+            + [_boru([s * 0.24, 0.489, -0.617], _be(0.953, 0.0, s * 0.24), r=0.018) for s in (1, -1)])
+POZ3D["back_ext"] = _p(
+    dict(t=135, hd=0, bacak=dict(h=-45, s=-45, tb=45), kol=dict(ikg=[0.26, 0.06, 0.14], dirsek=[0, 90])),
+    dict(t=30),
+    ekipman=BACK_EXT, kok=dict(tur="kemik", kemik="thigh_l", hedef=[0.09, 0.95, 0]), gorunus="yan")
+
 POZ3D["leg_curl_yat"] = _p(
     # minder dizlerin hemen üstünde biter (diz boşta), eller bankın önündeki tutamaklarda
     dict(t=90, hd=20, bacak=dict(h=-90, s=-90, hy=3, sy=3, tb=0), kol=dict(ik=[0.25, 0.45, 0.6], dirsek=[180, 70])),

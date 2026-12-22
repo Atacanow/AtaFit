@@ -250,6 +250,15 @@ FORM["rdl"] = _h(
     hata=["Dizleri çok bükerek squat'a çevirmek.",
           "Belini yuvarlamak."])
 
+FORM["back_ext"] = _h(
+    ipucu=[("Pedin üst kenarı kalça kemiğinin hemen altında kalsın; kalçan pedin üstünden rahatça bükülebilmeli.", []),
+           ("Gövdeni kalçadan bükerek indir, sırtın düz kalsın; arka bacakta gerilme hissedince dur.", []),
+           ("Kalçanı sıkarak gövdeni bacaklarınla bir çizgiye gelene kadar kaldır; daha yukarı çıkma.", []),
+           ROM],
+    hata=["Tepede gövdeyi bacak çizgisinin üstüne kaldırıp beli fazla kavislendirmek.",
+          "Hızla inip sallanarak çıkmak.",
+          "Pedi kalça kemiğinin üstüne almak: kalça bükülemez, iş bele kalır."])
+
 FORM["leg_curl"] = _h(
     ipucu=[("Oturarak yapılan leg curl arka bacağı uzun boyda çalıştırır; bir çalışmada yüzüstü yapılana göre daha çok büyüme sağladı.", ["maeo2021"]),
            ("Kalçanı koltukta sabit tut, topuklarla aşağı ve geriye çek.", []),

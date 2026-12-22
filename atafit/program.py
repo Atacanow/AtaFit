@@ -60,6 +60,7 @@ HAREKETLER = {
     "bulgarian":    ("Bulgarian split squat", "bacak", "yardimci", "Walking lunge"),
     "leg_ext":      ("Leg extension", "bacak", "izole", None),
     "rdl":          ("Romanian deadlift", "bacak", "yardimci", "Dumbbell romanian deadlift"),
+    "back_ext":     ("Back extension", "bacak", "yardimci", None),
     "leg_curl":     ("Oturarak leg curl", "bacak", "izole", None),
     "leg_curl_yat": ("Yatarak leg curl", "bacak", "izole", None),
     "hip_thrust":   ("Hip thrust", "kalça", "yardimci", "Glute bridge"),
@@ -97,7 +98,7 @@ SINIR_YUKU = {
     "incline": 3, "incline_db": 3, "omuz_press": 3, "hack": 3, "bulgarian": 3, "hip_thrust": 3, "lat": 3,
     "lat_dar": 3, "kablo_row": 3, "leg_press": 3,
     "fly": 2, "pec_deck": 2, "ters_pec_deck": 2, "skull": 2, "overhead": 2, "pushdown": 2, "barbell_curl": 2, "incline_curl": 2, "preacher": 2,
-    "leg_curl": 2, "leg_curl_yat": 2, "leg_ext": 2, "delt_fly": 2,
+    "leg_curl": 2, "leg_curl_yat": 2, "leg_ext": 2, "delt_fly": 2, "back_ext": 2,
     "lateral": 1, "hammer": 1, "wrist": 1, "calf": 1, "calf_otur": 1, "karin": 1, "bacak_kaldir": 1, "boyun": 1,
     "kardiyo": 0,
 }
@@ -138,7 +139,9 @@ TAM_VUCUT_EK = {"rdl": "leg_curl"}
 # en çok bir kez geliyorsa (haftada 3 seans ya da daha az) deadlift RDL'nin yerine girebilir: kuvvet hedefinde
 # varsayılan olarak, diğer hedeflerde RDL yapılamıyorsa kalça menteşesinin yedeği olarak.
 DEADLIFT_SEANS_UST = 3
-BACAK_ALTERNATIF = {"rdl": ["deadlift", "leg_curl", "hip_thrust"]}
+# Deadlift de gelemiyorsa (haftada 4+ gün ya da deadlift yapılamıyor) kalça menteşesini back extension korur: sinir
+# sistemine yükü düşük, omurgaya bar yükü yok.
+BACAK_ALTERNATIF = {"rdl": ["deadlift", "back_ext", "leg_curl", "hip_thrust"]}
 # Genel ısınma, üç ağır kalıbın ısınma setleri ve dokuz hareket 30 dakikaya sığmıyor (denetim.seans_suresi)
 TAM_VUCUT_EN_KISA = 45
 
@@ -171,15 +174,18 @@ ALTERNATIF = {
     "dips": ["incline_db", "bench"], "fly": ["pec_deck", "incline_db"], "pec_deck": ["fly", "incline_db"],
     "military": ["omuz_press"], "omuz_press": ["military"], "lateral": ["omuz_press"],
     "delt_fly": ["ters_pec_deck", "lateral"], "ters_pec_deck": ["delt_fly", "lateral"],
-    "deadlift": ["rdl", "hip_thrust"], "barfiks": ["lat", "lat_dar"], "lat": ["lat_dar", "barfiks"],
+    "deadlift": ["rdl", "back_ext", "hip_thrust"], "barfiks": ["lat", "lat_dar"], "lat": ["lat_dar", "barfiks"],
     "lat_dar": ["lat", "barfiks"], "row": ["kablo_row", "lat_dar", "lat"], "kablo_row": ["row", "lat_dar"],
     "barbell_curl": ["incline_curl", "preacher", "hammer"], "incline_curl": ["barbell_curl", "preacher"],
     "preacher": ["incline_curl", "barbell_curl"], "hammer": ["barbell_curl", "incline_curl"], "wrist": [],
     "skull": ["overhead", "pushdown"], "overhead": ["skull", "pushdown"], "pushdown": ["skull", "overhead"],
     "squat": ["hack", "leg_press", "bulgarian", "leg_ext"], "hack": ["leg_press", "squat"],
     "leg_press": ["hack", "squat", "bulgarian", "leg_ext"],
-    "bulgarian": ["leg_press", "hack"], "leg_ext": ["leg_press"], "rdl": ["leg_curl", "hip_thrust"],
-    "leg_curl": ["leg_curl_yat", "rdl"], "leg_curl_yat": ["leg_curl", "rdl"], "hip_thrust": ["bulgarian", "rdl"],
+    "bulgarian": ["leg_press", "hack"], "leg_ext": ["leg_press"], "rdl": ["back_ext", "leg_curl", "hip_thrust"],
+    "back_ext": ["leg_curl", "hip_thrust"],
+    # iki leg curl de yapılamıyorsa back extension: yeni başlayana RDL gelmesin (kalça menteşesi orta seviyede)
+    "leg_curl": ["leg_curl_yat", "back_ext", "rdl"], "leg_curl_yat": ["leg_curl", "back_ext", "rdl"],
+    "hip_thrust": ["bulgarian", "rdl"],
     "calf": ["calf_otur"], "calf_otur": ["calf"], "karin": ["bacak_kaldir"], "bacak_kaldir": ["karin"],
     "boyun": [], "kardiyo": [],
 }

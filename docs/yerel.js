@@ -1390,7 +1390,7 @@
     }
 
     // Girilen programı sitenin program biçimine çevirir; tanınmayan satır sayılmaz, dokunulmaz (kendi.py cozumle)
-    function kendiCozumle(ham, bilgi) {
+    function kendiCozumle(ham, bilgi, superset = false) {
       const gunlerHam = (ham || {}).gunler || [];
       if (!gunlerHam.length) throw new Error("En az bir gün gir.");
       if (gunlerHam.length > KD.gun_ust) throw new Error("En çok 7 gün girebilirsin.");
@@ -1413,8 +1413,8 @@
           const tani = kendiTani(yazilan);
           const benzer = !tani && typeof h.benzer === "string" && al(D.kas_katki, h.benzer) ? h.benzer : null;
           const kanonik = tani || benzer;
-          const satir = { "Bölge": "", Hareket: kanonik || yazilan, Set: s, Tekrar: tekrar, Dinlenme: dinlenme, "Süperset": "",
-                          Ad: yazilan, _id: `${gi}.${hi}` };
+          const satir = { "Bölge": "", Hareket: kanonik || yazilan, Set: s, Tekrar: tekrar, Dinlenme: dinlenme,
+                          "Süperset": superset ? String(h.superset || "").slice(0, 10) : "", Ad: yazilan, _id: `${gi}.${hi}` };
           if (kanonik) {
             const bolge = bolgeBul(kanonik);
             satir["Bölge"] = bolge + (oncelikli.has(bolge) ? " ⭐" : "");
@@ -1449,8 +1449,10 @@
     }
 
     function kendiDisari(prog) {
+      // çifti kalmayan süperset etiketi düşer
       return prog.gunler.map(g => ({ gun: g.gun, hareketler: g.hareketler.map(h => {
-        const s = { ad: h.Ad, set: h.Set, tekrar: h.Tekrar, dinlenme: h.Dinlenme, superset: "" };
+        const s = { ad: h.Ad, set: h.Set, tekrar: h.Tekrar, dinlenme: h.Dinlenme,
+                    superset: g.hareketler.filter(x => x["Süperset"] === h["Süperset"]).length === 2 ? h["Süperset"] : "" };
         if (h.benzer) s.benzer = h.benzer;
         return s;
       }) }));
@@ -1458,7 +1460,7 @@
 
     const ALANLAR = [["Set", "set"], ["Tekrar", "tekrar"], ["Dinlenme", "dinlenme"]];
     const OLCUT = Object.fromEntries(D.olcutler.map(o => [o.id, o]));
-    const OLCUT_SIRA = [...D.olcutler.map(o => o.id), "hacim_koru"];
+    const OLCUT_SIRA = ["teshis", ...D.olcutler.map(o => o.id), "hacim_koru"];
     const gecenler = d => new Set(d.olcutler.filter(o => o.gecti).map(o => o.id));
     const imza = p => JSON.stringify(p.gunler.map(g => [g._gun, g.hareketler.map(h => [h._id, h.Hareket, h.Set, h.Tekrar, h.Dinlenme])]));
     const kayit = h => h._bilinmeyen ? null : (al(D.kas_katki, h.Hareket) || null);
@@ -1470,9 +1472,10 @@
     }
 
     // Programın kopyası üzerinde birimleri sırayla dener; önce geçen bir ölçütü düşüren birim atılır (kendi.py _Duzeltici)
+    // ekleme=false: set ya da hareket ekleyen adım yok; teshis: hedefli değişikliğin gerekçesi
     class Duzeltici {
-      constructor(prog, bilgi) {
-        this.b = bilgi;
+      constructor(prog, bilgi, ekleme = true, teshis = null) {
+        this.b = bilgi; this.ekleme = ekleme; this.teshis = teshis;
         this.p = kopya(prog);
         this.kisisel = prog.kisisel;
         this.artArda = prog.art_arda !== false;
@@ -1510,6 +1513,7 @@
       // Olmazsa aynı birimde sitenin alt hedeflerine hacim dengesiyle bir daha dener (kendi.py _dene_telafili)
       deneTelafili(islem, etiketler, basari = null, anaEtiketi = null) {
         if (this.dene(islem, etiketler, basari, anaEtiketi)) return true;
+        if (!this.ekleme) return false;
         const ana = {};
         const telafi = q => {
           if (islem(q) === false) return false;
@@ -1601,14 +1605,15 @@
         const b = this.b;
         tasmaDuzelt(listeler(q), b.seviye, b.oncelik, this.kisisel, b.seans, false, b.hedef, this.aralik, false);
       }
-      denge(q, aralik) {
+      denge(q, aralik, yeniSet = null, kendiGunu = false) {
         const b = this.b, l = listeler(q);
-        const dengele = siki => hacimDengele(l, b.seviye, b.oncelik, a => this.yeniSatir(a), this.kisisel, b.seans, false, aralik,
+        const satirYap = a => { const r = this.yeniSatir(a); if (yeniSet) r.Set = Math.min(r.Set, yeniSet); return r; };
+        const dengele = siki => hacimDengele(l, b.seviye, b.oncelik, satirYap, this.kisisel, b.seans, false, aralik,
           (gi, kas) => Duzeltici.yer(l.map(x => x[1]), gi, kas, siki), this.artArda, false);
         // önce kasın kendi günleri (yeni hareket, sonra kası yarım çalıştıran harekete set), açık kalırsa diğer günler
         dengele(true);
         this.yarim(l, aralik);
-        dengele(false);
+        if (!kendiGunu) dengele(false);
       }
       // Kasın günlerinde açık kaldıysa kası yarım çalıştıran harekete set (kendi.py _yarim)
       yarim(l, aralik) {
@@ -1688,8 +1693,8 @@
         if (!["hacim_ust", "seans_hacmi", "sure"].every(o => this.gecti(o))) this.deneTelafili(q => { this.tasma(q); }, ["hacim_ust", "seans_hacmi", "sure"]);
         for (const kas of D.uzun_zorunlu)
           if (!this.p.gunler.some(g => g.hareketler.some(h => D.uzun_pozisyon[kas].includes(h.Hareket)))) this.uzun(kas);
-        if (!this.gecti("temel")) this.temel();
-        if (!["hacim_alt", "frekans"].every(o => this.gecti(o))) {
+        if (this.ekleme && !this.gecti("temel")) this.temel();
+        if (this.ekleme && !["hacim_alt", "frekans"].every(o => this.gecti(o))) {
           const eksik = this.eksikEtiketi();
           this.dene(q => { this.denge(q, this.site); }, ["hacim_alt", "frekans"], null, (alan, e, h, g) => {
             const r = eksik(h || e, g);
@@ -1698,11 +1703,57 @@
             return x.length ? x : g.slice(0, 1);
           });
         }
-        const hacim = donguHacmi(this.p.gunler)[0];
-        if (this.koru && D.kaslar.some(k => hacim[k] < this.aralik[k][0] - 1e-9)) this.dene(q => { this.denge(q, this.aralik); }, ["hacim_koru"]);
+        this.hacimKoru();
         if (!this.gecti("oncelik")) for (const bolge of b.oncelik) this.oncelik(bolge);
         if (!this.gecti("siralama"))
           for (let gi = 0; gi < this.p.gunler.length; gi++) this.dene(q => Duzeltici.sirala(q.gunler[gi].hareketler), ["siralama"]);
+      }
+
+      hacimKoru() {
+        const hacim = donguHacmi(this.p.gunler)[0];
+        if (this.ekleme && this.koru && D.kaslar.some(k => hacim[k] < this.aralik[k][0] - 1e-9)) this.dene(q => { this.denge(q, this.aralik); }, ["hacim_koru"]);
+      }
+      // teşhisin hedefli birimleri (kendi.py set_ekle, yigilma, tekrar_dalgala)
+      setEkle(kas, hedefler = []) {
+        const n = this.p.gunler.length, hacim = donguHacmi(this.p.gunler)[0], ek = Math.max(1, Math.floor(2 * n / this.b.seans + 1e-9));
+        const aralik = Object.fromEntries(Object.entries(this.site).map(([k, [a, u]]) => [k, [hedefler.includes(k) ? hacim[k] : Math.min(a, hacim[k]), u]]));
+        aralik[kas] = [Math.min(hacim[kas] + ek, this.site[kas][1]), this.site[kas][1]];
+        const basari = q => {
+          const sonra = donguHacmi(q.gunler)[0];
+          return sonra[kas] > hacim[kas] + 1e-9 && D.kaslar.every(k => k === kas || sonra[k] >= aralik[k][0] - 1e-9);
+        };
+        this.dene(q => { this.denge(q, aralik, ek, true); }, ["teshis"], basari,
+          (alan, e, h) => alan === "ekle" || (alan === "Set" && h.Set > e.Set) ? ["teshis"] : ["sure"]);
+      }
+      yigilma(kaslar) {
+        const b = this.b, hacim = donguHacmi(this.p.gunler)[0], sinirsiz = { seans_dk: 1e6, seans_set: 1e6 };
+        const ust = Object.fromEntries(D.kaslar.map(k => [k, [0, kaslar.includes(k) ? this.site[k][1] : 1e6]]));
+        const koru = Object.fromEntries(Object.entries(this.site).map(([k, [a, u]]) =>
+          [k, [kaslar.includes(k) ? Math.floor(0.9 * Math.min(hacim[k], u)) : Math.min(hacim[k], a), u]]));
+        const yalniz = Object.fromEntries(Object.entries(koru).map(([k, [a, u]]) => [k, [kaslar.includes(k) ? a : 0, u]]));
+        const fazla = q => {
+          const [h, , en] = donguHacmi(q.gunler);
+          return kaslar.reduce((t, k) => t + Math.max(0, h[k] - this.site[k][1]) + Math.max(0, en[k] - D.seans_ust), 0);
+        };
+        const once = fazla(this.p);
+        for (const tasi of this.ekleme ? [yalniz, koru, null] : [null]) {
+          const tamam = this.dene(q => {
+            tasmaDuzelt(listeler(q), b.seviye, b.oncelik, sinirsiz, b.seans, false, b.hedef, ust, false);
+            if (tasi) this.denge(q, tasi);
+          }, ["teshis"], q => fazla(q) < once - 1e-9,
+            (alan, e, h) => alan === "ekle" || (alan === "Set" && h.Set > e.Set) ? ["hacim_koru"] : ["teshis"]);
+          if (tamam) return;
+        }
+      }
+      tekrarDalgala(hareket) {
+        this.dene(q => {
+          const l = q.gunler.flatMap(g => g.hareketler).filter(h => h.Hareket === hareket && !h._bilinmeyen);
+          if (!l.length) return false;
+          if (l.length === 1) {
+            const m = /^(\d{1,2})(?:-(\d{1,2}))?$/.exec(l[0].Tekrar);
+            l[0].Tekrar = KD.dalga[m && Number(m[2] ?? m[1]) <= 6 ? 1 : 0];
+          } else [l[0].Tekrar, l[1].Tekrar] = KD.dalga;
+        }, ["teshis"]);
       }
 
       cakismalar(q) {
@@ -1787,7 +1838,7 @@
             }
           }
         }
-        for (const a of kural.ek) {
+        for (const a of this.ekleme ? kural.ek : []) {
           if (this.b.kacinilan.includes(a) || (a === "rdl" && seviye === 1)) continue;
           const ekle = q => { if (!this.ekle(q, a, kas, true)) return false; this.tasma(q); };
           if (this.deneTelafili(ekle, ["uzun_pozisyon"], basari, Duzeltici.eklemeEtiketi)) return;
@@ -1840,6 +1891,7 @@
         for (const a of anahtarlar) for (const e of this.dokunan.get(a) || []) if (!etiket.includes(e)) etiket.push(e);
         const detay = Object.fromEntries(once.olcutler.map(o => [o.id, o.detay]));
         return etiket.sort((x, y) => OLCUT_SIRA.indexOf(x) - OLCUT_SIRA.indexOf(y)).map(e => {
+          if (e === "teshis") return kopya(this.teshis);
           if (e === "hacim_koru") return { olcut: e, ad: KD.hacim_koru[0], detay: "", kaynak: [...KD.hacim_koru[1]] };
           if (e === "sure") return { olcut: e, ad: OLCUT[e].ad, kaynak: [],
             detay: `senin seans sınırın: ${sureUst(this.kisisel)} dk, ${seansSetUst(this.kisisel, this.b.seviye)} set` };
@@ -1892,10 +1944,23 @@
       }
     }
 
-    function kendiDuzelt(prog, bilgi) {
+    const taninan = prog => prog.gunler.some(g => g.hareketler.some(h => !h._bilinmeyen));
+    // Teşhisin bulduğu nedene yönelik değişiklikler: tur "az" (+2 set/hafta), "cok", "tekrar" (kendi.py hedefli)
+    function kendiHedefli(prog, bilgi, tur, gerekce, kaslar = [], satirlar = [], setEkleme = true) {
+      const once = kendiDenetle(prog, bilgi), z = new Duzeltici(prog, bilgi, setEkleme, gerekce);
+      if (taninan(prog)) {
+        if (tur === "az" && setEkleme) for (const kas of kaslar) z.setEkle(kas, kaslar);
+        else if (tur === "cok") z.yigilma(kaslar);
+        else if (tur === "tekrar") for (const ad of satirlar) z.tekrarDalgala(ad);
+      }
+      return { degisiklikler: z.degisiklikler(prog, once), program: z.p };
+    }
+
+    // setEkleme=false: yalnız azaltan, değiştiren ve sıralayan adımlar (kişi set kaldıracak durumda değilse)
+    function kendiDuzelt(prog, bilgi, setEkleme = true) {
       const once = kendiDenetle(prog, bilgi);
-      const z = new Duzeltici(prog, bilgi);
-      if (prog.gunler.some(g => g.hareketler.some(h => !h._bilinmeyen))) z.calistir();
+      const z = new Duzeltici(prog, bilgi, setEkleme);
+      if (taninan(prog)) z.calistir();
       const sonra = kendiDenetle(z.p, bilgi);
       return { once, sonra, degisiklikler: z.degisiklikler(prog, once), program: z.p,
                duzeltilemedi: sonra.olcutler.filter(o => !o.gecti).map(o => o.id) };
@@ -1966,6 +2031,359 @@
       return { ...s, gun: tamMi(g) && g >= 0 && g <= 9 ? g : 9 };
     });
 
+    /* ---------- haftalık yoklama ve teşhis (atafit/teshis.py) ---------- */
+    // Aynı kurallar Python'da; eşikler ve metinler paketten (K.teshis). Eşikler AtaFit'in kararı.
+    const T = K.teshis, E = T.esik, N = T.nedenler;
+    const gunNo = t => Math.round(Date.parse(t) / 864e5);
+    const haftaNo = t => Math.floor((gunNo(t) + 3) / 7);
+    const haftaBasi = no => new Date((no * 7 - 3) * 864e5).toISOString().slice(0, 10);
+    const topla = x => x.reduce((a, b) => a + b, 0);
+    const ort = x => topla(x) / x.length;
+    const egim = (xs, ys) => {
+      const mx = ort(xs), my = ort(ys);
+      const pay = topla(xs.map((x, i) => (x - mx) * (ys[i] - my))), payda = topla(xs.map(x => (x - mx) * (x - mx)));
+      return payda ? pay / payda : 0;
+    };
+    const yuzde = logFark => ond((Math.exp(logFark) - 1) * 100, 1);
+    const aralikDizi = (a, b) => Array.from({ length: Math.max(0, b - a) }, (_, i) => a + i);
+    const doluMu = s => s.hareketler.some(h => h.setler.some(x => (x.tekrar || 0) > 0));
+
+    // Hafta no → cevap: haftalık cevap önce, "son 4 hafta" cevabı boş ya da atlanmış haftaları doldurur
+    function yoklamaHaritasi(yoklamalar) {
+      const harita = new Map(yoklamalar.filter(y => (y.donem || 1) === 1).map(y => [haftaNo(y.hafta), y]));
+      for (const y of yoklamalar) if ((y.donem || 1) > 1) {
+        const son = haftaNo(y.hafta);
+        for (const h of aralikDizi(son - y.donem + 1, son + 1)) if (!harita.has(h) || harita.get(h).atlandi) harita.set(h, y);
+      }
+      return harita;
+    }
+    const haricHaftalar = harita => new Set([...harita].filter(([, y]) => y.haric).map(([h]) => h));
+    const cevaplar = (harita, bas, son, alan) => aralikDizi(bas, son)
+      .filter(h => harita.has(h) && !harita.get(h).atlandi && !harita.get(h).haric && (harita.get(h)[alan] ?? null) !== null)
+      .map(h => [h, harita.get(h)[alan]]);
+
+    function haftalikE1rm(seanslar, haric, w, hareket) {
+      const haftalar = new Map();
+      for (const s of seanslar) {
+        const h = haftaNo(s.tarih);
+        if (s.deload || haric.has(h) || h >= w) continue;
+        for (const x of s.hareketler) {
+          if (hareket !== null && x.ad !== hareket) continue;
+          const aralik = aralikCoz(x.tekrar);
+          if (!aralik || aralik[1] > E.yontem_ust) continue;
+          for (const k of x.setler) {
+            const kg = k.kg || 0, tekrar = k.tekrar || 0;
+            if (kg <= 0 || !(tekrar > 0 && tekrar <= E.tekrar_ust)) continue;
+            const v = Math.log(kg * (1 + tekrar / 30)), a = `${x.ad}|${x.tekrar}`;
+            if (!haftalar.has(h)) haftalar.set(h, new Map());
+            const d = haftalar.get(h);
+            if (!d.has(a) || v > d.get(a)) d.set(a, v);
+          }
+        }
+      }
+      return haftalar;
+    }
+    // Kuvvet endeksi: hareketlerin haftalık en iyi tahmini 1RM'inin zincirleme log değişimi (teshis.py endeks)
+    function endeks(seanslar, yoklamalar, bugun, hareket = null) {
+      const w = haftaNo(bugun), haftalar = haftalikE1rm(seanslar, haricHaftalar(yoklamaHaritasi(yoklamalar)), w, hareket);
+      const idmanli = [...new Set(seanslar.filter(doluMu).map(s => haftaNo(s.tarih)))].sort((a, b) => a - b);
+      let noktalar = [], son = new Map(), onceki = null;
+      [...haftalar.keys()].sort((a, b) => a - b).forEach((h, i) => {
+        const bu = haftalar.get(h);
+        if (onceki !== null) {
+          const yol = idmanli.filter(x => onceki <= x && x <= h);
+          if (yol.some((x, j) => j > 0 && x - yol[j - 1] > E.ara)) { noktalar = []; son = new Map(); }
+        }
+        const aktif = [...son].filter(([, [j]]) => i - j <= E.aktif).map(([k]) => k);
+        let deger = 0;
+        if (noktalar.length) {
+          const fark = topla(aktif.filter(k => bu.has(k)).map(k => bu.get(k) - son.get(k)[1]));
+          deger = noktalar[noktalar.length - 1].deger + (aktif.length ? fark / aktif.length : 0);
+        }
+        for (const [k, v] of bu) son.set(k, [i, v]);
+        noktalar.push({ hafta: h, deger, aktif: [...son.values()].filter(([j]) => i - j < E.aktif).length });
+        onceki = h;
+      });
+      return noktalar;
+    }
+    function dususBul(noktalar, w) {
+      const n = E.dusus_hafta;
+      if (!noktalar.length || noktalar[noktalar.length - 1].hafta < w - E.taze) return null;
+      const v = noktalar.map(x => x.deger);
+      let fark = null;
+      for (let i = v.length - 1; i > v.length - 1 - n; i--) {
+        const onceki = aralikDizi(Math.max(0, i - n + 1 - E.dusus_onceki), i - 2 * n + 2).map(j => ort(v.slice(j, j + n)));
+        if (!onceki.length) return null;
+        const f = ort(v.slice(i - n + 1, i + 1)) - Math.max(...onceki);
+        if (f >= Math.log(1 - E.dusus) - 1e-9) return null;
+        if (fark === null) fark = f;
+      }
+      return -yuzde(fark);
+    }
+    function durmaVar(noktalar, w) {
+      const son = noktalar.filter(x => x.hafta >= w - E.durma_hafta);
+      if (son.length < E.durma_kayit || son[son.length - 1].hafta < w - E.taze) return false;
+      return egim(son.map(x => x.hafta - w), son.map(x => x.deger)) <= 1e-9;
+    }
+    function teshisDeneyim(prog, seanslar, bugun) {
+      const b = prog.kaynak === "kendi" ? (prog.bilgi || {}).deneyim : (prog.profil || {}).spor_yili;
+      if (typeof b !== "number") return null;
+      const gecen = Math.max(0, gunNo(bugun) - gunNo(prog.baslangic)) / 7;
+      const yapilan = seanslar.filter(s => s.tarih >= prog.baslangic).length;
+      return b + duzenliHafta(yapilan, prog.seans || prog.gunler.length, gecen) / 52;
+    }
+
+    function yoklamaSor(seanslar, yoklamalar, bugun) {
+      const w = haftaNo(bugun);
+      if (yoklamaHaritasi(yoklamalar).has(w - 1)) return null;
+      return seanslar.some(s => doluMu(s) && haftaNo(s.tarih) >= w - 2 && haftaNo(s.tarih) < w) ? haftaBasi(w - 1) : null;
+    }
+    function yoklamaYeter(yoklamalar, bugun) {
+      const w = haftaNo(bugun), harita = yoklamaHaritasi(yoklamalar);
+      return aralikDizi(w - E.pencere, w).filter(h => harita.has(h) && !harita.get(h).atlandi).length >= E.yoklama_yeter;
+    }
+    function teshisUyari(prog, seanslar, yoklamalar, mudahaleler, bugun, gizle = null) {
+      const w = haftaNo(bugun);
+      if ([gizle, ...mudahaleler.map(m => m.tarih)].some(t => t && haftaNo(t) > w - E.pencere)) return null;
+      const noktalar = endeks(seanslar, yoklamalar, bugun);
+      if (!noktalar.length || noktalar[noktalar.length - 1].aktif < E.aktif_en_az) return null;
+      const d = dususBul(noktalar, w);
+      if (d !== null) return { tur: "dusus", yuzde: d, metin: `Kuvvetin 3 haftadır önceki en iyinin altında (%${agirlikYaz(d)}).` };
+      const yil = teshisDeneyim(prog, seanslar, bugun);
+      if (yil !== null && yil < E.durma_deneyim && durmaVar(noktalar, w))
+        return { tur: "durma", yuzde: null, metin: "Kuvvetin 12 haftadır artmadı. İlk yılda bu beklenmez." };
+      return null;
+    }
+
+    // Takip programı denetlenebilir biçimde: [bilgi, program]; denetlenemiyorsa null
+    function teshisHazirla(prog) {
+      const kisi = prog.kaynak === "kendi", p = prog.profil || {}, b = kisi ? prog.bilgi || {} : p.kisisel || {};
+      let bilgi, cozuk;
+      try {
+        bilgi = kendiBilgi({ seviye: prog.seviye, deneyim: kisi ? b.deneyim : p.spor_yili, hedef: kisi ? b.hedef : p.hedef,
+                             seans: prog.seans || prog.gunler.length, oncelik: prog.oncelik, seans_dk: b.seans_dk,
+                             seans_set: b.seans_set, kacinilan: b.kacinilan });
+        cozuk = kendiCozumle(prog, bilgi, true);
+      } catch { return null; }
+      if (!kisi && b.set_tavani) cozuk.kisisel.set_tavani = b.set_tavani;
+      return [bilgi, cozuk];
+    }
+    function teshisKasi(hareket) {
+      const k = al(D.kas_katki, hareket);
+      const bulunan = k && Object.entries(k[1]).find(([m, c]) => c >= 1 && D.kaslar.includes(m));
+      return bulunan ? bulunan[0] : null;
+    }
+    function yorgunMu(harita, w) {
+      const son = cevaplar(harita, w - E.pencere, w, "yorgunluk").map(x => x[1]).slice(-2);
+      if (!son.length) return false;
+      if (son.every(y => y >= E.yorgun)) return true;
+      const onceki = cevaplar(harita, w - 12, w, "yorgunluk").map(x => x[1]).slice(0, -2);
+      return onceki.length >= 4 && ort(son) >= Math.max(3, ort(onceki) + 1) - 1e-9;
+    }
+    function kiloHizi(harita, w) {
+      const t = aralikDizi(w - E.pencere, w).filter(h => harita.has(h) && harita.get(h).kilo && haftaNo(harita.get(h).hafta) === h)
+        .map(h => [h, harita.get(h).kilo]);
+      return t.length < E.kilo_kayit ? null : egim(t.map(x => x[0] - w), t.map(x => x[1])) / ort(t.map(x => x[1]));
+    }
+    // Takip'in "ağırlığı artır" dediği ama ağırlığın artmadığı seanslar (son 8 hafta); son öneri uygulandıysa 0
+    function artmayanSeans(seanslar, ad, w) {
+      let gecmis = [], sayi = 0;
+      for (const s of seanslar) {
+        const x = s.hareketler.find(y => y.ad === ad);
+        if (s.deload || !x) continue;
+        const agirlik = x.setler.filter(k => (k.kg || 0) > 0 && (k.tekrar || 0) > 0).map(k => k.kg);
+        if (!agirlik.length) continue;
+        const rir = s.rir ?? 2;
+        if (gecmis.length && haftaNo(s.tarih) >= w - E.artir_hafta) {
+          const o = ilerlemeOner(ad, x.tekrar, gecmis, false, rir);
+          if (o.durum === "artir") sayi = Math.max(...agirlik) < o.kg - 1e-9 ? sayi + 1 : 0;
+        }
+        gecmis = [{ rir, setler: x.setler }, ...gecmis].slice(0, 3);
+      }
+      return sayi;
+    }
+    function ayniTekrar(seanslar, ad, tekrar, haric, w) {
+      const haftalar = new Map();
+      for (const s of seanslar) {
+        const h = haftaNo(s.tarih);
+        if (s.deload || haric.has(h) || h >= w) continue;
+        for (const x of s.hareketler) if (x.ad === ad) {
+          if (!haftalar.has(h)) haftalar.set(h, new Set());
+          haftalar.get(h).add(x.tekrar);
+        }
+      }
+      let n = 0;
+      for (const h of [...haftalar.keys()].sort((a, b) => b - a)) {
+        const k = haftalar.get(h);
+        if (k.size !== 1 || !k.has(tekrar)) break;
+        n += 1;
+      }
+      return n;
+    }
+
+    // Tek ana neden (teshis.py teshis): hareket takip programındaki ad, null ise programın geneli
+    function teshis(prog, seanslar, yoklamalar, mudahaleler, bugun, hareket = null) {
+      const w = haftaNo(bugun), n4 = E.pencere, harita = yoklamaHaritasi(yoklamalar), haric = haricHaftalar(harita);
+      const genel = endeks(seanslar, yoklamalar, bugun);
+      const ozel = hareket !== null ? endeks(seanslar, yoklamalar, bugun, hareket) : genel;
+      let dusus = dususBul(ozel, w);
+      if (dusus === null && hareket !== null) dusus = dususBul(genel, w);
+      const yorgun = yorgunMu(harita, w), yil = teshisDeneyim(prog, seanslar, bugun);
+      const hafta4 = cevaplar(harita, w - n4, w, "yorgunluk").map(x => x[1]);
+      const bulunan = [], ekle = (neden, kanit, ek = {}) => bulunan.push([neden, kanit, ek]);
+      const say = (alan, uygun) => { const c = cevaplar(harita, w - n4, w, alan); return [c.filter(x => uygun(x[1])).length, c.length]; };
+
+      const dususKanit = dusus !== null ? [`Kuvvet, önceki en iyi 3 haftanın %${agirlikYaz(dusus)} altında.`] : [];
+      const yorgunKanit = hafta4.length ? [`Son yorgunluk ve ağrı cevapların: ${hafta4.slice(-2).join(", ")} / 5.`] : [];
+      const hiz = kiloHizi(harita, w), hizli = hiz !== null && hiz <= -E.kilo_hiz + 1e-9;
+      const hizKanit = hizli ? [`Kilon haftada %${agirlikYaz(-hiz * 100)} düşüyor.`] : [];
+      const diyetHafta = cevaplar(harita, w - E.uzun_diyet_pencere, w, "kilo_yon").filter(x => x[1] === "ver").length;
+
+      // 1-2: güvenlik ve yorgunluk
+      if (dusus !== null && yorgun) {
+        const kanit = [...dususKanit, ...yorgunKanit];
+        if (hizli || diyetHafta >= E.uzun_diyet)
+          ekle("guvenlik", [...kanit, ...(hizli ? hizKanit : [`Son 12 haftanın ${diyetHafta} haftasında kilo verdin.`])]);
+        const gecen = Math.floor(Math.max(0, gunNo(bugun) - gunNo(prog.baslangic)) / 7);
+        if (prog.mezosiklus[gecen % 5].deload) ekle("yorgunluk", kanit, { yapilacak: N.yorgunluk.hafifte });
+        else if (seanslar.some(s => s.deload && haftaNo(s.tarih) >= w - 2)) ekle("yorgunluk", kanit, { yapilacak: N.yorgunluk.sonra });
+        else ekle("yorgunluk", kanit, { eylem: "hafif_hafta" });
+      }
+      // 3: katılım (ilk antrenman haftasından sonraki tam haftalar)
+      const plan = prog.seans || prog.gunler.length, dolu = seanslar.filter(doluMu).map(s => haftaNo(s.tarih));
+      if (dolu.length) {
+        const tam = aralikDizi(Math.max(Math.min(...dolu) + 1, w - n4), w).filter(h => !haric.has(h));
+        const yapilan = topla(tam.map(h => Math.min(plan, dolu.filter(x => x === h).length)));
+        if (tam.length >= E.hafta && yapilan < E.katilim * plan * tam.length - 1e-9) {
+          const gun = Math.max(2, yuvarla(yapilan / tam.length));
+          ekle("katilim", [`Son ${tam.length} haftada yapılan seans: ${yapilan} / ${plan * tam.length}.`],
+               { yapilacak: [...N.katilim.yapilacak, ...(gun < plan ? [`Haftada ${gun} gün sana daha uygunsa programı ${gun} güne göre kur.`] : [])] });
+        }
+      }
+      // 4-7: uyku, stres, kilo
+      const [az, azTop] = say("uyku", y => y <= E.uyku);
+      if (az >= E.hafta) ekle("uyku", [`7 saatten az uyuduğun hafta: ${az} / ${azTop}.`]);
+      const [cok, cokTop] = say("stres", y => y >= E.stres);
+      if (cok >= E.hafta) ekle("stres", [`Stresin 4 ya da 5 olduğu hafta: ${cok} / ${cokTop}.`]);
+      if (hizli) ekle("hizli_kesim", hizKanit);
+      const [ver, verTop] = say("kilo_yon", y => y === "ver");
+      if (ver >= E.hafta) ekle("kesim_normal", [`Kilo verdiğin hafta: ${ver} / ${verTop}.`]);
+      const setEkleme = !yorgun && !bulunan.some(([i]) => N[i].set_yok);
+      // 8-9: sonuç beklenen değişiklik, az kayıt
+      const sonMudahale = [...mudahaleler].reverse().find(m => m.ozet && m.ozet.length);
+      if (sonMudahale) {
+        const gecti = Math.floor((gunNo(bugun) - gunNo(sonMudahale.tarih)) / 7);
+        if (gecti >= 0 && gecti < n4) ekle("bekle", [gecti ? `Son değişikliğin üstünden ${gecti} hafta geçti.` : "Son değişikliği bu hafta yaptın."]);
+      }
+      const kayitli = new Set(seanslar.filter(s => !s.deload && s.hareketler.some(x => (hareket === null || x.ad === hareket) && x.setler.length))
+        .map(s => haftaNo(s.tarih)).filter(h => h >= w - 12 && h < w && !haric.has(h))).size;
+      if (kayitli < E.kayit) ekle("kayit_az", [`Son 12 haftada kayıtlı hafta: ${kayitli}.`]);
+      // 10: yüklenme
+      const hedefRir = new Map();
+      for (const s of seanslar) if (!s.deload && (s.rir ?? null) !== null) {
+        const h = haftaNo(s.tarih);
+        hedefRir.set(h, Math.min(hedefRir.get(h) ?? 9, s.rir));
+      }
+      const kolay = cevaplar(harita, w - n4, w, "rir").filter(([h, y]) => y === 2 && (hedefRir.get(h) ?? 9) <= 2).length;
+      const satirlar = prog.gunler.flatMap((g, gi) => g.hareketler.map((h, hi) => [gi, hi, h]));
+      const adlar = hareket === null ? [...new Set(satirlar.map(x => x[2].ad))] : [hareket];
+      const artmayan = adlar.map(a => [a, artmayanSeans(seanslar, a, w)]).filter(x => x[1] >= E.artir);
+      if (kolay >= E.hafta || (artmayan.length && (hareket !== null || artmayan.length >= Math.max(2, adlar.length / 2))))
+        ekle("yuklenme", [...(kolay >= E.hafta ? [`Setleri 3 ya da daha çok tekrar kala bitirdiğin hafta: ${kolay}.`] : []),
+                          ...artmayan.slice(0, 2).map(([a, n]) => `${a}: Takip ${n} kez ağırlığı artır dedi, ağırlık artmadı.`)]);
+      // 11-13: program
+      const hazir = teshisHazirla(prog);
+      if (hazir) programNedenleri(hazir, seanslar, haric, w, hareket, satirlar, yil, setEkleme, ekle);
+      // 14: neden bulunamadı ya da hız normal
+      if (!bulunan.length) {
+        if (dusus !== null) ekle("belirsiz", dususKanit, { eylem: "hafif_hafta" });
+        else if (yil !== null && yil < E.durma_deneyim && durmaVar(ozel, w)) ekle("belirsiz", ["12 haftalık kayıtta artış yok."]);
+        else if ((degisim(ozel, w) ?? 0) <= -E.gerileme) ekle("belirsiz", []);
+        else ekle("normal", [], { ozet: T.normal_hiz[yil !== null && yil < 1 ? 0 : yil === null || yil < 3 ? 1 : 2] });
+      }
+      const [neden, kanit, ek] = bulunan[0], n = N[neden];
+      const diger = bulunan.slice(1).filter(([i]) => !["bekle", "kayit_az", "kesim_normal", neden].includes(i)).slice(0, 2)
+        .map(([i, k]) => ({ neden: i, baslik: N[i].baslik, kanit: k }));
+      return { neden, hareket, baslik: n.baslik, ozet: ek.ozet ?? n.ozet, kanit: [...kanit, ...degisimKanit(ozel, w, dusus)],
+               yapilacak: [...(ek.yapilacak || n.yapilacak)], kaynak: [...n.kaynak], bos: n.bos ?? null, diger,
+               set_ekleme: setEkleme, eylem: ek.eylem ?? null, duzeltme: ek.duzeltme ?? null };
+    }
+    // Son 12 haftada endeksin yüzde değişimi (ilk ve son 3 kaydın ortalaması); 6 kayıttan azsa null
+    function degisim(noktalar, w) {
+      const son = noktalar.filter(x => x.hafta >= w - 12).map(x => x.deger);
+      return son.length < 6 ? null : yuzde(ort(son.slice(-3)) - ort(son.slice(0, 3)));
+    }
+    function degisimKanit(noktalar, w, dusus) {
+      const y = degisim(noktalar, w);
+      if (dusus !== null || y === null) return [];
+      return [`Tahmini kuvvet son ${w - noktalar.find(x => x.hafta >= w - 12).hafta} haftada ` +
+        (Math.abs(y) >= 0.5 ? `%${agirlikYaz(Math.abs(y))} ${y > 0 ? "arttı" : "azaldı"}.` : "aynı kaldı.")];
+    }
+    function programNedenleri([bilgi, cozuk], seanslar, haric, w, hareket, satirlar, yil, setEkleme, ekle) {
+      const gunler = cozuk.gunler, [haftalik, , seansEn] = hacimHesapla(gunler, bilgi.seans);
+      const hedef = hedefAraligi(bilgi.seviye, bilgi.seans, bilgi.oncelik, cozuk.kisisel, gunler.length, false);
+      const cozukSatir = satirlar.map(([gi, hi, h]) => [h.ad, h.tekrar, gunler[gi].hareketler[hi]]);
+      let kaslar = D.ana_kaslar;
+      if (hareket !== null) {
+        const s = cozukSatir.find(([ad, , c]) => ad === hareket && !c._bilinmeyen), kas = s ? teshisKasi(s[2].Hareket) : null;
+        kaslar = kas ? [kas] : [];
+      }
+      const yaz = x => agirlikYaz(yuvarla(x, 0.5));
+      const taban = Math.min(E.az, D.hedef_hacim[String(bilgi.seviye)][0]), eksik = [];
+      for (const k of kaslar) {
+        const alt = Math.min(k === "karın" ? D.karin_alt[String(bilgi.seans)] ?? 5 : taban, hedef[k][1]);
+        if (haftalik[k] < alt - 1e-9) eksik.push([alt - haftalik[k], k, alt]);
+      }
+      eksik.sort((a, b) => b[0] - a[0] || D.kaslar.indexOf(a[1]) - D.kaslar.indexOf(b[1])).splice(2);
+      if (eksik.length && setEkleme)
+        ekle("hacim_az", eksik.map(([, k, alt]) => `${k}: haftada ${yaz(haftalik[k])} set (alt sınır ${yaz(alt)}).`),
+             { duzeltme: { tur: "az", kaslar: eksik.map(x => x[1]) } });
+      const fazla = kaslar.filter(k => haftalik[k] > hedef[k][1] + 1e-9);
+      if (fazla.length) ekle("hacim_cok", fazla.slice(0, 2).map(k => `${k}: haftada ${yaz(haftalik[k])} set; sınır ${yaz(hedef[k][1])}.`), { duzeltme: { tur: "cok", kaslar: fazla } });
+      const yogun = kaslar.filter(k => seansEn[k] > D.seans_ust);
+      if (yogun.length) ekle("yigilma", yogun.slice(0, 2).map(k => `${k}: tek seansta ${yaz(seansEn[k])} set.`), { duzeltme: { tur: "cok", kaslar: yogun } });
+      if (yil === null || yil < E.monoton_deneyim) return;
+      const aday = [];
+      [...new Set(cozukSatir.map(x => x[0]))].forEach((ad, sira) => {
+        if (hareket !== null && ad !== hareket) return;
+        const bu = cozukSatir.filter(x => x[0] === ad), t = bu[0][1], c = bu[0][2];
+        const kayit = c._bilinmeyen ? null : al(D.kas_katki, c.Hareket);
+        if (bu.some(x => x[1] !== t) || !kayit || kayit[0] !== "cok" || !aralikCoz(t)) return;
+        const n = ayniTekrar(seanslar, ad, t, haric, w);
+        if (n >= E.monoton) aday.push([agirKaliplar([c]).size ? 0 : 1, sira, ad, c.Hareket, t, n]);
+      });
+      aday.sort((a, b) => a[0] - b[0] || a[1] - b[1]).splice(2);
+      if (aday.length) ekle("monoton", aday.map(([, , ad, , t, n]) => `${ad}: ${n} haftadır ${t} tekrar.`),
+                            { duzeltme: { tur: "tekrar", satirlar: aday.map(x => x[3]) } });
+    }
+
+    // Teşhisin program değişikliği: değişiklikler kendiUygula ile tek tek seçilir (teshis.py oneri)
+    function teshisOneri(prog, t) {
+      const hazir = t.duzeltme ? teshisHazirla(prog) : null;
+      if (!hazir) return { bilgi: null, prog: null, degisiklikler: [], sonuc: [] };
+      const [bilgi, cozuk] = hazir, d = t.duzeltme;
+      const gerekce = { olcut: "teshis", ad: t.baslik, detay: t.kanit.slice(0, Math.min(2, (d.kaslar || d.satirlar).length)).join(" "), kaynak: [...t.kaynak] };
+      const s = kendiHedefli(cozuk, bilgi, d.tur, gerekce, d.kaslar || [], d.satirlar || [], t.set_ekleme);
+      const once = hacimHesapla(cozuk.gunler, bilgi.seans)[0], sonra = hacimHesapla(s.program.gunler, bilgi.seans)[0];
+      const yaz = x => agirlikYaz(yuvarla(x, 0.5));
+      const sonuc = D.kaslar.filter(k => d.tur !== "tekrar" && Math.abs(sonra[k] - once[k]) > 1e-9
+        && (d.tur !== "az" || d.kaslar.includes(k) || sonra[k] < once[k])).map(k => `${k}: haftada ${yaz(once[k])} → ${yaz(sonra[k])} set`);
+      return { bilgi, prog: cozuk, degisiklikler: s.degisiklikler, sonuc };
+    }
+    function mudahaleSonuc(m, seanslar, yoklamalar, bugun) {
+      const gecen = Math.floor((gunNo(bugun) - gunNo(m.tarih)) / 7);
+      if (gecen < 0 || gecen > E.sonuc_hafta) return null;
+      if (gecen < E.pencere) return { durum: "bekle", hafta: gecen, yuzde: null, metin: `${gecen} / ${E.pencere} hafta geçti.` };
+      const wi = haftaNo(m.tarih), noktalar = endeks(seanslar, yoklamalar, bugun, m.hareket ?? null);
+      const once = noktalar.filter(x => x.hafta >= wi - 4 && x.hafta < wi).map(x => x.deger);
+      const sonra = noktalar.filter(x => x.hafta > wi && x.hafta <= wi + 4).map(x => x.deger);
+      if (once.length < 2 || sonra.length < 2) return { durum: "kayit_az", hafta: gecen, yuzde: null, metin: "Karşılaştırmak için kayıt az." };
+      const y = yuzde(ort(sonra) - ort(once)), a = agirlikYaz(Math.abs(y));
+      return { durum: "sonuc", hafta: gecen, yuzde: y, metin: Math.abs(y) < E.sonuc_kucuk
+        ? `Kuvvet önceki 4 haftayla neredeyse aynı (fark %${a}). Bu fark ölçüm oynamasından küçük.`
+        : `Kuvvet önceki 4 haftanın %${a} ${y > 0 ? "üstünde" : "altında"}.` };
+    }
+
     const kendiSecenekler = () => ({
       hareketler: kodSirala(Object.keys(D.kas_katki)), dinlenme: [...KD.dinlenme_secenekleri], seans: [...KD.seans_araligi],
       sure: [...KD.sure_sinir], set: [...KD.set_sinir], gun_ust: KD.gun_ust, hareket_ust: KD.hareket_ust,
@@ -1994,7 +2412,10 @@
       kisiselSecenekler: () => ({ set_tavanlari: K.set_tavanlari, seans_sureleri: K.seans_sureleri, seans_set_secenekleri: K.seans_set_secenekleri }),
       hareketSatiri: satir, seansSuresi, toplamSet, supersetAta, gorunenKacinilan,
       kendiTani, seviyeBul, kendiBilgi, kendiCozumle, kendiDenetle, kendiDuzelt, kendiUygula, kendiDisari, kendiSecenekler,
-      kendiTakipProgrami, gunEsle,
+      kendiTakipProgrami, gunEsle, kendiHedefli,
+      teshis, teshisOneri, teshisDenetle: prog => { const h = teshisHazirla(prog); return h ? kendiDenetle(h[1], h[0]) : null; }, teshisUyari, yoklamaSor, yoklamaYeter, mudahaleSonuc, haftaNo, haftaBasi, kuvvetEndeksi: endeks,
+      yoklamaSecenekleri: () => ({ uyku: [...T.uyku], kilo_yon: { ...T.kilo_yon }, rir: [...T.rir] }),
+      nedenAdi: id => (al(N, id) || {}).baslik || "",
       kaynaklar: () => Object.entries(B.kaynaklar).map(([id, v]) => ({ id, ...v })),
       olcutler: () => D.olcutler,
       testler: () => Object.entries(K.kan_referans).map(([anahtar, r]) => ({ anahtar, ad: r.ad, birim: r.birim })),

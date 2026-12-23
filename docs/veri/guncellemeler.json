@@ -2,6 +2,18 @@
   "guncellemeler": [
     {
       "tarih": "2026-12-23",
+      "baslik": "Neden ilerlemiyorum?",
+      "maddeler": [
+        "Takip sayfasındaki \"Neden ilerlemiyorum?\" düğmesi bir harekete ya da programının geneline bakar. Kayıtlarında görünen tek ana nedeni, dayandığı sayıları, ne yapman gerektiğini ve kaynağını gösterir.",
+        "Haftada bir kısa yoklama var: uyku, salon dışı stres, yorgunluk, kilo ve setlerin nasıl bittiği. İstersen atlarsın; hasta ya da seyahatte olduğun hafta hesaba katılmaz. Cevapların yalnızca tarayıcında ve yedeğinde durur, yapay zekâya gönderilmez.",
+        "Neden programdaysa site küçük bir değişiklik önerir: az çalışan kasa haftada yaklaşık 2 set ekler, fazla seti azaltır ya da uzun süredir aynı kalan tekrarı değiştirir. Hangisini alacağını sen seçersin; 4 hafta sonra öncesiyle karşılaştırması gelir.",
+        "Az uyuyorsan, stresin yüksekse, kilo veriyorsan ya da toparlanamıyorsan site set eklemez. Kuvvetin düşüyor ve yorgunsan bu haftayı hafif haftaya çevirebilirsin.",
+        "Kuvvetin 3 hafta üst üste önceki en iyinin %5 altında kalırsa Takip seni uyarır. İlk yılındaysan 12 hafta artış olmaması da uyarı verir; daha deneyimlilerde ilerleme yavaş olduğu için bu ikinci uyarı çıkmaz.",
+        "Bilim sayfasına toparlanma, uyku, stres, kilo verme ve ilerleme hızı üzerine 14 kaynak eklendi."
+      ]
+    },
+    {
+      "tarih": "2026-12-23",
       "baslik": "Kendi programını gir",
       "maddeler": [
         "Kendi programın varsa Takip sayfasında gün gün girebilirsin: hareket, set, tekrar ve dinlenme. Taslak tarayıcında kalır; sayfayı yenilersen kaldığın yerden devam edersin.",

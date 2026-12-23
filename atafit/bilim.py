@@ -422,6 +422,91 @@ KAYNAKLAR = {
         url="https://doi.org/10.3389/fphys.2023.1279170",
         ozet="Set sayısı eşit 9 haftalık antrenmanda hip thrust ve squat kalçayı benzer büyüttü; squat ön bacak ve iç "
              "bacakta daha fazla büyüme sağladı."),
+    # Haftalık yoklama ve "Neden ilerlemiyorum?" (teshis.py)
+    "grandou2020": dict(
+        yazar="Grandou, Wallace, Impellizzeri, Allen, Coutts", yil=2020, dergi="Sports Medicine 50(4):815-828",
+        baslik="Direnç antrenmanında aşırı antrenman (sistematik derleme)",
+        url="https://pubmed.ncbi.nlm.nih.gov/31820373/",
+        ozet="22 çalışmanın derlemesi: aşırı yüklenmeyi gösteren tek güvenilir işaret, süren performans düşüşü. Kan ve "
+             "diğer belirteçler tutarlı sonuç vermedi."),
+    "meeusen2013": dict(
+        yazar="Meeusen, Duclos, Foster ve ark. (ECSS/ACSM)", yil=2013, dergi="Medicine & Science in Sports & Exercise",
+        baslik="Aşırı antrenman sendromu: önleme, tanı ve tedavi (ortak uzlaşı bildirisi)",
+        url="https://pubmed.ncbi.nlm.nih.gov/23247672/",
+        ozet="Performans düşüşünü antrenman yüküne bağlamadan önce yetersiz beslenme, hastalık, stres ve uyku "
+             "sorunlarını dışlamak gerekir."),
+    "craven2022": dict(
+        yazar="Craven, McCartney, Desbrow ve ark.", yil=2022, dergi="Sports Medicine",
+        baslik="Kısa süreli uyku kaybının fiziksel performansa etkisi (meta-analiz)",
+        url="https://doi.org/10.1007/s40279-022-01706-y",
+        ozet="24 saatte 6 saat ve altı uyku performansı ortalama %7,6, kuvveti yaklaşık %3 düşürdü. Akşam antrenmanı "
+             "sabahınkinden daha çok etkilendi."),
+    "watson2015": dict(
+        yazar="Watson, Badr, Belenky ve ark. (AASM/SRS)", yil=2015, dergi="Journal of Clinical Sleep Medicine",
+        baslik="Sağlıklı yetişkin için önerilen uyku süresi (ortak uzlaşı bildirisi)",
+        url="https://doi.org/10.5664/jcsm.4758",
+        ozet="Yetişkinler düzenli olarak gecede 7 saat ya da daha fazla uyumalı."),
+    "bartholomew2008": dict(
+        yazar="Bartholomew, Stults-Kolehmainen, Elrod, Todd", yil=2008,
+        dergi="Journal of Strength and Conditioning Research",
+        baslik="Direnç antrenmanından sonra kuvvet kazanımı: stresli yaşam olaylarının etkisi",
+        url="https://doi.org/10.1519/JSC.0b013e318173d0bf",
+        ozet="135 üniversite öğrencisinde 12 hafta: yaşam stresi düşük olanlar bench press ve squat'ta daha çok "
+             "kuvvet kazandı."),
+    "stults2014": dict(
+        yazar="Stults-Kolehmainen, Bartholomew, Sinha", yil=2014, dergi="Journal of Strength and Conditioning Research",
+        baslik="Kronik psikolojik stres 96 saat boyunca kas toparlanmasını bozuyor",
+        url="https://doi.org/10.1519/JSC.0000000000000335",
+        ozet="Ağır bir leg press seansından sonra stresi yüksek olanlarda kuvvet, enerji ve kas ağrısı 4 gün boyunca "
+             "daha yavaş toparlandı."),
+    "garthe2011": dict(
+        yazar="Garthe, Raastad, Refsnes, Koivisto, Sundgot-Borgen", yil=2011,
+        dergi="International Journal of Sport Nutrition and Exercise Metabolism",
+        baslik="Elit sporcularda iki farklı kilo verme hızının vücut bileşimi ve kuvvete etkisi",
+        url="https://doi.org/10.1123/ijsnem.21.2.97",
+        ozet="24 elit sporcu: haftada %0,7 kilo veren grup yağsız kütlesini %2,1 artırdı, haftada %1 veren grup "
+             "artıramadı."),
+    "bosquet2013": dict(
+        yazar="Bosquet, Berryman, Dupuy ve ark.", yil=2013,
+        dergi="Scandinavian Journal of Medicine & Science in Sports 23(3):e140-9",
+        baslik="Antrenmana ara vermenin kas performansına etkisi (meta-analiz)",
+        url="https://pubmed.ncbi.nlm.nih.gov/23347054/",
+        ozet="103 çalışma: antrenmana ara verildiğinde kuvvet düşüyor, ara uzadıkça kayıp büyüyor."),
+    "murphy2022": dict(
+        yazar="Murphy, Koehler", yil=2022, dergi="Scandinavian Journal of Medicine & Science in Sports",
+        baslik="Enerji açığı yağsız kütle kazanımını bozuyor, kuvveti bozmuyor (meta-analiz)",
+        url="https://doi.org/10.1111/sms.14075",
+        ozet="Kalori açığında direnç antrenmanı yapanlar daha az yağsız kütle kazandı; kuvvet kazanımı anlamlı "
+             "biçimde azalmadı. Günde yaklaşık 500 kcal açık yağsız kütle kazanımını engelledi."),
+    "mountjoy2023": dict(
+        yazar="Mountjoy, Ackerman, Bailey ve ark. (IOC)", yil=2023, dergi="British Journal of Sports Medicine",
+        baslik="Sporda göreli enerji yetersizliği (REDs) uzlaşı bildirisi",
+        url="https://doi.org/10.1136/bjsports-2023-106994",
+        ozet="Uzun süren enerji açığı sağlığı ve performansı etkileyebilir; değerlendirme hekim ve ekibinin işidir."),
+    "moesgaard2022": dict(
+        yazar="Moesgaard, Beck, Christiansen, Aagaard, Lundbye-Jensen", yil=2022, dergi="Sports Medicine 52(7):1647-1666",
+        baslik="Hacmi eşit programlarda periyotlamanın kuvvet ve hipertrofiye etkisi (meta-analiz)",
+        url="https://pubmed.ncbi.nlm.nih.gov/35044672/",
+        ozet="35 çalışma: tekrar ve yükü değiştiren programlar 1RM'yi biraz daha çok artırdı; antrenmanlılarda "
+             "tekrarı günden güne değiştirmek daha iyiydi. Kas büyümesinde fark yoktu."),
+    "steele2023": dict(
+        yazar="Steele, Fisher, Giessing ve ark.", yil=2023, dergi="Research Quarterly for Exercise and Sport 94(4):913-930",
+        baslik="En düşük dozda direnç antrenmanına uzun dönem kuvvet uyumu",
+        url="https://pubmed.ncbi.nlm.nih.gov/35591809/",
+        ozet="Haftada bir kez, tek setle çalışan 14.690 kişi: kuvvet ilk yıl %30-50 arttı, 1-2 yıldan sonra artış çok "
+             "yavaşladı."),
+    "latella2024": dict(
+        yazar="Latella, van den Hoek, Wolf ve ark.", yil=2024, dergi="Sports Medicine 54(3):753-774",
+        baslik="Powerlifting sporcularında yaşa göre kuvvet gelişimi (uzunlamasına model)",
+        url="https://pubmed.ncbi.nlm.nih.gov/38060089/",
+        ozet="Kuvvet yarışmadaki ilk yılda %7,5-12,5, on yılın sonunda toplam yaklaşık %20 arttı: ilerledikçe hız "
+             "belirgin biçimde düşüyor."),
+    "grgic2020": dict(
+        yazar="Grgic, Lazinica, Schoenfeld, Pedisic", yil=2020, dergi="Sports Medicine - Open 6:31",
+        baslik="1RM kuvvet testinin tekrar güvenilirliği (sistematik derleme)",
+        url="https://pubmed.ncbi.nlm.nih.gov/32681399/",
+        ozet="Aynı kişinin 1RM'i iki test arasında ortanca %4,2 oynuyor; küçük değişimler tek ölçümle "
+             "yorumlanmamalı."),
 }
 
 # ------------------------------------------------------------------ makalelerin sayıları (grafikler)

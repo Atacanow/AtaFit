@@ -738,16 +738,17 @@ $(".sayfa-ici").addEventListener("click", e => {
 /* ------------------------------------------------ bilim sayfası */
 const BILIM_GRUPLAR = [
   ["Hacim ve sıklık", ["schoenfeld2017_hacim", "baz2022_hacim", "pelland2026", "remmert2026", "scarpelli2022", "hammarstrom2020", "schoenfeld2016_frekans", "ramos_campo2024", "acsm2009",
-    "krieger2010", "krieger2009", "schoenfeld2019_hacim", "bickel2011", "spiering2021", "grgic2018"]],
+    "krieger2010", "krieger2009", "schoenfeld2019_hacim", "bickel2011", "spiering2021", "grgic2018", "moesgaard2022"]],
   ["Hareket seçimi", ["maeo2021", "maeo2023", "kinoshita2023", "wolf2023", "simao2012", "nunes2021", "zhang2025",
     "fry2003", "noteboom2024", "madsen1984", "kubo2019", "plotkin2023_kalca", "green2007",
     "schoenfeld_grgic2020", "escamilla2001_diz", "hartmann2013", "edington2018", "haugen2023"]],
   ["Yük ve dinlenme", ["schoenfeld2017_yuk", "schoenfeld2021_yuk", "refalo2023", "robinson2024", "schoenfeld2016_dinlenme", "singer2024",
     "plotkin2022", "schoenfeld2015_tempo"]],
   ["Beslenme", ["morton2018", "issn2017_protein", "schoenfeld_aragon2018", "helms2014", "iraki2019", "helms2023", "tenhaaf2014",
-    "oneill2023", "frankenfield2005", "efsa2010_su"]],
-  ["Toparlanma", ["bell2023", "rogerson2024", "coleman2024", "morannavarro2017", "belcher2019", "thomas2018", "lamon2021", "leproult2011", "wilson2012", "schumann2022"]],
-  ["Tahlil ve ölçüm", ["pettersson2008", "kreider2017", "iom2011", "endo2024", "ada2025", "ais_demir", "potter2022"]],
+    "oneill2023", "frankenfield2005", "efsa2010_su", "garthe2011", "murphy2022", "mountjoy2023"]],
+  ["Toparlanma", ["bell2023", "rogerson2024", "coleman2024", "morannavarro2017", "belcher2019", "thomas2018", "lamon2021", "leproult2011", "wilson2012", "schumann2022",
+    "grandou2020", "meeusen2013", "craven2022", "watson2015", "bartholomew2008", "stults2014", "bosquet2013"]],
+  ["Tahlil ve ölçüm", ["pettersson2008", "kreider2017", "iom2011", "endo2024", "ada2025", "ais_demir", "potter2022", "grgic2020", "steele2023", "latella2024"]],
 ];
 const BULGU_KONU = { hacim: "Hacim", frekans: "Sıklık", uzun: "Hareket seçimi", dinlenme: "Dinlenme", protein: "Beslenme", uyku: "Toparlanma", tahlil: "Tahlil" };
 let bilimFiltre = "Tümü", bilimArama = "";
@@ -1254,9 +1255,13 @@ let takipBellek = null, takipGun = null, takipHareket = null;
 const yerelTarih = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 const tarihTr = t => new Date(t + "T12:00:00").toLocaleDateString("tr-TR", { day: "numeric", month: "short" });
 
+// Yoklamadan önceki kayıtlarda yoklamalar ve mudahaleler yoktur: boş liste sayılır
 function takipOku() {
-  try { const v = localStorage.getItem(TAKIP_ANAHTAR); if (v) return JSON.parse(v); } catch {}
-  return takipBellek || { program: null, seanslar: [] };
+  let v = takipBellek;
+  try { const x = localStorage.getItem(TAKIP_ANAHTAR); if (x) v = JSON.parse(x); } catch {}
+  v = v || { program: null, seanslar: [] };
+  for (const k of ["yoklamalar", "mudahaleler"]) if (!Array.isArray(v[k])) v[k] = [];
+  return v;
 }
 function takipYaz(v) {
   takipBellek = v;
@@ -1278,6 +1283,7 @@ function takibeAl(r) {
   const v = takipOku();
   v.program = takipProgrami(r, sonProfil, yerelTarih(), 1);
   takipYaz(v);
+  teshisDurum = null; seansTaslak = null;   // açık kalmış teşhis eski programa aitti
   // açık kalmış kendi programı taslağı yeni programın önüne geçmesin (taslak silinmez, "Kendi programımı gir" sürdürür)
   const t = kendiOku();
   if (t && t.acik) { t.acik = false; kendiYaz(t); }
@@ -1300,7 +1306,7 @@ function kendiDuzgun(t) {
   const liste = (x, n = 200) => (Array.isArray(x) ? x.filter(y => typeof y === "string").map(y => y.slice(0, n)).slice(0, 100) : []);
   return {
     acik: !!t.acik, ekran: t.ekran === "sonuc" ? "sonuc" : "editor", kaynak: t.kaynak === "takip" ? "takip" : null,
-    kapali: liste(t.kapali, 400), kacin_acik: !!t.kacin_acik,
+    kapali: liste(t.kapali, 400), kacin_acik: !!t.kacin_acik, setsiz: !!t.setsiz,
     bilgi: { deneyim: m(b.deneyim, 10), hedef: m(b.hedef, 40) || "kas_kazanimi", seans: Number.isInteger(b.seans) ? b.seans : 3,
              seans_elle: !!b.seans_elle, oncelik: liste(b.oncelik), seans_dk: m(b.seans_dk, 10), seans_set: m(b.seans_set, 10),
              kacinilan: liste(b.kacinilan), seviye: [1, 2, 3].includes(b.seviye) ? b.seviye : null, seviye_yil: m(b.seviye_yil, 10),
@@ -1363,11 +1369,12 @@ function kendiTakiptenTaslak() {
       benzer: h.benzer || "" })) })) });
 }
 
-// kaynak: null boş (ya da yarım kalan taslak), "takip" takipteki programla
-function kendiEditorAc(kaynak) {
+// kaynak: null boş (ya da yarım kalan taslak), "takip" takipteki programla; setsiz: teşhis toparlanma sorunu bulduysa
+// öneriler set eklemez
+function kendiEditorAc(kaynak, setsiz = false) {
   let t = kaynak === "takip" ? kendiTakiptenTaslak() : kendiOku();
   if (kaynak !== "takip" && (!t || t.kaynak !== null)) t = kendiBos();
-  t.acik = true; t.ekran = "editor";
+  t.acik = true; t.ekran = "editor"; t.setsiz = setsiz;
   kendiYaz(t); kendiSonuc = null;
   kendiEditorCiz("baslik");
   $("#takip").scrollIntoView({ behavior: hareketAz ? "auto" : "smooth" });
@@ -1561,7 +1568,7 @@ function kendiHesapla(t) {
   const ham = { gunler: t.gunler.map(g => ({ gun: g.gun, hareketler: g.hareketler.map(h => ({
     ad: h.ad, set: h.set.trim() === "" ? null : Number(h.set), tekrar: h.tekrar, dinlenme: h.dinlenme, benzer: h.benzer || null })) })) };
   const prog = m.kendiCozumle(ham, bilgi);
-  return { bilgi, prog, duz: m.kendiDuzelt(prog, bilgi) };
+  return { bilgi, prog, duz: m.kendiDuzelt(prog, bilgi, !t.setsiz) };
 }
 
 function kendiDenetleBas() {
@@ -1626,6 +1633,11 @@ function kendiGerekce(d, prog) {
       if (parca.length) detay = parca.join(", ");
       // hareketin kendi kası eksik değilse set azaltma ya da çıkarma, seans sınırında eksik kaslara yer açmak içindir
       else if (d.tur === "cikar" || (d.tur === "set" && d.yeni < d.eski)) detay = `seans sınırında eksik kaslara yer açar (${detay})`;
+    } else if (g.olcut === "teshis") {
+      // "göğüs: haftada 5 set (alt sınır 10). kalça: ..." → yalnız bu satırın kası ya da hareketi
+      const cumle = detay.split(". ").filter(x => [...kaslar, d.hareket].some(k => x.startsWith(`${k}: `)));
+      if (cumle.length) detay = cumle.join(". ");
+      detay = detay.replace(/\.$/, "");
     } else if (g.olcut === "siralama" && d.gun_ad) {
       // "Üst 1: Barbell row; Alt 2: Leg press" → yalnız bu günün hareketleri
       const parca = detay.split("; ").filter(x => x.startsWith(`${d.gun_ad}: `)).map(x => x.slice(d.gun_ad.length + 2));
@@ -1665,6 +1677,7 @@ function kendiDenetleCiz(durum = "", odak = null) {
           `<option>${kacis(x)}</option>`).join("")}</select></label>`).join("")}</div></div>` : ""}
       ${ds.length ? `<ul class="kendi-degisiklikler">${liste}</ul>`
         : ilk.tamam ? `<p class="basari">Programın bütün ölçütleri geçiyor; önerilecek değişiklik yok.</p>` : ""}
+      ${t.setsiz ? `<p class="kucuk">Önce toparlanman gerektiği için bu öneriler set eklemez.</p>` : ""}
       ${kalan.length ? `<div class="kendi-kalan"><h3>${secili.size === ds.length ? "Düzeltilemedi" : "Seçtiklerinle geçmeyen ölçütler"}</h3>
         <ul class="notlar">${kalan.map(o => `<li><b>${kacis(o.ad)}</b>${o.detay ? `: ${kacis(o.detay)}` : ""} ${atif(o.kaynak)}</li>`).join("")}</ul></div>` : ""}
       ${canli.notlar.length ? `<ul class="notlar kendi-notlar">${canli.notlar.map(n => `<li>${kacis(n)}</li>`).join("")}</ul>` : ""}
@@ -1826,6 +1839,216 @@ function ilerlemeGrafik(noktalar, ad) {
     <text x="${sol}" y="12" class="eksen">kg (tahmini 1RM)</text></svg>`;
 }
 
+/* ------------------------------------------------ haftalık yoklama ve "Neden ilerlemiyorum?" */
+// Karar motorda (yerel.js teshis*); burada sorular, uyarı ve sonuç ekranı. Cevaplar yalnız bu tarayıcıda ve yedekte
+// durur, yapay zekâya gitmez. teshisDurum açık ekranı tutar: { hareket, sonuc, kapali }.
+let teshisDurum = null, yoklamaTaslak = {}, seansTaslak = null;
+const teshisHareketleri = p => [...new Set(p.gunler.flatMap(g => g.hareketler.map(h => h.ad)))];
+// Haftayı 5. (hafif) haftaya getiren başlangıç: tam hafta kaydırılır, döngü numarası ve hafta günü değişmez
+function hafifHaftaBaslangic(baslangic, hafta) {
+  return new Date(Date.parse(baslangic) - (5 - hafta) * 7 * 864e5).toISOString().slice(0, 10);
+}
+// Formdaki seçimler → yoklama kaydı; hiçbir soru cevaplanmadıysa ve hafta sayılmayacak değilse null
+function yoklamaKaydi(d, hafta, donem) {
+  const tam = x => (x === undefined || x === "" ? null : Number(x)), kg = Number(String(d.kilo ?? "").replace(",", "."));
+  const y = { hafta, donem, atlandi: false, haric: d.haric === true, uyku: tam(d.uyku), stres: tam(d.stres), yorgunluk: tam(d.yorgunluk),
+              kilo_yon: d.kilo_yon || null, rir: tam(d.rir), kilo: kg >= 30 && kg <= 300 ? Math.round(kg * 10) / 10 : null };
+  return y.haric || ["uyku", "stres", "yorgunluk", "kilo_yon", "rir", "kilo"].some(k => y[k] !== null) ? y : null;
+}
+
+function yoklamaSorular(donem) {
+  const sc = yerel.yoklamaSecenekleri(), hafta = donem === 1 ? "o haftanın" : "bu dönemin";
+  const besli = [1, 2, 3, 4, 5].map(n => [String(n), String(n)]);
+  const soru = (alan, ad, secenek, yardim, uclar) => `<fieldset class="yk-soru"><legend>${ad}${yardim ? `<button type="button" class="yardim" aria-label="Yardım" data-yardim="${kacis(yardim)}">?</button>` : ""}</legend>
+      <div class="yk-secimler">${uclar ? `<small>${uclar[0]}</small>` : ""}${secenek.map(([deger, yazi]) => `<label class="yk-secim"><input type="radio" name="yk-${alan}" data-yk="${alan}" value="${deger}" ${yoklamaTaslak[alan] === deger ? "checked" : ""}><span>${kacis(yazi)}</span></label>`).join("")}${uclar ? `<small>${uclar[1]}</small>` : ""}</div></fieldset>`;
+  return `<div class="yk-sorular">
+      ${soru("uyku", "Gecelik uyku", sc.uyku.map((x, i) => [String(i), x]), `Gecelerin ortalaması; ${hafta} çoğu nasılsa onu seç.`)}
+      ${soru("stres", "Salon dışı stres", besli, "İş, okul, aile, para. Yüksek stres kuvvet kazanımını ve toparlanmayı yavaşlatıyor.", ["az", "çok"])}
+      ${soru("yorgunluk", "Yorgunluk ve kas ağrısı", besli, "Antrenmana girerken genelde nasıl hissettiğin.", ["az", "çok"])}
+      ${soru("kilo_yon", "Kilo", Object.entries(sc.kilo_yon))}
+      ${soru("rir", "Setlerin çoğu nasıl bitti", sc.rir.map((x, i) => [String(i), x]), "Tükendim: bir tekrar daha çıkmazdı. 1-2 kala: bir iki tekrar daha yapabilirdin.")}
+      ${donem === 1 ? `<div class="yk-soru yk-alt"><label class="secici">Ortalama kilon (kg, isteğe bağlı) <input type="number" inputmode="decimal" min="30" max="300" step="0.1" data-yk="kilo" value="${kacis(yoklamaTaslak.kilo ?? "")}"></label>
+        <label class="yk-haric"><input type="checkbox" data-yk="haric" ${yoklamaTaslak.haric ? "checked" : ""}> Hastaydım ya da seyahatteydim (hafta sayılmaz)</label></div>` : ""}
+    </div>`;
+}
+function yoklamaDinle(kutu) {
+  kutu.addEventListener("input", e => {
+    const x = e.target, a = x.dataset.yk;
+    if (a) yoklamaTaslak[a] = x.type === "checkbox" ? x.checked : x.value;
+  });
+}
+
+// Takip sayfasının üstündeki kartlar: otomatik uyarı, haftalık yoklama, son değişikliğin sonucu
+function yoklamaKartlari(v, m) {
+  const p = v.program, bugun = yerelTarih();
+  const uyari = m.teshisUyari(p, v.seanslar, v.yoklamalar, v.mudahaleler, bugun, v.uyari_gizle || null);
+  const hafta = m.yoklamaSor(v.seanslar, v.yoklamalar, bugun);
+  const son = v.mudahaleler[v.mudahaleler.length - 1], sonuc = son && !son.kapali ? m.mudahaleSonuc(son, v.seanslar, v.yoklamalar, bugun) : null;
+  let html = "";
+  if (uyari) html += `<section class="kart genis-kart takip-eski" id="teshis-uyari"><h2>${uyari.tur === "dusus" ? "Kuvvetin düşüyor" : "İlerleme durmuş görünüyor"}</h2>
+      <p>${kacis(uyari.metin)}</p>
+      <div class="takip-butonlar"><button type="button" class="ana-buton" data-teshis="ac">Nedenini bul</button>
+        <button type="button" class="ikincil-buton" data-teshis="gizle">Şimdi değil</button></div></section>`;
+  if (hafta) {
+    const pazar = new Date(Date.parse(hafta) + 6 * 864e5).toISOString().slice(0, 10);
+    html += `<details class="kart genis-kart yoklama" id="yoklama" data-hafta="${hafta}" ${Object.keys(yoklamaTaslak).length ? "open" : ""}><summary><b>Haftalık yoklama</b> <span>${kacis(tarihTr(hafta))} - ${kacis(tarihTr(pazar))} haftan nasıldı?</span></summary>
+      <form id="yoklama-form" novalidate>${yoklamaSorular(1)}
+        <div class="takip-butonlar"><button type="submit" class="ana-buton">Yoklamayı kaydet</button>
+          <button type="button" class="ikincil-buton" data-teshis="atla">Bu haftayı atla</button><p class="hata" id="yoklama-hata" role="status"></p></div></form></details>`;
+  }
+  if (sonuc) html += `<section class="kart genis-kart teshis-takip" id="teshis-sonuc"><div><h3>${son.ozet.length ? "Son değişikliğin sonucu" : "Son teşhisten beri"}</h3>
+      <p><b>${kacis(m.nedenAdi(son.neden))}</b>${son.hareket ? ` (${kacis(son.hareket)})` : ""}, ${kacis(tarihTr(son.tarih))}. ${kacis(sonuc.metin)}</p>
+      ${son.ozet.length ? `<p class="kucuk">${son.ozet.map(kacis).join(" · ")}</p>` : ""}
+      ${sonuc.durum === "sonuc" ? `<p class="kucuk">Fark başka nedenlerden de olabilir.</p>` : ""}</div>
+      ${sonuc.durum === "bekle" ? "" : `<button type="button" class="ikincil-buton kucuk-buton" data-teshis="kapat">Tamam</button>`}</section>`;
+  return html;
+}
+// Kartların düğmeleri sayfayı yeniden çizmez: seans formuna yazılmış setler kaybolmasın
+function yoklamaKartDinle(kutu) {
+  const form = $("#yoklama-form", kutu), degis = (sec, yazi) => { $(sec, kutu).outerHTML = yazi ? `<p class="basari genis-kart" role="status">${yazi}</p>` : ""; };
+  const ekle = y => { const v = takipOku(); v.yoklamalar.push(y); yoklamaTaslak = {}; return takipYaz(v); };
+  if (form) {
+    yoklamaDinle(form);
+    form.addEventListener("submit", e => {
+      e.preventDefault();
+      const y = yoklamaKaydi(yoklamaTaslak, $("#yoklama").dataset.hafta, 1);
+      if (!y) { $("#yoklama-hata").textContent = "En az bir soruyu cevapla ya da haftayı atla."; return; }
+      degis("#yoklama", ekle(y) ? "Yoklama kaydedildi." : "Bu tarayıcı kayıt tutmaya izin vermiyor; yedeği indir.");
+    });
+  }
+  kutu.addEventListener("click", e => {
+    const b = e.target.closest("[data-teshis]");
+    if (!b) return;
+    const v = takipOku();
+    switch (b.dataset.teshis) {
+      case "ac": teshisAc(); break;
+      case "gizle": v.uyari_gizle = yerelTarih(); takipYaz(v); degis("#teshis-uyari", ""); break;
+      case "atla": ekle({ hafta: $("#yoklama").dataset.hafta, donem: 1, atlandi: true, haric: false }); degis("#yoklama", ""); break;
+      case "kapat": v.mudahaleler[v.mudahaleler.length - 1].kapali = true; takipYaz(v); degis("#teshis-sonuc", ""); break;
+    }
+  });
+}
+
+// Seans formuna yazılmış ama kaydedilmemiş setler: teşhis ekranına girip dönünce yerine konur
+function seansYazilanlar() {
+  const d = $$("#seans-form input[data-alan]").filter(x => x.value !== x.defaultValue).map(x => [x.dataset.h, x.dataset.s, x.dataset.alan, x.value]);
+  return d.length ? { gun: takipGun, d } : null;
+}
+function teshisAc(hareket = null) {
+  seansTaslak = seansYazilanlar();
+  teshisDurum = { hareket, sonuc: null, kapali: [] };
+  teshisCiz("baslik");
+  $("#takip").scrollIntoView({ behavior: hareketAz ? "auto" : "smooth" });
+}
+async function teshisKapat(durum = "", koru = true) {
+  const s = koru ? seansTaslak : null;
+  teshisDurum = null; seansTaslak = null; yoklamaTaslak = {};
+  if (s) takipGun = s.gun;
+  await takipCiz(durum);
+  if (s) s.d.forEach(([h, k, alan, deger]) => { const x = $(`#seans-form input[data-h="${h}"][data-s="${k}"][data-alan="${alan}"]`); if (x) x.value = deger; });
+  $("#takip").scrollIntoView({ behavior: hareketAz ? "auto" : "smooth" });
+}
+// Bu nedenlerde yapılacak bir değişiklik yok: kayıt tutulmaz, uyarı susturulmaz
+const TESHIS_KAYITSIZ = ["kayit_az", "bekle", "normal"];
+function teshisKaydet(v, t, ozet) {
+  v.mudahaleler.push({ tarih: yerelTarih(), neden: t.neden, hareket: t.hareket, ozet: ozet.slice(0, 20).map(x => x.slice(0, 200)) });
+  v.mudahaleler = v.mudahaleler.slice(-50);
+  return takipYaz(v);
+}
+
+function teshisCiz(odak = null) {
+  const kutu = $("#takip-icerik"), v = takipOku(), m = yerel, p = v.program, d = teshisDurum;
+  if (d.sonuc) { teshisSonucCiz(kutu, v, m, d, odak); return; }
+  const adlar = teshisHareketleri(p), sor = !m.yoklamaYeter(v.yoklamalar, yerelTarih());
+  kutu.innerHTML = `<section class="kart genis-kart teshis">
+      <h2 tabindex="-1" data-k="baslik">Neden ilerlemiyorum?</h2>
+      <form id="teshis-form" novalidate>
+        <label class="secici">Neye bakalım <select id="teshis-hareket"><option value="">Programın geneli</option>${adlar.map(a => `<option ${a === d.hareket ? "selected" : ""}>${kacis(a)}</option>`).join("")}</select></label>
+        ${sor ? `<h3>Son 4 haftan nasıldı?</h3><p class="kucuk">Boş bıraktıkların hesaba katılmaz.</p>${yoklamaSorular(4)}` : ""}
+        <div class="takip-butonlar"><button type="submit" class="ana-buton">Nedenini bul</button>
+          <button type="button" class="ikincil-buton" id="teshis-vazgec">Takibe dön</button><p class="hata" id="teshis-hata" role="status"></p></div></form></section>`;
+  const form = $("#teshis-form");
+  yoklamaDinle(form);
+  $("#teshis-hareket").addEventListener("change", e => { d.hareket = e.target.value || null; });
+  $("#teshis-vazgec").addEventListener("click", () => teshisKapat());
+  form.addEventListener("submit", e => {
+    e.preventDefault();
+    const x = takipOku(), bugun = yerelTarih();
+    const y = sor ? yoklamaKaydi(yoklamaTaslak, m.haftaBasi(m.haftaNo(bugun) - 1), 4) : null;
+    if (y) x.yoklamalar.push(y);
+    try { d.sonuc = m.teshis(x.program, x.seanslar, x.yoklamalar, x.mudahaleler, bugun, d.hareket); }
+    catch { $("#teshis-hata").textContent = "Kayıtların okunamadı. Sayfayı yenileyip yeniden dene."; return; }
+    if (y) { takipYaz(x); yoklamaTaslak = {}; }
+    d.kapali = [];
+    teshisCiz("baslik");
+    $("#takip").scrollIntoView({ behavior: hareketAz ? "auto" : "smooth" });
+  });
+  kendiOdakla(kutu, odak);
+}
+
+function teshisSonucCiz(kutu, v, m, d, odak) {
+  const t = d.sonuc, p = v.program, o = m.teshisOneri(p, t), ds = o.degisiklikler, once = odak || kendiAktif(kutu);
+  const secili = ds.filter(x => !d.kapali.includes(x.id)), kisi = p.kaynak === "kendi";
+  const denetim = kisi ? m.teshisDenetle(p) : null, kalan = denetim ? denetim.olcutler.filter(x => !x.gecti) : [];
+  // seans sınırında eklenen setlere yer açmak için azalan satır: ölçütün uzun adı yerine kısa gerekçe
+  const yerAcan = x => ({ ...x, gerekce: x.gerekce.map(g => (g.olcut === "sure" ? { ...g, ad: "Eklenen setlere yer açar", detay: "" } : g)) });
+  const yersiz = t.duzeltme && t.duzeltme.tur === "az" ? t.duzeltme.kaslar.filter(k => !o.sonuc.some(x => x.startsWith(`${k}: `))) : [];
+  const liste = x => `<ul class="notlar">${x.map(y => `<li>${kacis(y)}</li>`).join("")}</ul>`;
+  kutu.innerHTML = `<section class="kart genis-kart teshis">
+      <p class="teshis-kapsam">${kacis(t.hareket || "Programın geneli")}</p>
+      <h2 tabindex="-1" data-k="baslik">${kacis(t.baslik)}</h2>
+      ${t.ozet ? `<p>${kacis(t.ozet)} ${atif(t.kaynak)}</p>` : ""}
+      ${t.kanit.length ? `<h3>Kayıtlarında görünen</h3>${liste(t.kanit)}` : ""}
+      <h3>Ne yapmalı</h3>${liste(t.yapilacak)}
+      ${ds.length ? `<h3>Programındaki değişiklik</h3><ul class="kendi-degisiklikler">${ds.map(x => `<li class="kendi-degisiklik ${secili.includes(x) ? "" : "kapali"}">
+          <div class="kendi-degisiklik-ust"><label><input type="checkbox" data-d="${kacis(x.id)}" data-k="d.${kacis(x.id)}" ${secili.includes(x) ? "checked" : ""}><span class="kendi-metin">${kacis(kendiDegisiklikYazi(x))}</span></label></div>
+          <small class="kendi-gerekce">${kendiGerekce(yerAcan(x), o.prog)}</small></li>`).join("")}</ul>
+        ${yersiz.length ? `<p class="kucuk">${kacis(yersiz.join(", "))}: çalıştırdığın günlerde yer yok.</p>` : ""}
+        ${o.sonuc.length ? `<p class="kucuk">Hepsini uygularsan ${kacis(o.sonuc.join(", "))}.</p>` : ""}
+        ${kisi ? "" : `<p class="kucuk">Yeni döngünün programına geçince program yeniden kurulur; bu değişiklik o zamana kadar geçerli.</p>`}`
+        : t.duzeltme && t.bos ? `<p class="teshis-bos">${kacis(t.bos)}</p>` : ""}
+      <div class="takip-butonlar">
+        ${ds.length ? `<button type="button" class="ana-buton" id="teshis-uygula" data-k="uygula" ${secili.length ? "" : "disabled"}>Seçilenleri uygula</button>` : ""}
+        ${t.eylem === "hafif_hafta" ? `<button type="button" class="ana-buton" id="teshis-hafif">Bu haftayı hafif hafta yap</button>` : ""}
+        <button type="button" class="${ds.length || t.eylem ? "ikincil-buton" : "ana-buton"}" id="teshis-tamam">${ds.length || t.eylem ? "Değiştirmeden dön" : "Anladım"}</button>
+        <button type="button" class="ikincil-buton" id="teshis-baska">Başka harekete bak</button></div>
+      ${t.diger.length ? `<div class="kendi-kalan"><h3>Bunlar da görünüyor</h3><ul class="notlar">${t.diger.map(x => `<li><b>${kacis(x.baslik)}</b>${x.kanit.length ? `: ${kacis(x.kanit.join(" "))}` : ""}</li>`).join("")}</ul></div>` : ""}
+      ${kalan.length ? `<div class="kendi-kalan"><h3>Programının geçmediği ölçütler (${denetim.gecen}/${denetim.toplam})</h3>
+        <ul class="notlar">${kalan.map(x => `<li><b>${kacis(x.ad)}</b>${x.detay ? `: ${kacis(x.detay)}` : ""} ${atif(x.kaynak)}</li>`).join("")}</ul>
+        <button type="button" class="ikincil-buton kucuk-buton" id="teshis-duzenle">Programımı düzenle</button></div>` : ""}
+      <p class="ipucu">Sınır değerleri (kaç hafta, yüzde kaç) AtaFit'in kararıdır, kaynaklar bulguları destekler. Bu bir tıbbi teşhis değildir; ağrı ya da hastalıkta hekime görün.</p>
+    </section>`;
+  const bas = $(".teshis", kutu);
+  bas.addEventListener("change", e => {
+    const id = e.target.dataset.d;
+    if (!id) return;
+    d.kapali = e.target.checked ? d.kapali.filter(x => x !== id) : [...d.kapali, id];
+    teshisCiz();
+  });
+  const tik = (sec, f) => { const b = $(sec, bas); if (b) b.addEventListener("click", f); };
+  tik("#teshis-uygula", () => {
+    const x = takipOku();
+    x.program.gunler = m.kendiDisari(m.kendiUygula(o.prog, ds, secili.map(y => y.id)));
+    const oldu = teshisKaydet(x, t, secili.map(kendiDegisiklikYazi));
+    // hareket sırası değişmiş olabilir: yarım yazılmış setler yanlış harekete düşmesin
+    teshisKapat(oldu ? `Uygulandı: ${secili.length} değişiklik. Sonucuna 4 hafta sonra bakılır.` : "Bu tarayıcı kayıt tutmaya izin vermiyor; yedeği indir.", false);
+  });
+  tik("#teshis-hafif", () => {
+    const x = takipOku();
+    x.program.baslangic = hafifHaftaBaslangic(x.program.baslangic, haftaBilgisi(x.program).hafta);
+    teshisKaydet(x, t, ["Hafif haftaya geçildi"]);
+    teshisKapat("Bu hafta hafif hafta: setler yarıya indi.", false);
+  });
+  tik("#teshis-tamam", () => {
+    // değişiklik önerildiyse ve alınmadıysa yalnız dönülür; tavsiye okunduysa tarih tutulur, 4 hafta sonra karşılaştırılır
+    if (!ds.length && !t.eylem && !TESHIS_KAYITSIZ.includes(t.neden)) teshisKaydet(takipOku(), t, []);
+    teshisKapat();
+  });
+  tik("#teshis-baska", () => { d.sonuc = null; teshisCiz("baslik"); });
+  tik("#teshis-duzenle", () => { teshisDurum = null; seansTaslak = null; kendiEditorAc("takip", !t.set_ekleme); });
+  kendiOdakla(kutu, once);
+}
+
 async function takipCiz(durum = "") {
   const kutu = $("#takip-icerik"), v = takipOku(), m = await yerelHazir;
   if (!m) { kutu.innerHTML = `<p class="hata">Takip motoru yüklenemedi. Sayfayı yenile.</p>`; return; }
@@ -1841,6 +2064,7 @@ async function takipCiz(durum = "") {
     $("#takip-ice").addEventListener("change", iceAktar);
     return;
   }
+  if (teshisDurum) { teshisCiz(); return; }
   const p = v.program, hb = haftaBilgisi(p), sonSeans = v.seanslar[v.seanslar.length - 1];
   if (takipGun == null || takipGun >= p.gunler.length)
     takipGun = sonSeans && sonSeans.gun < p.gunler.length ? (sonSeans.gun + 1) % p.gunler.length : 0;
@@ -1849,6 +2073,8 @@ async function takipCiz(durum = "") {
   const eskiProgram = !(p.kaynak === "kendi" || ["İtiş|Çekiş|Bacak", "Tüm vücut"].includes(p.gunler.map(x => x.gun).join("|")));
   let yeniDongu = null;
   if (!eskiProgram) { try { yeniDongu = yeniDonguHazirla(m, p, hb, v.seanslar); } catch { yeniDongu = null; } }
+  let ustKartlar = "";
+  try { ustKartlar = yoklamaKartlari(v, m); } catch { ustKartlar = ""; }
   const buHafta = v.seanslar.filter(s => s.tarih >= p.baslangic && haftaNo(p, s.tarih) === hb.no).length;
   const kartlar = g.hareketler.map((h, i) => {
     const gecmis = hareketGecmisi(v, h.ad);
@@ -1898,6 +2124,7 @@ async function takipCiz(durum = "") {
       <p>Bu takip eski bölünmüş programına ait. Program artık yeni başlayana tüm vücut, sonra tek bir İtiş · Çekiş · Bacak döngüsü. Programını yeniden oluşturup <b>Bu programla takibe başla</b>'ya bas; kayıtların silinmez, aynı hareketlerin geçmişi korunur.</p>
       <button type="button" class="ana-buton" id="takip-yeni">Programımı yeniden oluştur</button></section>` : ""}
     ${yeniDongu ? yeniDonguKart(yeniDongu, hb) : ""}
+    <div class="yoklama-yer">${ustKartlar}</div>
     <section class="kart genis-kart takip-seans">
       <div class="gun-sekmeleri" role="tablist" aria-label="Antrenman günü">${p.gunler.map((x, i) =>
         `<button type="button" class="gun-sekme" role="tab" aria-selected="${i === takipGun}" data-tgun="${i}">${kacis(x.gun)}</button>`).join("")}</div>
@@ -1907,7 +2134,8 @@ async function takipCiz(durum = "") {
           <p id="seans-durum" class="${durum ? "basari" : ""}" role="status">${kacis(durum)}</p></div>
       </form>
     </section>
-    <section class="kart"><h2>İlerlemen</h2>${ilerleme}</section>
+    <section class="kart"><h2>İlerlemen</h2>${ilerleme}
+      ${v.seanslar.length ? `<div class="takip-butonlar"><button type="button" class="ikincil-buton" id="teshis-ac">Neden ilerlemiyorum?</button></div>` : ""}</section>
     <section class="kart"><h2>Son seanslar</h2>
       ${gecmisListe ? `<ol class="seans-listesi">${gecmisListe}</ol>
         <button type="button" class="ikincil-buton kucuk-buton" id="son-sil">Son seansı sil</button>` : `<p class="ipucu">Henüz kayıt yok.</p>`}
@@ -1931,6 +2159,8 @@ async function takipCiz(durum = "") {
     const b = e.target.closest("[data-tgun]"); if (b) { takipGun = Number(b.dataset.tgun); takipCiz(); }
   });
   $("#seans-form").addEventListener("submit", e => { e.preventDefault(); seansKaydet(hb); });
+  yoklamaKartDinle($(".yoklama-yer"));
+  if (v.seanslar.length) $("#teshis-ac").addEventListener("click", () => teshisAc(teshisHareketleri(p).includes(takipHareket) ? takipHareket : null));
   if (eskiProgram) $("#takip-yeni").addEventListener("click", () => sayfaAc("asistan"));
   if (yeniDongu) {
     $("#dongu-yenile").addEventListener("click", () => {
@@ -2067,8 +2297,19 @@ function yedekTemizle(v) {
       })),
     };
   }
+  // Haftalık yoklama ve değişiklik kayıtları (eski yedeklerde yok: boş liste)
+  const bos = f => x => secimli(x, f) ?? null, biri = (...l) => x => (l.includes(x) ? x : hata());
+  const yoklamalar = dizi(v.yoklamalar ?? [], 1000).map(y => (nesne(y), {
+    hafta: tarih(y.hafta), donem: biri(1, 4)(y.donem ?? 1), atlandi: y.atlandi === true, haric: y.haric === true,
+    uyku: bos(biri(0, 1, 2, 3))(y.uyku), stres: bos(biri(1, 2, 3, 4, 5))(y.stres), yorgunluk: bos(biri(1, 2, 3, 4, 5))(y.yorgunluk),
+    kilo_yon: bos(biri("ver", "koru", "al"))(y.kilo_yon), rir: bos(biri(0, 1, 2))(y.rir), kilo: bos(x => sayi(x, 30, 300))(y.kilo),
+  }));
+  const mudahaleler = dizi(v.mudahaleler ?? [], 50).map(x => (nesne(x), {
+    tarih: tarih(x.tarih), neden: /^[a-z_]{1,20}$/.test(metin(x.neden)) ? x.neden : hata(), hareket: bos(y => metin(y))(x.hareket),
+    ozet: dizi(x.ozet ?? [], 20).map(y => metin(y, 200)), kapali: x.kapali === true,
+  }));
   // program değişince eski seanslar başka güne ait kalabilir (gün 9: programda olmayan gün); yedek yine yüklenir
-  return { program, seanslar };
+  return { program, seanslar, yoklamalar, mudahaleler, uyari_gizle: secimli(v.uyari_gizle, tarih) };
 }
 
 async function iceAktar(e) {
@@ -2079,7 +2320,7 @@ async function iceAktar(e) {
     let ham;
     try { ham = JSON.parse(await dosya.text()); } catch { throw new Error("Bu dosya bir AtaFit takip yedeği değil"); }
     const v = yedekTemizle(ham);
-    takipYaz(v); takipGun = null;
+    takipYaz(v); takipGun = null; teshisDurum = null; yoklamaTaslak = {};
     takipCiz(`Yedek yüklendi: ${v.seanslar.length} seans.`);
   } catch (err) {
     sonuc.textContent = `Yüklenemedi: ${err.message}.`;

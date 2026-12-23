@@ -8,6 +8,7 @@ Haftada en çok 3 antrenmanda seanslar arasında dinlenme günü olduğu varsay�
 """
 import copy
 import itertools
+import math
 import re
 
 from atafit import denetim, program
@@ -62,6 +63,7 @@ UZUN_EK = {
     "arka bacak": {"kaynak": ["Leg curl", "Yatarak leg curl"], "hedef": "leg_curl", "ek": ["leg_curl", "rdl"]},
     "baldır": {"kaynak": ["Calf raise", "Oturarak calf raise"], "hedef": "calf", "ek": ["calf"]},
 }
+DALGA = ("4-6", "8-12")      # tekrarı değiştirme: ağır gün, orta gün (Moesgaard 2022)
 EK_KAS_BOLGE = {"ön kol": "kol", "iç bacak": "bacak", "boyun": "boyun"}
 _KAS_BOLGE = {k: b for b, kaslar in denetim.BOLGE_KAS.items() for k in kaslar}
 def _katla(metin):
@@ -147,12 +149,13 @@ def _tekrar(metin):
     return t
 
 
-def cozumle(ham, bilgi):
+def cozumle(ham, bilgi, superset=False):
     """Girilen programı sitenin program biçimine çevirir (denetim.denetle'nin okuduğu biçim).
 
     ham: {"gunler": [{"gun", "hareketler": [{"ad", "set", "tekrar", "dinlenme", "benzer"?}]}]}. Tanınan satır
     KAS_KATKI'daki adla sayılır; eş adla ya da "benzer" seçilerek tanınan satırın adı kişinin yazdığı gibi kalır
-    (_kilit: hareketi değiştirilmez). Tanınmayan satır sayılmaz, dokunulmaz (_bilinmeyen)."""
+    (_kilit: hareketi değiştirilmez). Tanınmayan satır sayılmaz, dokunulmaz (_bilinmeyen).
+    superset=True: satırın süperset etiketi kalır (sitenin kurduğu program teşhiste; süre hesabına girer)."""
     gunler_ham = (ham or {}).get("gunler") or []
     if not gunler_ham:
         raise ValueError("En az bir gün gir.")
@@ -185,7 +188,7 @@ def cozumle(ham, bilgi):
             benzer = h.get("benzer") if not tani and h.get("benzer") in denetim.KAS_KATKI else None
             kanonik = tani or benzer
             satir = {"Bölge": "", "Hareket": kanonik or yazilan, "Set": int(s), "Tekrar": tekrar, "Dinlenme": dinlenme,
-                     "Süperset": "", "Ad": yazilan, "_id": f"{gi}.{hi}"}
+                     "Süperset": str(h.get("superset") or "")[:10] if superset else "", "Ad": yazilan, "_id": f"{gi}.{hi}"}
             if kanonik:
                 bolge = bolge_bul(kanonik)
                 satir["Bölge"] = bolge + (" ⭐" if bolge in oncelikli else "")
@@ -229,12 +232,14 @@ def denetle(prog, bilgi):
 
 
 def disari(prog):
-    """Takip'e giden gün listesi: kişinin yazdığı adlarla."""
+    """Takip'e giden gün listesi: kişinin yazdığı adlarla. Çifti kalmayan süperset etiketi düşer."""
     cikti = []
     for g in prog["gunler"]:
         satirlar = []
+        etiketler = [h["Süperset"] for h in g["hareketler"]]
         for h in g["hareketler"]:
-            s = {"ad": h["Ad"], "set": h["Set"], "tekrar": h["Tekrar"], "dinlenme": h["Dinlenme"], "superset": ""}
+            s = {"ad": h["Ad"], "set": h["Set"], "tekrar": h["Tekrar"], "dinlenme": h["Dinlenme"],
+                 "superset": h["Süperset"] if etiketler.count(h["Süperset"]) == 2 else ""}
             if h.get("benzer"):
                 s["benzer"] = h["benzer"]
             satirlar.append(s)
@@ -245,7 +250,7 @@ def disari(prog):
 # --- Düzeltme ----------------------------------------------------------------------------------------------------
 _ALANLAR = (("Set", "set"), ("Tekrar", "tekrar"), ("Dinlenme", "dinlenme"))
 _OLCUT = {i: (ad, kaynak) for i, ad, kaynak in denetim.OLCUTLER}
-_OLCUT_SIRA = [i for i, _, _ in denetim.OLCUTLER] + ["hacim_koru"]
+_OLCUT_SIRA = ["teshis"] + [i for i, _, _ in denetim.OLCUTLER] + ["hacim_koru"]
 HACIM_KORU = ("Haftalık hacmin korunuyor", ["remmert2026"])
 
 
@@ -273,10 +278,14 @@ def _listeler(q):
 
 
 class _Duzeltici:
-    """Programın kopyası üzerinde birimleri sırayla dener; her birimden sonra 13 ölçüte bakar."""
+    """Programın kopyası üzerinde birimleri sırayla dener; her birimden sonra 13 ölçüte bakar.
+    ekleme=False: set ya da hareket ekleyen adım yok (kişi yorgun, az uyuyor, stresli ya da diyette: teshis.py).
+    teshis: hedefli değişikliğin gerekçesi ("teshis" etiketli satırlarda)."""
 
-    def __init__(self, prog, bilgi):
+    def __init__(self, prog, bilgi, ekleme=True, teshis=None):
         self.b = bilgi
+        self.ekleme = ekleme
+        self.teshis = teshis
         self.p = copy.deepcopy(prog)
         self.kisisel = prog["kisisel"]
         self.art_arda = prog.get("art_arda") is not False
@@ -335,6 +344,8 @@ class _Duzeltici:
         frekans, değilse hacim_koru gerekçesi alır; birimin kendi değişiklikleri ana_etiketi (yoksa birimin gerekçesi)."""
         if self.dene(islem, etiketler, basari, ana_etiketi):
             return True
+        if not self.ekleme:
+            return False
         ana = {}
 
         def telafi(q):
@@ -453,19 +464,24 @@ class _Duzeltici:
         program.tasma_duzelt(_listeler(q), b["seviye"], b["oncelik"], self.kisisel, b["seans"], False, b["hedef"],
                              aralik=self.aralik, supersetler=False)
 
-    def _denge(self, q, aralik):
+    def _denge(self, q, aralik, yeni_set=None, kendi_gunu=False):
         b = self.b
         listeler = _listeler(q)
 
+        def satir(a, s=None):
+            r = self._satir(a, s)
+            return dict(r, Set=min(r["Set"], yeni_set)) if yeni_set else r
+
         def dengele(siki):
-            program.hacim_dengele(listeler, b["seviye"], b["oncelik"], lambda a, s=None: self._satir(a, s), False,
+            program.hacim_dengele(listeler, b["seviye"], b["oncelik"], satir, False,
                                   self.kisisel, b["seans"], False, aralik=aralik,
                                   yer_sirasi=lambda gi, kas: self._yer([l for _, l in listeler], gi, kas, siki),
                                   art_arda=self.art_arda)
         # önce kasın kendi günleri (yeni hareket, sonra kası yarım çalıştıran harekete set), açık kalırsa diğer günler
         dengele(True)
         self._yarim(listeler, aralik)
-        dengele(False)
+        if not kendi_gunu:
+            dengele(False)
 
     def _yarim(self, listeler, aralik):
         """Kasın kendi günlerinde hacim dengesi açığı kapatamadıysa (günler dolu ya da hareket zaten orada) kası yarım
@@ -568,22 +584,91 @@ class _Duzeltici:
         for kas in denetim.UZUN_ZORUNLU:
             if not any(h["Hareket"] in denetim.UZUN_POZISYON[kas] for g in self.p["gunler"] for h in g["hareketler"]):
                 self._uzun(kas)
-        if not self.gecti("temel"):
+        if self.ekleme and not self.gecti("temel"):
             self._temel()
         # önce sitenin alt hedefleri, sonra kişinin kendi haftalık hacmi
-        if not all(self.gecti(o) for o in ("hacim_alt", "frekans")):
+        if self.ekleme and not all(self.gecti(o) for o in ("hacim_alt", "frekans")):
             eksik = self._eksik_etiketi()
             self.dene(lambda q: self._denge(q, self.site), ["hacim_alt", "frekans"],
                       satir_etiketi=lambda alan, e, h, g: eksik(h or e, g) or [x for x in g if x == "hacim_alt"] or g[:1])
-        hacim = denetim._dongu_hacmi(self.p["gunler"])[0]
-        if self.koru and any(hacim[k] < self.aralik[k][0] - 1e-9 for k in denetim.KASLAR):
-            self.dene(lambda q: self._denge(q, self.aralik), ["hacim_koru"])
+        self._hacim_koru()
         if not self.gecti("oncelik"):
             for bolge in b["oncelik"]:
                 self._oncelik(bolge)
         if not self.gecti("siralama"):
             for gi in range(len(self.p["gunler"])):
                 self.dene(lambda q, gi=gi: self._sirala(q["gunler"][gi]["hareketler"]), ["siralama"])
+
+    def _hacim_koru(self):
+        hacim = denetim._dongu_hacmi(self.p["gunler"])[0]
+        if self.ekleme and self.koru and any(hacim[k] < self.aralik[k][0] - 1e-9 for k in denetim.KASLAR):
+            self.dene(lambda q: self._denge(q, self.aralik), ["hacim_koru"])
+
+    # teşhisin hedefli birimleri (teshis.py): yalnız nedeni gideren değişiklik
+    def set_ekle(self, kas, hedefler=()):
+        """Kasa haftada yaklaşık 2 set (döngüde en az 1): önce mevcut hareketlere, sonra yeni hareketle; süre doluysa
+        hedefinin üstündeki kastan aktarılır. Başka bir kas sitenin alt hedefinin (zaten altındaysa bugünkü hacminin)
+        altına inmez. Kasın (ya da komşu kasın) günü doluysa alakasız güne eklenmez (İtiş'e kalça hareketi girmez).
+        hedefler: aynı teşhisin bütün kasları; biri için set eklenirken diğerinin seti alınmaz."""
+        n = len(self.p["gunler"])
+        hacim = denetim._dongu_hacmi(self.p["gunler"])[0]
+        ek = max(1, math.floor(2 * n / self.b["seans"] + 1e-9))
+        aralik = {k: (hacim[k] if k in hedefler else min(a, hacim[k]), u) for k, (a, u) in self.site.items()}
+        aralik[kas] = (min(hacim[kas] + ek, self.site[kas][1]), self.site[kas][1])
+
+        def basari(q):
+            sonra = denetim._dongu_hacmi(q["gunler"])[0]
+            return sonra[kas] > hacim[kas] + 1e-9 and all(
+                sonra[k] >= aralik[k][0] - 1e-9 for k in denetim.KASLAR if k != kas)
+
+        def etiket(alan, e, h, gerekce):
+            return ["teshis"] if alan == "ekle" or alan == "Set" and h["Set"] > e["Set"] else ["sure"]
+        self.dene(lambda q: self._denge(q, aralik, ek, kendi_gunu=True), ["teshis"], basari, etiket)
+
+    def yigilma(self, kaslar):
+        """Yalnız bu kasların haftalık üst sınırı ya da seansta 11 seti aşan setleri kesilir; kesilenler yer varsa başka
+        güne geçer (kasın bugünkü hacminin %90'ı, en çok üst sınır kadar). Seans süresine bakılmaz; başka bir kasın
+        hedefi bozuluyorsa o da tamamlanır, bozulmuyorsa diğer kaslara hareket eklenmez."""
+        b = self.b
+        hacim = denetim._dongu_hacmi(self.p["gunler"])[0]
+        sinirsiz = {"seans_dk": 10 ** 6, "seans_set": 10 ** 6}
+        ust = {k: (0, self.site[k][1] if k in kaslar else 10 ** 6) for k in denetim.KASLAR}
+        koru = {k: (math.floor(.9 * min(hacim[k], u)) if k in kaslar else min(hacim[k], a), u)
+                for k, (a, u) in self.site.items()}
+        yalniz = {k: (a if k in kaslar else 0, u) for k, (a, u) in koru.items()}
+
+        def fazla(q):
+            h, _, en, _ = denetim._dongu_hacmi(q["gunler"])
+            return sum(max(0, h[k] - self.site[k][1]) + max(0, en[k] - denetim.SEANS_UST) for k in kaslar)
+
+        def kes(q, tasi):
+            program.tasma_duzelt(_listeler(q), b["seviye"], b["oncelik"], sinirsiz, b["seans"], False, b["hedef"],
+                                 aralik=ust, supersetler=False)
+            if tasi:
+                self._denge(q, tasi)
+
+        def etiket(alan, e, h, gerekce):
+            return ["hacim_koru"] if alan == "ekle" or alan == "Set" and h["Set"] > e["Set"] else ["teshis"]
+        once = fazla(self.p)
+        for tasi in (yalniz, koru, None) if self.ekleme else (None,):
+            if self.dene(lambda q: kes(q, tasi), ["teshis"], lambda q: fazla(q) < once - 1e-9, etiket):
+                return
+
+    def tekrar_dalgala(self, hareket):
+        """Hareketin tekrar aralığı değişir: döngüde iki günde yapılıyorsa bir gün 4-6, bir gün 8-12; tek günde
+        yapılıyorsa ağır olmayan aralık 4-6'ya, ağır olan 8-12'ye (birkaç haftalık blok)."""
+        def degistir(q):
+            satirlar = [h for g in q["gunler"] for h in g["hareketler"]
+                        if h["Hareket"] == hareket and not h.get("_bilinmeyen")]
+            if not satirlar:
+                return False
+            if len(satirlar) == 1:
+                m = _TEKRAR.fullmatch(satirlar[0]["Tekrar"])
+                agir = bool(m) and int(m.group(2) or m.group(1)) <= 6
+                satirlar[0]["Tekrar"] = DALGA[1] if agir else DALGA[0]
+            else:
+                satirlar[0]["Tekrar"], satirlar[1]["Tekrar"] = DALGA
+        self.dene(degistir, ["teshis"])
 
     def _cakismalar(self, q):
         n = len(q["gunler"])
@@ -680,7 +765,7 @@ class _Duzeltici:
                     if self.dene(cevir, ["uzun_pozisyon"], basari):
                         return
                     break
-        for a in kural["ek"]:
+        for a in kural["ek"] if self.ekleme else []:
             if a in self.b["kacinilan"] or (a == "rdl" and seviye == 1):
                 continue
 
@@ -755,7 +840,9 @@ class _Duzeltici:
         detay = {o["id"]: o["detay"] for o in once["olcutler"]}
         sonuc = []
         for e in sorted(etiket, key=_OLCUT_SIRA.index):
-            if e == "hacim_koru":
+            if e == "teshis":
+                sonuc.append(copy.deepcopy(self.teshis))
+            elif e == "hacim_koru":
                 sonuc.append({"olcut": e, "ad": HACIM_KORU[0], "detay": "", "kaynak": list(HACIM_KORU[1])})
             elif e == "sure":
                 sonuc.append({"olcut": e, "ad": _OLCUT[e][0], "kaynak": [],
@@ -816,12 +903,35 @@ class _Duzeltici:
         return ds
 
 
-def duzelt(prog, bilgi):
-    """Programı hareketlerini koruyarak düzeltir. Dönüş: once / sonra (denetim), degisiklikler (her biri gerekçesiyle;
-    hepsi uygulanınca "program" çıkar), program, duzeltilemedi (sonra da geçmeyen ölçütler). Girdi değişmez."""
+def _taninan(prog):
+    return any(not h.get("_bilinmeyen") for g in prog["gunler"] for h in g["hareketler"])
+
+
+def hedefli(prog, bilgi, tur, gerekce, kaslar=(), satirlar=(), set_ekleme=True):
+    """Teşhisin bulduğu nedene yönelik değişiklikler (teshis.py). tur: "az" (kaslara haftada +2 set), "cok" (üst sınırı
+    aşan ya da tek seansa yığılan setler azalır, başka güne geçer), "tekrar" (satirlar: tekrar aralığı değişecek hareketler).
+    Önce geçen bir ölçüt düşecekse değişiklik çıkmaz. Dönüş: degisiklikler, program."""
     once = denetle(prog, bilgi)
-    z = _Duzeltici(prog, bilgi)
-    if any(not h.get("_bilinmeyen") for g in prog["gunler"] for h in g["hareketler"]):
+    z = _Duzeltici(prog, bilgi, set_ekleme, gerekce)
+    if _taninan(prog):
+        if tur == "az" and set_ekleme:
+            for kas in kaslar:
+                z.set_ekle(kas, kaslar)
+        elif tur == "cok":
+            z.yigilma(kaslar)
+        elif tur == "tekrar":
+            for ad in satirlar:
+                z.tekrar_dalgala(ad)
+    return {"degisiklikler": z.degisiklikler(prog, once), "program": z.p}
+
+
+def duzelt(prog, bilgi, set_ekleme=True):
+    """Programı hareketlerini koruyarak düzeltir. Dönüş: once / sonra (denetim), degisiklikler (her biri gerekçesiyle;
+    hepsi uygulanınca "program" çıkar), program, duzeltilemedi (sonra da geçmeyen ölçütler). Girdi değişmez.
+    set_ekleme=False: yalnız azaltan, değiştiren ve sıralayan adımlar (kişi set kaldıracak durumda değilse)."""
+    once = denetle(prog, bilgi)
+    z = _Duzeltici(prog, bilgi, set_ekleme)
+    if _taninan(prog):
         z.calistir()
     sonra = denetle(z.p, bilgi)
     return {"once": once, "sonra": sonra, "degisiklikler": z.degisiklikler(prog, once), "program": z.p,

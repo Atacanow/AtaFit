@@ -8,7 +8,7 @@ Eğitim hattı yeni bir modeli yayına aldığında bu dosya otomatik yenilenir.
 """
 import json
 
-from . import asistan, ayarlar, bilim, denetim, form, kan, kendi, program, sss
+from . import asistan, ayarlar, bilim, denetim, form, kan, kendi, program, sss, teshis
 from . import model as M
 
 
@@ -83,7 +83,9 @@ def kurallar():
                   "gun_ust": kendi.GUN_UST, "hareket_ust": kendi.HAREKET_UST, "set_araligi": list(kendi.SET_ARALIGI),
                   "ad_ust": kendi.AD_UST, "komsu_kas": kendi.KOMSU_KAS, "agir_hafif": kendi.AGIR_HAFIF,
                   "temel_ek": kendi.TEMEL_EK, "temel_kas": kendi.TEMEL_KAS, "uzun_ek": kendi.UZUN_EK,
-                  "ek_kas_bolge": kendi.EK_KAS_BOLGE, "hacim_koru": list(kendi.HACIM_KORU)},
+                  "ek_kas_bolge": kendi.EK_KAS_BOLGE, "hacim_koru": list(kendi.HACIM_KORU),
+                  "dalga": list(kendi.DALGA)},
+        "teshis": teshis.paket(),
         "form": form.paket(),
         "sss": [{k: g[k] for k in ("id", "konu", "soru", "anahtar", "cevap", "kaynak")}
                 | {"guvenlik": bool(g.get("guvenlik")), "kisisel": g.get("kisisel")} for g in sss.SSS],

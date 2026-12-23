@@ -844,6 +844,38 @@ summary .yardim { margin-left: 6px; }
 @media (prefers-reduced-motion: reduce) { .yardim-balon, .yardim, .hap-bak { transition: none; } }
 
 /* ---------- kendi programı: Takip sayfasında gün gün editör ve denetim sonucu ---------- */
+.yoklama-yer { grid-column: 1 / -1; display: grid; gap: 20px; }
+.yoklama-yer:empty { display: none; }
+.yoklama-yer .basari { margin: 0; }
+.yoklama summary { cursor: pointer; font-size: 17px; }
+.yoklama summary b { font: 800 22px var(--baslik); margin-right: 6px; }
+.yoklama summary span { color: var(--celik); }
+.yk-sorular { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr)); gap: 16px 24px; margin-top: 16px; }
+.yk-soru { border: 0; padding: 0; margin: 0; min-width: 0; }
+.yk-soru legend { font: 600 15px var(--govde); padding: 0; margin-bottom: 8px; }
+.yk-soru legend .yardim { width: 22px; height: 22px; margin-left: 8px; font-size: 13px; vertical-align: middle; }
+.yk-secimler { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.yk-secimler small { color: var(--celik); }
+.yk-secim { position: relative; cursor: pointer; }
+.yk-secim input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
+.yk-secim span { display: block; min-width: 44px; padding: 9px 13px; text-align: center; border-radius: 10px; border: 2px solid var(--cizgi); background: var(--kagit); font-weight: 600; font-size: 14px; }
+.yk-secim:hover span { border-color: #AEB4BB; }
+.yk-secim input:checked + span { border-color: var(--demir); background: var(--demir); color: var(--tebesir); }
+.yk-secim input:focus-visible + span { outline: 3px solid var(--mavi); outline-offset: 2px; }
+.yk-alt { display: grid; gap: 12px; align-content: start; }
+.yk-alt .secici { flex-wrap: wrap; }
+.yk-alt .secici input { width: 96px; font: 600 16px var(--govde); padding: 8px 10px; border-radius: 8px; border: 1.5px solid var(--cizgi); }
+.yk-haric { display: flex; gap: 8px; align-items: flex-start; font-size: 14px; }
+.teshis-takip { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; }
+.teshis-takip > div { flex: 1 1 300px; }
+.teshis-takip h3, .teshis-takip p { margin: 0 0 4px; }
+.teshis h2 { margin-top: 0; }
+.teshis h2:focus { outline: none; }
+.teshis h3 { margin: 20px 0 6px; }
+.teshis .notlar { margin-top: 6px; }
+.teshis .secici { flex-wrap: wrap; }
+.teshis-kapsam { margin: 0 0 4px; font-weight: 600; color: var(--celik); }
+.teshis-bos { padding: 12px 14px; border-radius: 10px; background: var(--tebesir); }
 .kendi-editor h2, .kendi-sonuc h2 { margin-top: 0; }
 .kendi-editor h2:focus, .kendi-sonuc h2:focus { outline: none; }
 .kendi-bilgi { border: 0; padding: 0; margin: 18px 0 0; min-width: 0; }

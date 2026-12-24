@@ -129,6 +129,7 @@ TRZ = 1.02
 
 # gövde: x ölçek, y doğrusal, z kaydırma (noktasal, doğrusal değil)
 def trunk(V):
+    V = kutle_govde(V)
     y = J("thigh_l")[1] + (V[:, 1] - HP[1]) * ys
     zc = np.interp(
         V[:, 1],
@@ -137,6 +138,40 @@ def trunk(V):
     )
     sx = np.interp(V[:, 1], [HP[1], 1.1, SH[1]], [J("thigh_l")[0] / HP[0] * 1.05, 1.03, TX])
     return np.c_[V[:, 0] * sx, y, V[:, 2] * TRZ + zc]
+
+
+# --- kas kütlesi: kaynak beden ince yapılı; kaslar kemik ekseninden dışa büyütülür (eklemler ve iskelet yerinde kalır).
+# Kaslar, taban deri ve çarpışma kabuğu aynı alandan geçer, katmanlar birbirine girmez.
+def kutle_govde(V):
+    x, y, z = V.T
+    a = np.abs(x)
+    ky = [0.80, 0.90, 1.00, 1.08, 1.16, 1.24, 1.31, 1.38, 1.44, 1.50, 1.56]
+    kx = np.interp(y, ky, [1.08, 1.08, 1.03, 1.06, 1.17, 1.26, 1.24, 1.14, 1.12, 1.20, 1.0])
+    on = np.interp(y, ky, [1.05, 1.03, 1.02, 1.06, 1.12, 1.20, 1.30, 1.26, 1.14, 1.12, 1.0])
+    ar = np.interp(y, ky, [1.10, 1.12, 1.08, 1.08, 1.12, 1.16, 1.18, 1.18, 1.14, 1.12, 1.0])
+    orta = 0.35 + 0.65 * ss(a, 0.0, 0.05)  # orta hat (omurga, göğüs kemiği) az büyür: oluk derinleşir
+    dz = z + 0.02
+    ust = 0.020 * np.exp(-(((a - 0.065) / 0.045) ** 2) - ((y - 1.445) / 0.045) ** 2)  # trapez
+    return np.c_[x * kx, y + ust, dz * (1 + (np.where(dz > 0, on, ar) - 1) * orta) - 0.02]
+
+
+KUTLE = {  # eksen, (eksendeki yer m, çevre katsayısı)
+    "ustkol": (SH, EL, [-0.05, 0.0, 0.06, 0.12, 0.18, 0.235, 0.275], [1.20, 1.28, 1.40, 1.42, 1.46, 1.26, 1.12]),
+    "onkol": (EL, WR, [0.0, 0.03, 0.075, 0.13, 0.19, 0.235], [1.10, 1.16, 1.28, 1.24, 1.10, 1.02]),
+    "uyluk": (HP, KN, [-0.05, 0.05, 0.14, 0.24, 0.34, 0.40, 0.445], [1.08, 1.18, 1.30, 1.32, 1.24, 1.12, 1.08]),
+    "baldir": (KN, AN, [0.0, 0.05, 0.11, 0.17, 0.25, 0.32, 0.384], [1.08, 1.24, 1.42, 1.38, 1.16, 1.04, 1.02]),
+}
+
+
+def kutle(V, k):
+    a, b, s, c = KUTLE[k]
+    d = unit(b - a)
+    t = (V - a) @ d
+    o = a + t[:, None] * d
+    r = (V - o) * np.interp(t, s, c)[:, None]
+    if k == "uyluk":  # içe doğru az: bacaklar birbirine girmesin
+        r[:, 0] = np.where(r[:, 0] < 0, (V - o)[:, 0] * 1.04, r[:, 0])
+    return o + r
 
 
 HC = np.array([0, 1.60, -0.005])
@@ -209,6 +244,9 @@ def smap(b, V):
         return 0.5 * (trunk(V) + smap("thigh_l", V))
     if b == "dizy_l":
         return 0.5 * (smap("thigh_l", V) + smap("calf_l", V))
+    k = dict(kol_ust="ustkol", upperarm_l="ustkol", onkol_ust="onkol", lowerarm_l="onkol", thigh_l="uyluk", calf_l="baldir")
+    if b in k:
+        V = kutle(V, k[b])
     M, t = S[b]
     return V @ M.T + t
 

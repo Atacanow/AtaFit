@@ -8,7 +8,7 @@ insan.glb iki kaynaktan uyarlanmıştır. Dosyayı scripts/kas_modeli.py üretir
    https://github.com/dagno-labs/anatomy-model
 
    Yapılan değişiklikler: yüzeydeki kaslar seçildi, üçgen sayısı azaltıldı, sol taraf sağa aynalandı, ölçüler iskelete
-   uyduruldu ve kemiklere bağlandı. Kanat kası (latissimus) kaynakta olmadığı için yontuldu, karın kasının bölmeleri
+   uyduruldu ve kemiklere bağlandı. Kas kütlesi büyütüldü (kaynak beden ince yapılıdır). Kanat kası (latissimus) kaynakta olmadığı için yontuldu, karın kasının bölmeleri
    kabartıldı, deri kasların altına çekildi ve kasık bölgesi düzleştirildi. Bölge, kiriş ve gölge bilgisi eklendi.
    Eğitim amaçlı bir gösterimdir; tıbbi kullanıma uygun değildir.
 

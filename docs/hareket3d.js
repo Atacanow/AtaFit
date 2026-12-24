@@ -201,7 +201,7 @@ export function ekipmanKur(liste, grup) {
       parcalar.push(n => {
         let merkez, eksen;
         if (e.yer === "sirt") { merkez = n.sirt; eksen = n.sol; }
-        else if (e.yer === "kalca") { merkez = n.legen.clone().addScaledVector(n.gogusOn, 0.16).addScaledVector(n.gogusYon, 0.06); eksen = n.sol; }
+        else if (e.yer === "kalca") { merkez = n.legen.clone().addScaledVector(n.gogusOn, 0.172).addScaledVector(n.gogusYon, 0.07); eksen = n.sol; }
         else { merkez = n.eller; eksen = n.el_l.clone().sub(n.el_r); }
         eksenle(h, merkez, eksen.lengthSq() > 1e-6 ? eksen : n.sol);
       });

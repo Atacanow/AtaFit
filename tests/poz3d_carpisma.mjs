@@ -1,5 +1,6 @@
 // AtaFit 3B hareketlerinin çarpışma simülasyonu (node). tests/test_atafit.py çağırır.
-// Modelin derisini (docs/3d/insan.glb, 7399 köşe) her karede iskeletle birlikte büker (doğrusal deri bükme, tarayıcıdaki
+// Kas figürünün dış yüzeyini (tests/veri/govde.glb: docs/3d/insan.glb ile aynı iskelet ve ağırlıklar, iç içe kaslar yerine
+// tek parça kabuk; ikisini de scripts/kas_modeli.py yazar) her karede iskeletle birlikte büker (doğrusal deri bükme, tarayıcıdaki
 // gibi) ve ekipmanı (docs/hareket3d.js ekipmanKur) aynı karede yerleştirir. Ölçülenler, metre:
 //   ekipman: ekipman vücuda ne kadar giriyor ("parça>bölge"). İki yönden bakılır: ekipman yüzeyinden alınan noktalar
 //            derinin içinde mi (üç eksende ışın sayımı, çoğunluk; bar yüzden geçiyor mu) ve derinin köşeleri ekipmanın
@@ -22,7 +23,7 @@ const { cozucu } = require(path.join(kok, "docs/poz3d.js"));
 const { pozAt, ekipmanKur } = await import(pathToFileURL(path.join(kok, "docs/hareket3d.js")).href);
 
 // ------------------------------------------------ GLB: iskelet ve deri
-const glb = readFileSync(path.join(kok, "docs/3d/insan.glb"));
+const glb = readFileSync(path.join(kok, "tests/veri/govde.glb"));
 const jsonUz = glb.readUInt32LE(12);
 const J = JSON.parse(glb.subarray(20, 20 + jsonUz).toString("utf8"));
 const binBas = 20 + jsonUz + 8;
@@ -63,6 +64,9 @@ const N = KON.length / 3, T = UC.length / 3;
 
 // Her köşenin bölgesi: en büyük ağırlıklı kemiğe göre
 const bolgeAd = ad => {
+  if (/^(omuz|kolust|dirsek)_/.test(ad)) return "ustkol";      // yardımcı kemikler (docs/poz3d.js yardimciKur)
+  if (/^onkolust_/.test(ad)) return "onkol";
+  if (/^(kalca|dizy)_/.test(ad)) return "bacak";
   if (/^head/.test(ad)) return "bas";
   if (/^neck/.test(ad)) return "boyun";
   if (/^(pelvis|spine|root)/.test(ad)) return "govde";

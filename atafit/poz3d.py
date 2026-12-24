@@ -139,23 +139,23 @@ SIRTUSTU = dict(t=-90, hd=-12, bacak=dict(ik=[0.27, 0.098, 0.46], diz=[150, 8]))
 POZ3D["bench"] = _p(
     dict(SIRTUSTU, kol=dict(ikg=[0.07, 0.645, 0.3], dirsek=[20, 60])),
     dict(kol=dict(ikg=[-0.07, 0.155, 0.3])),
-    ekipman=[HALTER] + _duz_bank(), kok=_pelvis(0, 0.555, 0))
+    ekipman=[HALTER] + _duz_bank(), kok=_pelvis(0, 0.555, 0), gorunus="ust")
 
 EGIK = dict(t=-130, bacak=dict(ik=[0.25, 0.098, 0.5], diz=[120, 8]))
 POZ3D["incline"] = _p(
     dict(EGIK, kol=dict(ikg=[0.505, 0.5, 0.27], dirsek=[10, 65])),
     dict(kol=dict(ikg=[-0.06, 0.155, 0.27])),
-    ekipman=[HALTER] + _koltuk(0.45, 0.08, sirt=(50, 0.85)), kok=_pelvis(0, 0.55, 0))
+    ekipman=[HALTER] + _koltuk(0.45, 0.08, sirt=(50, 0.85)), kok=_pelvis(0, 0.55, 0), gorunus="ust")
 
 POZ3D["incline_db"] = _p(
     dict(EGIK, kol=dict(ikg=[0.51, 0.5, 0.17], dirsek=[10, 70])),
     dict(kol=dict(ikg=[0.0, 0.19, 0.3])),
-    ekipman=[DAMBIL] + _koltuk(0.45, 0.08, sirt=(50, 0.85)), kok=_pelvis(0, 0.55, 0))
+    ekipman=[DAMBIL] + _koltuk(0.45, 0.08, sirt=(50, 0.85)), kok=_pelvis(0, 0.55, 0), gorunus="ust")
 
 POZ3D["fly"] = _p(
     dict(SIRTUSTU, kol=dict(a=176, ab=12, f=176, fab=-8, pr=-90)),
     dict(kol=dict(a=176, ab=82, f=176, fab=64)),
-    ekipman=[DAMBIL] + _duz_bank(), kok=_pelvis(0, 0.555, 0))
+    ekipman=[DAMBIL] + _duz_bank(), kok=_pelvis(0, 0.555, 0), gorunus="ust")
 
 PARALEL = [_boru([s * 0.26, 1.15, -0.35], [s * 0.26, 1.15, 0.45], r=0.02, ad="bar", tutulan=True) for s in (-1, 1)] + \
           [_boru([s * 0.26, 0, z], [s * 0.26, 1.15, z]) for s in (-1, 1) for z in (-0.3, 0.4)]
@@ -191,7 +191,7 @@ POZ3D["lateral"] = _p(
 POZ3D["delt_fly"] = _p(
     dict(t=108, hd=15, bacak=dict(h=22, s=-8, hy=3), kol=dict(a=0, ab=4, f=4, fab=6)),
     dict(kol=dict(a=0, ab=80, f=4, fab=86)),
-    ekipman=[DAMBIL], gorunus="on")
+    ekipman=[DAMBIL], gorunus="arka")
 
 # Pec deck: dik oturuş; makine kolları omuzların üstündeki dikey milden döner, el omzun çevresinde yay çizer.
 # Başlangıçta kollar yanda, omuz hizasında, dirsek hafif bükük; bitişte eller göğsün önünde birleşir.
@@ -215,7 +215,7 @@ POZ3D["ters_pec_deck"] = _p(
              _boru([0, 0.95, 0.245], [0, 0.95, 0.8], r=0.03), _boru([0, 0, 0.8], [0, 1.42, 0.8], r=0.035),
              _boru([-0.2, 1.42, 0.8], [0.2, 1.42, 0.8], r=0.03)]
     + [_boru([s * 0.2, 1.42, 0.0], [s * 0.2, 1.42, 0.8], r=0.03) for s in (-1, 1)] + _koltuk(0.46, 0.0),
-    kok=_pelvis(0, 0.55, 0.0), gorunus="capraz")
+    kok=_pelvis(0, 0.55, 0.0), gorunus="arka")
 
 # ------------------------------------------------------------------ sırt
 # Deadlift: bar orta ayağın üstünde (z=0,06: topuk -0,09 ile parmak ucu 0,205 arası) ve yerde (plaka yarıçapı 0,225);
@@ -231,7 +231,7 @@ POZ3D["deadlift"] = _p(
          (0.5, dict(t=126, hd=10, bacak=dict(h=44, s=0), kol=dict(ik=[0.24, 0.52, BAR_Z]))),
          (0.75, dict(t=143, hd=5, bacak=dict(h=28, s=-1), kol=dict(ik=[0.24, 0.68, BAR_Z]))),
          (0.875, dict(t=152.5, hd=2, bacak=dict(h=18, s=0), kol=dict(ik=[0.24, 0.745, BAR_Z])))],
-    ekipman=[HALTER], gorunus="yan")
+    ekipman=[HALTER], gorunus="arka")
 
 # Romanya deadlift: dizler hafif bükülü sabit, kalça geriye; bar bacağa yakın ve aynı dikey çizgide iner
 POZ3D["rdl"] = _p(
@@ -241,7 +241,7 @@ POZ3D["rdl"] = _p(
     ara=[(0.25, dict(t=145.5, hd=8, bacak=dict(h=17, s=5), kol=dict(ik=[0.24, 0.72, 0.035]))),
          (0.5, dict(t=134, hd=11, bacak=dict(h=28, s=10), kol=dict(ik=[0.24, 0.63, 0.034]))),
          (0.75, dict(t=124.5, hd=13, bacak=dict(h=36, s=10), kol=dict(ik=[0.24, 0.54, 0.035])))],
-    ekipman=[HALTER], gorunus="yan")
+    ekipman=[HALTER], gorunus="arka")
 
 BARFIKS = [_boru([-0.6, 2.3, 0], [0.6, 2.3, 0], r=0.016, ad="bar", tutulan=True)] + [_boru([s * 0.6, 0, 0], [s * 0.6, 2.3, 0]) for s in (-1, 1)]
 POZ3D["barfiks"] = _p(
@@ -249,7 +249,7 @@ POZ3D["barfiks"] = _p(
     dict(t=192, kol=dict(ikg=[0.12, 0.17, 0.2])),
     # yarı yolda yüz barın arkasından geçer (gövde geriye yatar, baş hafif geride)
     ara=[(0.5, dict(t=189, hd=-6, kol=dict(ikg=[0.43, 0.14, 0.2])))],
-    ekipman=BARFIKS, kok=dict(tur="eller", hedef=[0, 2.3, 0]))
+    ekipman=BARFIKS, kok=dict(tur="eller", hedef=[0, 2.3, 0]), gorunus="arka")
 
 OTUR_DIZ = dict(ik=[0.15, 0.098, 0.44], diz=[100, 5])
 # Lat makinesi: oturak, diz pedi, kolon ve kolondan makaraya uzanan üst kiriş
@@ -259,18 +259,18 @@ POZ3D["lat"] = _p(
     dict(t=192, bacak=OTUR_DIZ, kol=dict(ikg=[0.70, 0.05, 0.42], dirsek=[-40, 45])),
     dict(kol=dict(ikg=[-0.03, 0.16, 0.36])),
     ara=[(0.5, dict(kol=dict(ikg=[0.39, 0.2, 0.39])))],
-    ekipman=[dict(tur="tutamak", kablo=[0, 2.35, 0.1], boy=1.2)] + LAT, kok=_pelvis(0, 0.53, 0))
+    ekipman=[dict(tur="tutamak", kablo=[0, 2.35, 0.1], boy=1.2)] + LAT, kok=_pelvis(0, 0.53, 0), gorunus="arka")
 
 POZ3D["lat_dar"] = _p(
     dict(t=192, bacak=OTUR_DIZ, kol=dict(ikg=[0.745, 0.1, 0.07], dirsek=[0, 30])),
     dict(kol=dict(ikg=[-0.05, 0.22, 0.07])),
     ara=[(0.5, dict(kol=dict(ikg=[0.36, 0.28, 0.07])))],
-    ekipman=[dict(tur="tutamak", kablo=[0, 2.35, 0.1], boy=0.15, dar=True)] + LAT, kok=_pelvis(0, 0.53, 0))
+    ekipman=[dict(tur="tutamak", kablo=[0, 2.35, 0.1], boy=0.15, dar=True)] + LAT, kok=_pelvis(0, 0.53, 0), gorunus="arka")
 
 POZ3D["row"] = _p(
     dict(t=126, hd=15, bacak=dict(h=39, s=8, hy=3), kol=dict(ik=[0.23, 0.537, BAR_Z], dirsek=[-150, 15])),
     dict(kol=dict(ik=[0.23, 0.925, -0.012])),
-    ekipman=[HALTER], gorunus="yan")
+    ekipman=[HALTER], gorunus="arka")
 
 POZ3D["kablo_row"] = _p(
     dict(t=166, bacak=dict(ik=[0.12, 0.4, 0.74], diz=[150, 5], tb=165), kol=dict(ikg=[-0.12, 0.6, 0.06], dirsek=[-90, 45])),
@@ -280,7 +280,7 @@ POZ3D["kablo_row"] = _p(
     ekipman=[dict(tur="tutamak", kablo=[0, 0.55, 1.25], boy=0.15, dar=True),
              _kutu([0, 0.425, 0.874], [0.5, 0.4, 0.04], ax=15, m="iskelet"),
              _kutu([0, 0.55, 1.25], [0.25, 1.1, 0.12], m="iskelet")] + _koltuk(0.42, 0.0),
-    kok=_pelvis(0, 0.5, 0), gorunus="yan")
+    kok=_pelvis(0, 0.5, 0), gorunus="arka")
 
 # ------------------------------------------------------------------ kol
 POZ3D["barbell_curl"] = _p(
@@ -303,7 +303,7 @@ POZ3D["preacher"] = _p(
     dict(t=172, bacak=dict(ik=[0.16, 0.098, 0.36], diz=[90, 5]), kol=dict(a=45, ab=6, f=60, fab=6, pr=90)),
     dict(kol=dict(f=165)),
     # ped kolun altında: üst yüzü kolun arkasına değer, arka ucu koltuk altının altında biter
-    ekipman=[EZ, _kutu([0, 0.789, 0.273], [0.45, 0.05, 0.3], ax=45), _kutu([0, 0.385, 0.28], [0.07, 0.77, 0.07], m="iskelet")]
+    ekipman=[EZ, _kutu([0, 0.786, 0.262], [0.45, 0.05, 0.246], ax=45), _kutu([0, 0.374, 0.288], [0.07, 0.748, 0.07], m="iskelet")]
     + _koltuk(0.5, -0.02), kok=_pelvis(0, 0.59, -0.02))
 
 POZ3D["wrist"] = _p(
@@ -315,7 +315,7 @@ POZ3D["wrist"] = _p(
 POZ3D["skull"] = _p(
     dict(SIRTUSTU, kol=dict(a=185, ab=4, f=185, fab=4, pr=90)),
     dict(kol=dict(f=295)),
-    ekipman=[EZ] + _duz_bank(), kok=_pelvis(0, 0.555, 0))
+    ekipman=[EZ] + _duz_bank(), kok=_pelvis(0, 0.555, 0), gorunus="ust")
 
 # dirsekler tavana bakar, üst kol başın yanında sabit; dambıl başın arkasına iner
 POZ3D["overhead"] = _p(
@@ -323,14 +323,14 @@ POZ3D["overhead"] = _p(
     dict(AYAKTA, kol=dict(ikg=[0.74, 0.03, 0.08], dirsek=[165, 60])),
     dict(kol=dict(ikg=[0.43, -0.215, 0.08])),
     ara=[(0.5, dict(kol=dict(ikg=[0.66, -0.225, 0.08])))],
-    ekipman=[dict(tur="dambil_tek")])
+    ekipman=[dict(tur="dambil_tek")], gorunus="arka")
 
 # gövde hafif önde, dirsekler gövdenin yanında; kilitte eller uyluğun önünde
 POZ3D["pushdown"] = _p(
     dict(AYAKTA, t=171, kol=dict(a=12, ab=4, f=130, fab=2)),
     dict(kol=dict(f=24)),
     ekipman=[dict(tur="tutamak", kablo=[0, 2.2, 0.47], boy=0.36), _kutu([0, 1.1, 0.56], [0.3, 2.2, 0.12], m="iskelet")],
-    gorunus="yan")
+    gorunus="arka")
 
 # ------------------------------------------------------------------ bacak
 # Squat: bar sırtta, orta ayağın üstünde kalır; kalça dizin altına iner, dizler ayak ucu yönünde
@@ -391,7 +391,7 @@ BACK_EXT = ([dict(tur="ped", taraf=-1),
 POZ3D["back_ext"] = _p(
     dict(t=135, hd=0, bacak=dict(h=-45, s=-45, tb=45), kol=dict(ikg=[0.26, 0.06, 0.14], dirsek=[0, 90])),
     dict(t=30),
-    ekipman=BACK_EXT, kok=dict(tur="kemik", kemik="thigh_l", hedef=[0.09, 0.95, 0]), gorunus="yan")
+    ekipman=BACK_EXT, kok=dict(tur="kemik", kemik="thigh_l", hedef=[0.09, 0.95, 0]), gorunus="arka")
 
 POZ3D["leg_curl_yat"] = _p(
     # minder dizlerin hemen üstünde biter (diz boşta), eller bankın önündeki tutamaklarda
@@ -411,7 +411,7 @@ POZ3D["hip_thrust"] = _p(
 POZ3D["calf"] = _p(
     dict(AYAKTA, kol=dict(a=0, ab=8, f=0, fab=8)),
     dict(bacak=dict(tb=55, pk=35)),
-    ekipman=[DAMBIL], kok=dict(tur="zemin", nokta="parmak", hedef=[0, 0, 0.16]), gorunus="yan")
+    ekipman=[DAMBIL], kok=dict(tur="zemin", nokta="parmak", hedef=[0, 0, 0.16]), gorunus="arka")
 
 POZ3D["calf_otur"] = _p(
     # eller diz pedinin üstünde (ped dizle birlikte kalktığı için eller de kalkar); topuk kalkınca parmaklar basamakta

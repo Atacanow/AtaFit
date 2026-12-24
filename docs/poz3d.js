@@ -1,5 +1,5 @@
 /* AtaFit 3B hareket çözücüsü.
-   İskeleti (Mesh2Motion CC0 insan modeli) bir poz tanımına göre yerleştirir. Tarayıcıdaki gösterim (hareket3d.js)
+   İskeleti (Mesh2Motion, CC0; üzerinde BodyParts3D kas figürü) bir poz tanımına göre yerleştirir. Tarayıcıdaki gösterim (hareket3d.js)
    ve testler (tests/test_atafit.py, node) aynı çözücüyü kullanır; THREE dışarıdan verilir.
 
    Poz tanımı atafit/form.py içindeki POZ3D'den gelir. Açılar derece ve dünya eksenine göredir: figür +Z'ye
@@ -177,12 +177,19 @@
         k.quaternion.copy(k.parent.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(dunya));
         k.updateMatrixWorld(true);
       }));
-      const bas = kemikler[`thumb_02_${s}`];
-      if (bas) {
-        qd.setFromAxisAngle(konum(`index_01_${s}`).sub(konum(`hand_${s}`)).normalize(), rad(25 * tut * PARMAK_YON * (s === "l" ? 1 : -1)));
-        bas.quaternion.copy(bas.parent.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(qd.multiply(bas.getWorldQuaternion(new THREE.Quaternion()))));
-        bas.updateMatrixWorld(true);
-      }
+      // Başparmak öbür yandan kapanır: el çerçevesinde (avuç yönü, parmak yönü, işaret parmağı tarafı) üç boğumun hedef yönü
+      const uzun = konum(`middle_01_${s}`).sub(konum(`hand_${s}`)).normalize();
+      const yanal = konum(`index_01_${s}`).sub(konum(`pinky_01_${s}`)).normalize();
+      const avucYon = dik(uzun.clone().cross(yanal).multiplyScalar(s === "l" ? 1 : -1), uzun, ILERI);
+      [["_01", [0.5, 0.62, 0.6]], ["_02", [0.62, 0.78, 0.05]], ["_03", [-0.1, 0.95, -0.3]]].forEach(([b, h], i) => {
+        const k = kemikler[`thumb${b}_${s}`], uc = i < 2 ? `thumb_0${i + 2}_${s}` : `thumb_04_leaf_${s}`;
+        if (!k || !kemikler[uc]) return;
+        const hedef = avucYon.clone().multiplyScalar(h[0]).addScaledVector(uzun, h[1]).addScaledVector(yanal, h[2]).normalize();
+        const simdi = konum(uc).sub(konum(`thumb${b}_${s}`)).normalize();
+        qd.identity().slerp(new THREE.Quaternion().setFromUnitVectors(simdi, hedef), tut);
+        k.quaternion.copy(k.parent.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(qd.multiply(k.getWorldQuaternion(new THREE.Quaternion()))));
+        k.updateMatrixWorld(true);
+      });
     }
     const PARMAK_YON = 1;
 
@@ -212,6 +219,44 @@
         parmak.quaternion.copy(parmak.parent.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(dunya));
       }
       parmak.updateMatrixWorld(true);
+    }
+
+    /* Yardımcı kemikler: yalnızca kasların bükülmesi için. Tek kemiğe bağlı deri büyük açılarda eklemde ezilir; omuz,
+       dirsek, kalça ve dizde dönüşün yarısını taşıyan bir ara kemik, üst kol ve ön kolun başında da kendi ekseni
+       etrafındaki dönüşü almayan bir kemik vardır. Kas figürü çözücünün nötr duruşunda (dik gövde, sarkık kollar)
+       bağlanmıştır; dönüşler o duruşa göre ölçülür. Hiçbir hesap bunlara dayanmaz. */
+    const YARDIMCI = !!b("omuz_l");
+    const notr = {};
+    const birimQ = () => new THREE.Quaternion();
+    const ASAGI = YUKARI.clone().negate();
+    const yarim = q => { const h = q.clone(); h.w += 1; return h.normalize(); };
+    const fark0 = n => b(n).getWorldQuaternion(birimQ()).multiply(notr[n]);   // nötr duruştan bu yana dönüş (dünya)
+    function yardimciKur() {
+      if (!notr.pelvis) return;
+      const koy = (n, yer, q) => {
+        const k = b(n), e = k.parent;
+        k.position.copy(e.worldToLocal(konum(yer)));
+        k.quaternion.copy(e.getWorldQuaternion(birimQ()).invert().multiply(q));
+        k.updateMatrixWorld(true);
+      };
+      const gogus = fark0("spine_03"), legen = fark0("pelvis");
+      ["l", "r"].forEach(y => {
+        const yan = y === "l" ? 1 : -1;
+        const ust = fark0(`upperarm_${y}`), on = fark0(`lowerarm_${y}`), uyluk = fark0(`thigh_${y}`), kaval = fark0(`calf_${y}`);
+        // kolun yönü önce yana-öne, oradan hedefe döner: baş üstünde de (180 derece) tek anlamlı kalır
+        const ara = SOL.clone().multiplyScalar(yan).add(ILERI).normalize();
+        const kol = ASAGI.clone().applyQuaternion(gogus.clone().invert().multiply(ust));
+        const salinim = birimQ().setFromUnitVectors(ara, kol).multiply(birimQ().setFromUnitVectors(ASAGI, ara));
+        koy(`omuz_${y}`, `upperarm_${y}`, gogus.clone().multiply(yarim(salinim)));
+        koy(`kolust_${y}`, `upperarm_${y}`, gogus.clone().multiply(salinim));
+        const dirsek = birimQ().setFromUnitVectors(ASAGI, ASAGI.clone().applyQuaternion(ust.clone().invert().multiply(on)));
+        koy(`dirsek_${y}`, `lowerarm_${y}`, ust.clone().multiply(yarim(dirsek)));
+        koy(`onkolust_${y}`, `lowerarm_${y}`, ust.clone().multiply(dirsek));
+        const kalca = birimQ().setFromUnitVectors(ASAGI, ASAGI.clone().applyQuaternion(legen.clone().invert().multiply(uyluk)));
+        koy(`kalca_${y}`, `thigh_${y}`, legen.clone().multiply(yarim(kalca)));
+        const diz = birimQ().setFromUnitVectors(ASAGI, ASAGI.clone().applyQuaternion(uyluk.clone().invert().multiply(kaval)));
+        koy(`dizy_${y}`, `calf_${y}`, uyluk.clone().multiply(yarim(diz)));
+      });
     }
 
     // Pozu uygula; dönen nesne ekipmanın bağlanacağı noktaları verir
@@ -245,6 +290,7 @@
       }
       ["sol", "sag"].forEach(y => kolKur(y, { ...(poz.kol || {}), ...(poz[`kol_${y}`] || {}) }));
       if (kk.tur === "eller") tasi(avuc("l").add(avuc("r")).multiplyScalar(0.5), V(...kk.hedef));
+      if (YARDIMCI) yardimciKur();
       return noktalar();
     }
     // Ayak tabanının temas noktaları (topuk, parmak kökü, parmak ucu; iki ayak)
@@ -294,6 +340,13 @@
         o[`kalca_${y}`] = konum("neck_01").sub(konum("pelvis")).angleTo(konum(`calf_${y}`).sub(konum(`thigh_${y}`))) * 180 / Math.PI;
       });
       return o;
+    }
+
+    if (YARDIMCI) {
+      uygula({ kol: { tut: 0 } });
+      ["pelvis", "spine_03", "upperarm_l", "upperarm_r", "lowerarm_l", "lowerarm_r", "thigh_l", "thigh_r", "calf_l", "calf_r"]
+        .forEach(n => { notr[n] = b(n).getWorldQuaternion(birimQ()).invert(); });
+      yardimciKur();
     }
 
     return { uygula, noktalar, acilar, eksen: { SOL, ILERI, YUKARI }, uzunluk: UZ, zeminY, bilekYuk };

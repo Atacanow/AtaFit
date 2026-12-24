@@ -309,8 +309,42 @@ FORM["bacak_kaldir"] = _h(
     hata=["Sallanarak ivme almak.",
           "Yalnızca kalça bükücülerle çalışmak: kalçayı hafif yukarı kıvır."])
 
+# ------------------------------------------------------------------ kas şeması
+# 3B figürün boyanabilen bölgeleri (docs/3d/insan.glb içindeki adlar): (arayüzdeki ad, denetim.py'deki kas).
+# Kası olmayan bölgeler (None) program hacmine sayılmaz, yalnızca şemada gösterilir.
+KAS_BOLGE = {
+    "gogus": ("göğüs", "göğüs"), "on_omuz": ("ön omuz", "omuz"), "yan_omuz": ("yan omuz", "omuz"),
+    "arka_omuz": ("arka omuz", "omuz"), "kanat": ("kanat", "sırt"), "ust_sirt": ("üst sırt", "sırt"),
+    "trapez": ("trapez", "sırt"), "bel": ("bel", None), "pazu": ("pazu", "pazu"), "arka_kol": ("arka kol", "arka kol"),
+    "on_kol": ("ön kol", "ön kol"), "karin": ("karın", "karın"), "yan_karin": ("yan karın", None),
+    "kalca": ("kalça", "kalça"), "on_bacak": ("ön bacak", "ön bacak"), "arka_bacak": ("arka bacak", "arka bacak"),
+    "baldir": ("baldır", "baldır"),
+}
+# Hareket -> (ana kaslar, yardımcı kaslar). Program hacmini sayan denetim.KAS_KATKI ile aynıdır (1 = ana, 0,5 = yardımcı);
+# test_kas_semasi_hacim_tablosuyla_ayni denetler.
+_ITIS = (["gogus"], ["on_omuz", "arka_kol"])
+_OMUZ = (["on_omuz", "yan_omuz"], ["arka_kol"])
+_CEKIS = (["kanat", "ust_sirt"], ["pazu"])
+_ROW = (["kanat", "ust_sirt", "trapez"], ["pazu"])
+_SQUAT = (["on_bacak"], ["kalca"])
+KASLAR = {
+    "bench": _ITIS, "incline": _ITIS, "incline_db": _ITIS, "dips": _ITIS, "fly": (["gogus"], []), "pec_deck": (["gogus"], []),
+    "military": _OMUZ, "omuz_press": _OMUZ, "lateral": (["yan_omuz"], []), "delt_fly": (["arka_omuz"], []),
+    "ters_pec_deck": (["arka_omuz"], []),
+    "deadlift": (["kalca"], ["arka_bacak", "bel", "trapez"]), "barfiks": _CEKIS, "lat": _CEKIS, "lat_dar": _CEKIS,
+    "row": _ROW, "kablo_row": _ROW,
+    "barbell_curl": (["pazu"], []), "hammer": (["pazu"], []), "incline_curl": (["pazu"], []), "preacher": (["pazu"], []),
+    "wrist": (["on_kol"], []), "skull": (["arka_kol"], []), "overhead": (["arka_kol"], []), "pushdown": (["arka_kol"], []),
+    "squat": _SQUAT, "hack": _SQUAT, "leg_press": _SQUAT, "bulgarian": _SQUAT, "leg_ext": (["on_bacak"], []),
+    "rdl": (["arka_bacak"], ["kalca", "bel"]), "back_ext": (["bel"], ["kalca", "arka_bacak"]),
+    "leg_curl": (["arka_bacak"], []), "leg_curl_yat": (["arka_bacak"], []), "hip_thrust": (["kalca"], []),
+    "calf": (["baldir"], []), "calf_otur": (["baldir"], []),
+    "karin": (["karin"], ["yan_karin"]), "bacak_kaldir": (["karin"], ["yan_karin"]),
+}
+
 # 3B model ve lisansı (arayüzde gösterilir)
-MODEL = {"ad": "Mesh2Motion insan modeli", "lisans": "CC0 1.0", "adres": "https://github.com/scottpetrovic/mesh2motion-app"}
+MODEL = {"ad": "BodyParts3D, © The Database Center for Life Science", "lisans": "CC BY 4.0, uyarlanmıştır",
+         "adres": "https://dbarchive.biosciencedbc.jp/en/bodyparts3d/download.html"}
 
 # ------------------------------------------------------------------ ad eşlemesi
 # Programda güvenli alternatif adıyla geçen ama aynı hareketi gösteren adlar
@@ -330,6 +364,7 @@ def ad_anahtar():
 
 
 def paket():
-    hareketler = {k: {**v, "poz3d": POZ3D[k]} for k, v in FORM.items()}
+    hareketler = {k: {**v, "poz3d": POZ3D[k], "kaslar": dict(zip(("ana", "yardimci"), KASLAR[k]))}
+                  for k, v in FORM.items()}
     return {"uyari": UYARI, "kaynaksiz_not": KAYNAKSIZ_NOT, "hareketler": hareketler, "ad_anahtar": ad_anahtar(),
-            "model": MODEL}
+            "kas_adlari": {k: ad for k, (ad, _) in KAS_BOLGE.items()}, "model": MODEL}

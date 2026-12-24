@@ -130,11 +130,11 @@ Aşağıdaki iki profil sitede girilip raporu alındı; sayılar sitenin kendi �
 <table>
   <tr>
     <td width="50%"><img src="docs/ekran/takip.png" alt="Takip sayfası"></td>
-    <td width="50%"><img src="docs/ekran/form.png" alt="Form sayfasında bench press 3B canlandırması"></td>
+    <td width="50%"><img src="docs/ekran/form.png" alt="Form sayfasında lat pulldown 3B canlandırması: çalışan sırt kasları kırmızı"></td>
   </tr>
   <tr>
     <td align="center"><sub>Takip: seansın hedefleri, kaydettikçe sonraki ağırlık önerisi</sub></td>
-    <td align="center"><sub>Form: 36 hareketin 3B canlandırması, doğru yapılış ve sık hatalar</sub></td>
+    <td align="center"><sub>Form: 39 hareketin 3B canlandırması, çalışan kaslar, doğru yapılış ve sık hatalar</sub></td>
   </tr>
 </table>
 

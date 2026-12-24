@@ -1,7 +1,15 @@
-insan.glb: Mesh2Motion insan modeli (https://github.com/scottpetrovic/mesh2motion-app).
-Lisans: CC0 1.0 Universal (kamu malı). Kaynak deponun lisans notu:
+insan.glb iki kaynaktan uyarlanmıştır. Dosyayı scripts/kas_modeli.py üretir.
 
-All 3d models, blend files, rigs, animations
+1) Kaslar, deri ve kemik ölçüleri: BodyParts3D 4.0
+   (c) The Database Center for Life Science, CC Attribution 4.0 International (CC BY 4.0)
+   https://dbarchive.biosciencedbc.jp/en/bodyparts3d/download.html
+   https://creativecommons.org/licenses/by/4.0/
+   Web için hazırlanmış kopyası: Human Atlas / @dagno/anatomy-model 0.1.2 (CC BY 4.0)
+   https://github.com/dagno-labs/anatomy-model
 
-CC0 1.0 Universal
-By marking the work with a CC0 public domain dedication, the creator is giving up their copyright and allowing reusers to distribute, remix, adapt, and build upon the material in any medium or format, even for commercial purposes.
+   Yapılan değişiklikler: yüzeydeki kaslar seçildi, üçgen sayısı azaltıldı, sol taraf sağa aynalandı, ölçüler iskelete
+   uyduruldu ve kemiklere bağlandı. Kas kütlesi büyütüldü (kaynak beden ince yapılıdır). Kanat kası (latissimus) kaynakta olmadığı için yontuldu, karın kasının bölmeleri
+   kabartıldı, deri kasların altına çekildi ve kasık bölgesi düzleştirildi. Bölge, kiriş ve gölge bilgisi eklendi.
+   Eğitim amaçlı bir gösterimdir; tıbbi kullanıma uygun değildir.
+
+2) İskelet: Mesh2Motion insan modeli (https://github.com/scottpetrovic/mesh2motion-app), CC0 1.0 Universal (kamu malı).

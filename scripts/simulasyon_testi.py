@@ -1,7 +1,8 @@
 """SİMÜLASYON TESTİ: AtaFit'i 900 sahte kullanıcı ve 900 sahte tahlil raporuyla sınar.
 
 Beş bölüm:
-  program  900 kas kazanımı profili -> asistan programı üretir -> atafit.denetim ölçütleriyle sınanır
+  program  900 profil (Tur 16'dan beri dört hedef ve seans süresiyle) -> asistan programı üretir ->
+           atafit.denetim ölçütleriyle sınanır
   kan      900 sahte laboratuvar raporu (farklı yazımlar, birimler, gürültü satırları) -> PDF okuyucu
   seviye   900 sahte sporcu (kaldırışlardan nesnel seviye) -> lojistik regresyon tahmini
   takip    900 simüle sporcu 10 hafta set kaydeder -> ilerleme kuralı (atafit/takip.py) iki basit stratejiyle kıyaslanır
@@ -16,8 +17,10 @@ Kullanım:
 """
 import argparse
 import json
+import os
 import re
 import sys
+from concurrent.futures import ProcessPoolExecutor
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -37,10 +40,12 @@ GRAFIK = KOK / "reports" / "simulasyon"
 
 UI_DINLENME = [30, 45, 60, 90, 120, 180, 240]
 BOLGELER = ["göğüs", "sırt", "omuz", "kol", "bacak", "kalça", "karın", "baldır"]
+UI_SURE = [None, 30, 45, 60, 75]        # None: sihirbazdaki "80 dk ve üstü" (seçim yapılmamış hali)
+HEDEFLER = ["kas_kazanimi", "yag_yakma", "kuvvet", "genel_saglik"]
 
 
 # ---------------------------------------------------------------- program
-def profil_uret(rng, kisisel_rng=None):
+def profil_uret(rng, kisisel_rng=None, cesit_rng=None):
     erkek = rng.random() < 0.6
     yil = float(np.clip(rng.exponential(2.5), 0, 20).round(1))
     boy = float(np.clip(rng.normal(177 if erkek else 164, 7), 150, 205))
@@ -60,21 +65,57 @@ def profil_uret(rng, kisisel_rng=None):
         v = [None, 12, 14, 16, 18, 20][int(kisisel_rng.integers(6))]
         if v is not None:
             p["kisisel"] = {"seans_set": v}
+    if cesit_rng is not None:    # seans süresi ve hedef de ayrı üreteçten: profil ve set tavanı önceki turlarla aynı
+        dk, p["hedef"] = UI_SURE[int(cesit_rng.integers(len(UI_SURE)))], HEDEFLER[int(cesit_rng.integers(len(HEDEFLER)))]
+        if dk is not None:
+            p["kisisel"] = dict(p.get("kisisel") or {}, seans_dk=dk)
     return p
 
 
+def ayar_cikar(p, sure=True, hedef=True):
+    """Profilin, seçilen süre ve/ya da hedef olmadan (kas kazanımı) hali: Tur 16'dan önceki profil."""
+    p = dict(p)
+    if hedef:
+        p["hedef"] = "kas_kazanimi"
+    if sure and "kisisel" in p:
+        p["kisisel"] = {k: v for k, v in p["kisisel"].items() if k != "seans_dk"}
+        if not p["kisisel"]:
+            del p["kisisel"]
+    return p
+
+
+_asistan = None
+
+
+def programi_dene(p, a=None):
+    """Tek profil: programı kurar ve denetler. Paralel işçiler modeli bir kez yükler."""
+    global _asistan
+    if a is None:
+        if _asistan is None:
+            from atafit.asistan import Asistan
+            _asistan = Asistan()
+        a = _asistan
+    r = a.yardim_et(p)
+    seviye, program, k = r["seviye"]["seviye"], r["program"], p.get("kisisel") or {}
+    dk = k.get("seans_dk")
+    # Program, sığmayan süreyi kendisi uzatabilir (yeni başlayanda 30 -> 45 dk, notta yazar); "sure" ölçütü
+    # uzatılmış süreye bakar, bu yüzden uzatılanlar ayrıca sayılır
+    return {"seviye": seviye, "gun": p["haftalik_gun"], "d": denetim.denetle(program, seviye, program["zayif_bolgeler"]),
+            "ss": k.get("seans_set"), "oncelik": bool(p["zayif_bolgeler"]), "dk": dk, "hedef": p["hedef"],
+            "uzatildi": dk is not None and program["kisisel"]["seans_dk"] != dk}
+
+
 def program_testi():
-    from atafit.asistan import Asistan
-    a = Asistan()
-    rng = np.random.default_rng(TOHUM)
-    kisisel_rng = np.random.default_rng(TOHUM + 1)
-    kayitlar = []
-    for _ in range(N):
-        p = profil_uret(rng, kisisel_rng)
-        r = a.yardim_et(p)
-        d = denetim.denetle(r["program"], r["seviye"]["seviye"], r["program"]["zayif_bolgeler"])
-        kayitlar.append({"seviye": r["seviye"]["seviye"], "gun": p["haftalik_gun"], "d": d,
-                         "ss": (p.get("kisisel") or {}).get("seans_set"), "oncelik": bool(p["zayif_bolgeler"])})
+    rng, kisisel_rng, cesit_rng = (np.random.default_rng(TOHUM + i) for i in range(3))
+    profiller = [profil_uret(rng, kisisel_rng, cesit_rng) for _ in range(N)]
+    # Aynı kişiler yeni ayarlar olmadan ve tek tek: oran değişince üretici mi değişti, profiller mi zorlaştı görünsün
+    kumeler = {"tam": profiller, "onceki_ayarlar": [ayar_cikar(p) for p in profiller],
+               "yalniz_sure": [ayar_cikar(p, sure=False) for p in profiller],
+               "yalniz_hedef": [ayar_cikar(p, hedef=False) for p in profiller]}
+    with ProcessPoolExecutor(max(1, min(6, (os.cpu_count() or 2) // 2))) as havuz:
+        sonuclar = list(havuz.map(programi_dene, [p for k in kumeler.values() for p in k], chunksize=50))
+    parcalar = {ad: sonuclar[i * N:(i + 1) * N] for i, ad in enumerate(kumeler)}
+    kayitlar = parcalar.pop("tam")
     oran = lambda liste: round(float(np.mean(liste)), 4) if liste else None
     olcut = {o["id"]: oran([k["d"]["olcutler"][i]["gecti"] for k in kayitlar])
              for i, o in enumerate(kayitlar[0]["d"]["olcutler"])}
@@ -86,6 +127,15 @@ def program_testi():
     for ad, v in (("yok", None), ("12", 12), ("14", 14), ("16", 16), ("18", 18), ("20", 20)):
         ss_kirilim[ad] = {"n": sum(k["ss"] == v for k in kayitlar),
                           "tamam": oran([k["d"]["tamam"] for k in kayitlar if k["ss"] == v])}
+    dk_kirilim = {}
+    for v in UI_SURE:
+        grup = [k for k in kayitlar if k["dk"] == v]
+        dk_kirilim["yok" if v is None else str(v)] = {"n": len(grup), "tamam": oran([k["d"]["tamam"] for k in grup]),
+                                                      "uzatilan": sum(k["uzatildi"] for k in grup),
+                                                      "uzatilmayan_tamam": oran([k["d"]["tamam"] for k in grup
+                                                                                 if not k["uzatildi"]])}
+    hedef_kirilim = {h: {"n": sum(k["hedef"] == h for k in kayitlar),
+                         "tamam": oran([k["d"]["tamam"] for k in kayitlar if k["hedef"] == h])} for h in HEDEFLER}
     hacim = {}
     for kas in denetim.KASLAR:
         v = np.array([k["d"]["hacim"][kas] for k in kayitlar if k["seviye"] >= 2])
@@ -104,7 +154,9 @@ def program_testi():
     return {
         "genel": oran([k["d"]["tamam"] for k in kayitlar]),
         "ortalama_olcut": round(float(np.mean([k["d"]["gecen"] / k["d"]["toplam"] for k in kayitlar])), 4),
-        "olcutler": olcut, "seviye": seviye, "gun": gun, "seans_set": ss_kirilim, "hacim_p10_p50_p90": hacim,
+        "olcutler": olcut, "seviye": seviye, "gun": gun, "seans_set": ss_kirilim, "seans_dk": dk_kirilim,
+        "hedef": hedef_kirilim, "etki": {ad: oran([k["d"]["tamam"] for k in v]) for ad, v in parcalar.items()},
+        "hacim_p10_p50_p90": hacim,
         "sure_dk_p50_p90": [float(np.percentile(sure, 50)), float(np.percentile(sure, 90))],
         "nedenler": dict(sorted(nedenler.items(), key=lambda x: -x[1])[:12]),
         "bilinmeyen_hareket": bilinmeyen,
@@ -414,7 +466,8 @@ def kaydet(tur, aciklama, bolumler):
             ozet = sonuc["stratejiler"]
         print(f"[{bolum}] {tur}: {ozet}")
         print(json.dumps({k: v for k, v in sonuc.items() if k in ("olcutler", "nedenler", "hatalar", "seviye",
-                                                                  "gun", "seans_set", "test_kirilim", "bilinmeyen_hareket")},
+                                                                  "gun", "seans_set", "seans_dk", "hedef", "etki",
+                                                                  "test_kirilim", "bilinmeyen_hareket")},
                          ensure_ascii=False, indent=1))
     SONUC.parent.mkdir(parents=True, exist_ok=True)
     SONUC.write_text(json.dumps(veri, ensure_ascii=False, separators=(",", ":")))

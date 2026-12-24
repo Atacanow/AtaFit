@@ -882,6 +882,14 @@ async function dogrulamaYukle() {
     const gunler = Object.entries(pSon.gun).map(([g, x]) => `<li><b>%${Math.round(x.tamam * 100)}</b><span>${g} gün seçen ${x.n} kişi</span></li>`).join("");
     const tavanlar = pSon.seans_set ? ["yok", "12", "14", "16", "18", "20"].filter(ad => pSon.seans_set[ad]).map(ad => { const x = pSon.seans_set[ad];
       return `<li><b>%${kacis(Math.round(x.tamam * 100))}</b><span>${kacis(ad === "yok" ? "tavan seçmeyen" : `${ad} set seçen`)} ${kacis(x.n)} kişi</span></li>`; }).join("") : "";
+    // Tur 16'dan beri: seçilen seans süresi ve hedef (etiketler sihirbazdakilerle aynı)
+    const kirilim = (veri, etiketler) => Object.entries(etiketler).filter(([id]) => veri && veri[id] && veri[id].n).map(([id, ad]) =>
+      `<li><b>%${kacis(Math.round(veri[id].tamam * 100))}</b><span>${kacis(ad)} seçen ${kacis(veri[id].n)} kişi</span></li>`).join("");
+    const sureler = kirilim(pSon.seans_dk, { 30: "30 dk", 45: "45 dk", 60: "60 dk", 75: "75 dk", yok: "80 dk ve üstü" });
+    const hedefler = kirilim(pSon.hedef, { kas_kazanimi: "Kas kazanmak", yag_yakma: "Yağ yakmak", kuvvet: "Güçlenmek", genel_saglik: "Sağlıklı kalmak" });
+    const uzayan = Object.entries(pSon.seans_dk || {}).filter(([, x]) => x.uzatilan).map(([dk, x]) =>
+      `${dk} dakika seçen yeni başlayan ${x.uzatilan} kişinin programı daha uzun kuruldu: tüm vücut antrenmanı ısınmayla birlikte bu süreye sığmıyor, program bunu notlarında yazıyor. ${dk} dakikada kalan ${x.n - x.uzatilan} programda oran %${Math.round(x.uzatilmayan_tamam * 100)}.`).join(" ");
+    const etkiNotu = pSon.etki ? `Aynı kişiler süre ve hedef seçmeden denendiğinde oran %${tr((pSon.etki.onceki_ayarlar * 100).toFixed(1))}; yalnız süre seçince %${tr((pSon.etki.yalniz_sure * 100).toFixed(1))}, yalnız hedef seçince %${tr((pSon.etki.yalniz_hedef * 100).toFixed(1))}.` : "";
     // başarısız programlarda en sık neden: "ölçüt: bölge" anahtarı, ölçüt adı paketteki olcutler listesinden
     const neden = Object.entries(pSon.nedenler || {}).reduce((en, x) => (!en || x[1] > en[1] ? x : en), null);
     const nedenCumle = neden ? (() => { const [id, ...bolge] = neden[0].split(": "), o = olcutler.find(x => x.id === id);
@@ -894,7 +902,7 @@ async function dogrulamaYukle() {
         ${qYeni.length ? `<div><b>%${Math.round(qYeni[qYeni.length - 1].yeni * 100)}</b><span>soru motorunun ilk kez gördüğü sorularda doğru cevap (ilk ölçüm %${Math.round(qYeni[0].yeni * 100)})</span></div>` : ""}
       </div>
       <div class="kart"><h3 style="margin-top:0">Program kalitesi, tur tur</h3>
-        <p class="ipucu">${v.n} simüle kas kazanımı profili (yaş, cinsiyet, seviye, haftalık gün, öncelikli bölge rastgele; Tur 11'den beri bir antrenmandaki set tavanı da). Her tur bir düzeltmeden sonraki ölçüm; noktanın üstüne gelince ne değiştiği görünür.</p>
+        <p class="ipucu">${v.n} simüle profil (yaş, cinsiyet, seviye, haftalık gün, öncelikli bölge rastgele; Tur 11'den beri bir antrenmandaki set tavanı, Tur 16'dan beri seans süresi ve hedef de). Tur 16'ya kadar hepsinin hedefi kas kazanmaktı. Her tur bir düzeltmeden sonraki ölçüm; noktanın üstüne gelince ne değiştiği görünür.</p>
         ${cizgiGrafik(p, t => t.genel * 100, "Tüm ölçütleri geçen program yüzdesi")}
         <ol class="tur-listesi">${p.map(t => `<li><b>${kacis(t.tur)}</b> ${kacis(t.aciklama)}</li>`).join("")}</ol></div>
       <div class="kart"><h3 style="margin-top:0">Ölçüt başına geçme oranı (%)</h3>${isiTablo(p, olcutler)}</div>
@@ -902,6 +910,10 @@ async function dogrulamaYukle() {
         <p class="ipucu" style="margin-top:12px">${(() => { const [g, x] = Object.entries(pSon.gun).filter(([, x]) => x.n).sort((a, b) => a[1].tamam - b[1].tamam)[0];
           return `En düşük oran haftada ${kacis(g)} gün seçenlerde (%${kacis(Math.round(x.tamam * 100))}).${nedenCumle}`; })()}</p></div>
       ${tavanlar ? `<div class="kart"><h3 style="margin-top:0">Son turda set tavanına göre</h3><ul class="gun-kirilim">${tavanlar}</ul></div>` : ""}
+      ${sureler ? `<div class="kart"><h3 style="margin-top:0">Son turda seans süresine göre</h3><ul class="gun-kirilim">${sureler}</ul>
+        ${uzayan ? `<p class="ipucu" style="margin-top:12px">${kacis(uzayan)}</p>` : ""}</div>` : ""}
+      ${hedefler ? `<div class="kart"><h3 style="margin-top:0">Son turda hedefe göre</h3><ul class="gun-kirilim">${hedefler}</ul>
+        ${etkiNotu ? `<p class="ipucu" style="margin-top:12px">${kacis(etkiNotu)}</p>` : ""}</div>` : ""}
       ${yillikKart(v.bolumler.yillik)}
       <div class="kart"><h3 style="margin-top:0">Tahlil okuyucu</h3>${cizgiGrafik(k, t => t.rapor_tam * 100, "Hatasız okunan rapor yüzdesi", 560)}
         <ol class="tur-listesi">${k.map(t => `<li><b>${kacis(t.tur)}</b> ${kacis(t.aciklama)}</li>`).join("")}</ol>

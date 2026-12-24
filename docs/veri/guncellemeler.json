@@ -1,6 +1,16 @@
 {
   "guncellemeler": [
     {
+      "tarih": "2026-12-24",
+      "baslik": "Doğrulama artık süre ve hedefi de sınıyor",
+      "maddeler": [
+        "Doğrulama sayfasındaki 900 sahte kullanıcı artık seans süresi (30 dakikadan 80 dakika ve üstüne) ve dört hedeften birini de seçiyor. Sonuçlar süreye ve hedefe göre ayrı ayrı görünüyor.",
+        "Programlar değişmedi, test zorlaştı: programların %96'sı bütün ölçütleri geçti. Aynı kişiler süre ve hedef seçmeden denendiğinde oran önceki turdaki gibi %98.",
+        "En zor seçenek 30 dakika. Orta ve ileri seviyede bu sürede kalan 97 programın %75'i bütün ölçütleri geçti; öncelikli bölgelerin 3 seti bu kadar kısa sürede her zaman sığmıyor. Öncelikli bölgen varsa 45 dakika ya da üstünü seç.",
+        "Yeni başlayan 30 dakika seçince program 45 dakikaya göre kuruluyor ve bunu notlarında yazıyor. Hiçbir seans programın süre sınırını aşmadı."
+      ]
+    },
+    {
       "tarih": "2026-12-23",
       "baslik": "Neden ilerlemiyorum?",
       "maddeler": [

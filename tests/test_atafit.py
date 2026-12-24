@@ -206,6 +206,50 @@ def test_dogrulama_olcut_sayisi_veriden():
     assert not re.search(r"\b1[0-9] ölçüt", app), "ölçüt sayısı app.js'te sabit yazılmış"
 
 
+def test_simulasyon_sure_ve_hedef_cesitliligi():
+    """Doğrulama simülasyonu sihirbazın bütün süre ve hedef seçeneklerini dener. Bunlar ayrı üreteçten gelir: temel
+    profiller ve set tavanları önceki turlarla aynı kalır, turlar karşılaştırılabilir."""
+    import numpy as np
+    sys.path.insert(0, str(KOK / "scripts"))
+    import simulasyon_testi as S
+    from atafit import program as P
+    assert S.UI_SURE == [None] + [d for d in P.SEANS_SURELERI if d < 80]     # 80, arayüzde "80 dk ve üstü" (seçilmemiş)
+    assert set(S.HEDEFLER) == set(P.HEDEF_AYAR)
+    akis = lambda: [np.random.default_rng(S.TOHUM + i) for i in range(3)]
+    (r1, k1, _), (r2, k2, c2) = akis(), akis()
+    eski = [S.profil_uret(r1, k1) for _ in range(S.N)]
+    yeni = [S.profil_uret(r2, k2, c2) for _ in range(S.N)]
+    assert [S.ayar_cikar(p) for p in yeni] == eski
+    assert {(p.get("kisisel") or {}).get("seans_dk") for p in yeni} == set(S.UI_SURE)
+    assert {p["hedef"] for p in yeni} == set(S.HEDEFLER)
+    assert all(p["hedef"] == "kas_kazanimi" for p in eski) and not any("seans_dk" in (p.get("kisisel") or {}) for p in eski)
+    p = next(p for p in yeni if p["hedef"] == "kuvvet" and (p.get("kisisel") or {}).get("seans_dk") == 30)
+    assert S.ayar_cikar(p, sure=False)["kisisel"]["seans_dk"] == 30 and S.ayar_cikar(p, sure=False)["hedef"] == "kas_kazanimi"
+    assert S.ayar_cikar(p, hedef=False)["hedef"] == "kuvvet" and p["kisisel"]["seans_dk"] == 30      # girdi değişmez
+
+
+def test_simulasyon_secilen_sure_asilmaz(ortam):
+    """Simülasyondaki profillerde hiçbir seans programın süresini aşmaz. Program, seçilen süreyi yalnız yeni başlayan
+    30 dakika seçince uzatır (45 dk) ve bunu notta söyler; simülasyon bu kişileri ayrıca sayar."""
+    import numpy as np
+    sys.path.insert(0, str(KOK / "scripts"))
+    import simulasyon_testi as S
+    from atafit import egitim
+    from atafit.asistan import Asistan
+    egitim.calistir()
+    a = Asistan()
+    ur = [np.random.default_rng(S.TOHUM + i) for i in range(3)]
+    profiller = [p for p in (S.profil_uret(*ur) for _ in range(300)) if (p.get("kisisel") or {}).get("seans_dk")]
+    uzatilan = 0
+    for p in profiller:
+        k, istenen = S.programi_dene(p, a), p["kisisel"]["seans_dk"]
+        assert next(o for o in k["d"]["olcutler"] if o["id"] == "sure")["gecti"], (p, k["d"]["sure_dk"])
+        assert k["dk"] == istenen and k["uzatildi"] == (k["seviye"] == 1 and istenen == 30)
+        assert k["uzatildi"] or max(k["d"]["sure_dk"]) <= istenen
+        uzatilan += k["uzatildi"]
+    assert uzatilan
+
+
 def test_overhead_yalniz_skull_crusher_yapamayana(ortam):
     """Arka kol skull crusher + pushdown. Overhead extension yalnız skull crusher yapamayanın programına girer;
     rapor, Bilim ve SSS herkese overhead önermez, herkesin programında varmış gibi anlatmaz."""

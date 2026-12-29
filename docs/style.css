@@ -669,8 +669,11 @@ footer { text-align: center; font-size: 13px; color: var(--celik); padding: 24px
 .form-sahne .yukleniyor { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; font-size: 14px; color: var(--celik); }
 .uc-tuval { display: block; width: 100%; height: 100%; cursor: grab; }
 .uc-tuval:active { cursor: grabbing; }
+.kas-lejant { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 0; }
+.kas-lejant span::before { content: ""; display: inline-block; width: 12px; height: 12px; margin-right: 7px; border-radius: 3px; background: #E0383C; }
+.kas-lejant .kas-yardimci::before { background: #E79A72; }
 .uc-dugmeler { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-.uc-gorunus, .uc-hiz { font: 700 15px var(--baslik); padding: 6px 14px; border-radius: 999px; border: 2px solid var(--cizgi); background: var(--kagit); color: var(--demir); cursor: pointer; }
+.uc-gorunus, .uc-hiz { font: 700 15px var(--baslik); padding: 6px 10px; border-radius: 999px; border: 2px solid var(--cizgi); background: var(--kagit); color: var(--demir); cursor: pointer; }
 .uc-gorunus:hover, .uc-hiz:hover { border-color: #AEB4BB; }
 .uc-gorunus[aria-pressed="true"], .uc-hiz[aria-pressed="true"] { background: var(--demir); border-color: var(--demir); color: var(--tebesir); }
 .uc-ayrac { width: 1px; height: 20px; background: var(--cizgi); margin: 0 4px; }

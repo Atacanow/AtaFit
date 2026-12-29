@@ -1029,20 +1029,30 @@ function bulguKart(b, kisa = false, sira = 0) {
 }
 
 /* ------------------------------------------------ hareket gösterimi */
-// Hareketin 3B animasyonu (gerçek oranlı insan modeli, döndürülebilir), nasıl yapılır ipuçları ve sık yapılan hatalar.
+// Hareketin 3B animasyonu (kaslı insan figürü, çalışan kaslar kırmızı, döndürülebilir), nasıl yapılır ipuçları ve sık yapılan hatalar.
 const formKutu = $("#form-kutu");
 const formDugme = ad => yerel && yerel.form(ad)
   ? `<button type="button" class="form-dugme" data-form="${kacis(ad)}" aria-label="${kacis(ad)} nasıl yapılır">Nasıl yapılır</button>` : "";
+
+// Figürde boyanan kasların adları: kırmızı ana kaslar, turuncu yardımcılar
+function kasLejant(v, meta) {
+  const adlar = l => l.map(k => (meta.kas_adlari || {})[k] || k).join(", ");
+  const satir = (tur, baslik, l) => (l && l.length ? `<span class="kas-${tur}"><b>${baslik}:</b> ${kacis(adlar(l))}</span>` : "");
+  return v.kaslar ? `<p class="kas-lejant">${satir("ana", "Çalışan kas", v.kaslar.ana)}${satir("yardimci", "Yardımcı", v.kaslar.yardimci)}</p>` : "";
+}
 
 // Bir hareketin oynatıcı, ipuçları, hatalar ve kaynaklarından oluşan içeriği (pencere ve Hareketler sayfası ortak)
 function formIcerik(v, meta) {
   return `
     <div class="form-oynatici">
       <div class="form-sahne"><p class="yukleniyor">3B gösterim yükleniyor…</p></div>
+      ${kasLejant(v, meta)}
       <div class="uc-dugmeler" role="group" aria-label="Bakış açısı">
         <button type="button" class="uc-gorunus" data-gorunus="yan" aria-label="Yandan bak">Yan</button>
         <button type="button" class="uc-gorunus" data-gorunus="on" aria-label="Önden bak">Ön</button>
+        <button type="button" class="uc-gorunus" data-gorunus="arka" aria-label="Arkadan bak">Arka</button>
         <button type="button" class="uc-gorunus" data-gorunus="capraz" aria-label="Çapraz bak">Çapraz</button>
+        <button type="button" class="uc-gorunus" data-gorunus="ust" aria-label="Üstten bak">Üst</button>
         <span class="uc-ayrac" aria-hidden="true"></span>
         <button type="button" class="uc-hiz" data-hiz="0.5" aria-pressed="false" aria-label="Yarı hızda oynat">0,5×</button>
         <button type="button" class="uc-hiz" data-hiz="1" aria-pressed="true" aria-label="Normal hızda oynat">1×</button>
@@ -1069,7 +1079,7 @@ function formIcerik(v, meta) {
 let uc3dSoz = null;
 async function uc3dAc(kutu, v, ad) {
   try {
-    uc3dSoz = uc3dSoz || import("./hareket3d.js?v=20261224");
+    uc3dSoz = uc3dSoz || import("./hareket3d.js?v=20261229");
     const M = await uc3dSoz;
     if (!M.destekli()) throw new Error("WebGL yok");
     await M.oynatici(kutu, v, ad, hareketAz);

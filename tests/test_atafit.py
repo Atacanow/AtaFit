@@ -328,7 +328,7 @@ def test_back_extension_kalca_mentesesinin_yedegi():
     """RDL yapamayan ve deadlift'i de gelemeyen (haftada 4+ gün ya da deadlift yapamıyor) orta/ileri kişide kalça
     menteşesi kalmıyordu (yıllık simülasyonda 21 kişi). Back extension yedek olarak gelir; yeni başlayan iki leg curl'ü
     de yapamıyorsa dumbbell RDL değil back extension alır (kalça menteşesi orta seviyede)."""
-    from atafit import denetim, form
+    from atafit import denetim, form, program
     from atafit.poz3d import POZ3D
     from atafit.program import mezosiklus, program_olustur
 
@@ -985,12 +985,31 @@ def test_gosterim_paketi_tarayiciya_gidiyor():
     paket = web_paketi.kurallar()["form"]
     assert paket["hareketler"] and paket["ad_anahtar"] and paket["uyari"]
     assert all("poz3d" in h and h["poz3d"]["ekipman"] is not None for h in paket["hareketler"].values())
-    assert paket["model"]["lisans"] == "CC0 1.0"
+    assert paket["model"]["lisans"].startswith("CC BY 4.0") and "BodyParts3D" in paket["model"]["ad"]
     assert json.loads(json.dumps(paket, ensure_ascii=False))["hareketler"].keys() == paket["hareketler"].keys()
     # 3B dosyaları ve lisansları yerinde
     for d in ("docs/3d/insan.glb", "docs/3d/LISANS.txt", "docs/vendor/three-paket.js", "docs/vendor/THREE-LICENSE.txt",
               "docs/poz3d.js", "docs/hareket3d.js"):
         assert (KOK / d).exists(), d
+
+
+def test_kas_semasi_hacim_tablosuyla_ayni():
+    """Figürde boyanan kaslar program hacmini sayan tabloyla (denetim.KAS_KATKI) çelişmez; adlar modelde vardır."""
+    import struct
+
+    from atafit import denetim, form, program
+    ham = (KOK / "docs" / "3d" / "insan.glb").read_bytes()
+    glb = json.loads(ham[20:20 + struct.unpack("<I", ham[12:16])[0]])
+    assert set(form.KAS_BOLGE) <= set(glb["meshes"][0]["extras"]["bolgeler"])
+    assert set(form.KASLAR) == set(form.FORM)
+    for k, (ana, yardimci) in form.KASLAR.items():
+        assert ana and not set(ana) & set(yardimci), k
+        gorunen = {}
+        for oran, bolgeler in ((0.5, yardimci), (1, ana)):
+            for b in bolgeler:
+                if form.KAS_BOLGE[b][1]:
+                    gorunen[form.KAS_BOLGE[b][1]] = oran
+        assert gorunen == denetim.KAS_KATKI[program.HAREKETLER[k][0]][1], k
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="node yok")

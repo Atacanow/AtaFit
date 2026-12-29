@@ -1,12 +1,13 @@
 /* AtaFit 3B hareket gösterimi.
-   Gerçek oranlı bir insan modeli (Mesh2Motion, CC0) hareketin iki ucu arasında oynatılır. Pozlar atafit/form.py
+   Gerçek anatomi verisinden (BodyParts3D, CC BY 4.0) kurulmuş kaslı bir insan figürü hareketin iki ucu arasında
+   oynatılır; hareketin çalıştırdığı kaslar (h.kaslar) kırmızıya boyanır. Pozlar atafit/form.py
    içindeki POZ3D'den veri/atafit.json ile gelir; iskelet docs/poz3d.js ile kurulur (testler aynı çözücüyü kullanır).
    Ekipman (halter, dambıl, kablo, bank, makine) her karede vücudun noktalarına göre yerleştirilir.
    Sahne tek: hangi kutuda açılırsa tuval oraya taşınır. */
 import * as THREE from "./vendor/three-paket.js";
 
 const { GLTFLoader, OrbitControls } = THREE;
-const MODEL = "3d/insan.glb";
+const MODEL = "3d/insan.glb?v=20261229";
 
 /* ------------------------------------------------ zamanlama (2B oynatıcıyla aynı döngü) */
 const SURE = { bekle: 0.6, git: 1.8, don: 1.8 };
@@ -45,6 +46,26 @@ export function pozAt(P, u) {
   return karistir(a.poz, b.poz, b.u > a.u ? Math.min(1, Math.max(0, (u - a.u) / (b.u - a.u))) : 0);
 }
 
+/* ------------------------------------------------ kas renkleri */
+// Figürün her köşesi (_KAS özniteliği) bölge numarası, kiriş oranı ve oyuk gölgesi taşır. scripts/kas_modeli.py yazar;
+// bölge adlarının sırası GLB'nin içindedir (mesh.extras.bolgeler).
+const KAS_RENK = { kas: 0x5f6782, kiris: 0xc3ccd6, ana: 0xe0383c, yardimci: 0xe79a72 };
+export function kasBoya(mesh, kaslar) {
+  const g = mesh.geometry, kas = g.attributes._kas, adlar = mesh.userData.bolgeler;
+  if (!kas || !adlar) return;
+  const renk = Object.fromEntries(Object.entries(KAS_RENK).map(([k, v]) => [k, new THREE.Color(v)]));
+  const ana = new Set((kaslar && kaslar.ana) || []), yardimci = new Set((kaslar && kaslar.yardimci) || []);
+  const tur = adlar.map(a => (ana.has(a) ? "ana" : yardimci.has(a) ? "yardimci" : "kas"));
+  if (!g.attributes.color) g.setAttribute("color", new THREE.BufferAttribute(new Float32Array(kas.count * 3), 3));
+  const hedef = g.attributes.color, c = new THREE.Color();
+  for (let i = 0; i < kas.count; i++) {
+    const t = tur[kas.getX(i)], kiris = kas.getY(i) / 255, golge = kas.getZ(i) / 255;
+    c.copy(renk[t]).lerp(renk.kiris, t === "kas" ? kiris : kiris * 0.75).multiplyScalar(0.25 + 0.75 * golge * golge);
+    hedef.setXYZ(i, c.r, c.g, c.b);
+  }
+  hedef.needsUpdate = true;
+}
+
 /* ------------------------------------------------ sahne (tek örnek) */
 let sahneSoz = null;
 function sahneKur() {
@@ -76,8 +97,9 @@ function sahneKur() {
     gunes.shadow.mapSize.set(1024, 1024);
     Object.assign(gunes.shadow.camera, { left: -2, right: 2, top: 2.5, bottom: -1, near: 0.5, far: 12 });
     gunes.shadow.bias = -0.0005;
+    gunes.shadow.normalBias = 0.015;
     sahne.add(gunes);
-    const dolgu = new THREE.DirectionalLight(0xffffff, 0.6);
+    const dolgu = new THREE.DirectionalLight(0xffffff, 1.5);
     dolgu.position.set(-3, 2, -2);
     sahne.add(dolgu);
 
@@ -94,17 +116,19 @@ function sahneKur() {
     new GLTFLoader().load(MODEL, gltf => {
       const model = gltf.scene;
       const kemikler = {};
+      let figur = null;
       model.traverse(o => {
         if (o.isBone) kemikler[o.name] = o;
         if (o.isMesh) {
           o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false;
-          o.material = new THREE.MeshStandardMaterial({ color: 0xc9ccd1, roughness: 0.62, metalness: 0.02 });
+          o.material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0, side: THREE.DoubleSide });
+          figur = o;
         }
       });
       sahne.add(model);
       model.updateMatrixWorld(true);
       const cozucu = window.AtaFitPoz3D.cozucu(THREE, kemikler);
-      coz({ renderer, tuval, sahne, kamera, kontrol, model, cozucu, zemin, izgara });
+      coz({ renderer, tuval, sahne, kamera, kontrol, model, figur, cozucu, zemin, izgara });
     }, undefined, reddet);
   });
   return sahneSoz;
@@ -177,7 +201,7 @@ export function ekipmanKur(liste, grup) {
       parcalar.push(n => {
         let merkez, eksen;
         if (e.yer === "sirt") { merkez = n.sirt; eksen = n.sol; }
-        else if (e.yer === "kalca") { merkez = n.legen.clone().addScaledVector(n.gogusOn, 0.16).addScaledVector(n.gogusYon, 0.06); eksen = n.sol; }
+        else if (e.yer === "kalca") { merkez = n.legen.clone().addScaledVector(n.gogusOn, 0.172).addScaledVector(n.gogusYon, 0.07); eksen = n.sol; }
         else { merkez = n.eller; eksen = n.el_l.clone().sub(n.el_r); }
         eksenle(h, merkez, eksen.lengthSq() > 1e-6 ? eksen : n.sol);
       });
@@ -242,7 +266,7 @@ export function ekipmanKur(liste, grup) {
       parcalar.push(n => {
         let m;
         if (e.yer === "diz") m = n.diz_l.clone().add(n.diz_r).multiplyScalar(0.5).lerp(n.kalca_l.clone().add(n.kalca_r).multiplyScalar(0.5), 0.18).addScaledVector(n.uylukUst, 0.12);
-        else m = n.bilek_l.clone().add(n.bilek_r).multiplyScalar(0.5).lerp(n.diz_l.clone().add(n.diz_r).multiplyScalar(0.5), 0.18).addScaledVector(n.kavalOn, (e.taraf || 1) * 0.11);
+        else m = n.bilek_l.clone().add(n.bilek_r).multiplyScalar(0.5).lerp(n.diz_l.clone().add(n.diz_r).multiplyScalar(0.5), 0.24).addScaledVector(n.kavalOn, (e.taraf || 1) * 0.11);
         eksenle(ped, m, n.sol);
       });
     } else if (e.tur === "ayaklik") {
@@ -298,7 +322,7 @@ export function ekipmanKur(liste, grup) {
 }
 
 /* ------------------------------------------------ kamera */
-const GORUNUS = { yan: [1, 0.14, 0.42], on: [0, 0.12, 1], capraz: [0.72, 0.28, 0.72], ust: [0.5, 0.75, 0.5] };
+const GORUNUS = { yan: [1, 0.14, 0.42], on: [0, 0.12, 1], arka: [-0.5, 0.16, -1], capraz: [0.72, 0.28, 0.72], ust: [0.5, 0.75, 0.5] };
 
 /* ------------------------------------------------ oynatıcı */
 let aktif = null;   // o an tuvali kullanan oynatıcı
@@ -316,6 +340,7 @@ export async function oynatici(kutuEl, h, ad, azHareket) {
   if (S.ekipman) { S.sahne.remove(S.ekipman); S.ekipman.traverse(o => { if (o.geometry) o.geometry.dispose(); }); }
   S.ekipman = new THREE.Group();
   S.sahne.add(S.ekipman);
+  kasBoya(S.figur, h.kaslar);
   const P = h.poz3d;
   const parcalar = ekipmanKur(P.ekipman, S.ekipman);
 
